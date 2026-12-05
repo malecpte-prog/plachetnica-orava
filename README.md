@@ -67,6 +67,7 @@ Android lokálne: Android Studio, potom `npm run android:sync` a `npm run androi
 - Terén: **DMR 5.0** (digitálny model reliéfu z leteckého laserového skenovania, 1 m), prevzorkovaný na mriežku 5 m (`dmr5.bin`, ~6 MB). Zdroj: © ÚGKK SR, opendata.skgeodesy.sk.
   V Poľsku (mimo DMR) sú výšky z Copernicus DEM GLO-30 (`height.png`, 40 m; modrý kanál = krajinná pokrývka ESA WorldCover pre stromy a domy).
 - Farba terénu: **ortofotomozaika SR 2021** (© ÚGKK SR). Celé územie 5 m/px (`orto.webp`), okolo vody do 1 km dlaždice 640 m po 1 m/px (`orto/t_i_j.webp`, 202 kusov, ~7 MB), ktoré sa načítavajú podľa vzdialenosti kamery.
+- Budovy (`buildings.json`) a stromy (`trees.bin`): z digitálneho modelu povrchu **DMP 1.0** (© ÚGKK SR) mínus terén DMR 5.0; strechy od korún stromov odlišuje rovinnosť povrchu a farba v ortofote.
 - Maska vody (`mask.png`, 10 m) z DMR: súvislá plocha pod hladinou 599 m. Dno jazera je dopočítané (laser vidí len hladinu).
 - Priehradný múr: koruna 605 m n. m., dĺžka 291,5 m, poloha podľa DMR (v DMR samotný múr chýba, je odfiltrovaný ako stavba).
 - Príprava dát: `tools/terrain/` – sťahovanie len potrebných častí obrovského archívu DMR (HTTP Range a rozbaľovanie od stredu prúdu), prevod S-JTSK → herné súradnice, textúry. Popis v `tools/terrain/README.md`.
@@ -78,4 +79,4 @@ Android lokálne: Android Studio, potom `npm run android:sync` a `npm run androi
 - [x] Nová obloha s oblakmi a osvetlenie (HDR, ACES)
 - [x] Nový model lode (hladký trup, kabína, kokpit, kýl s bulbom, lanovie, zábradlie), plachty s vydutím, skrútením a trepotaním, tieň lode na palube a na vode
 - [x] Terén z DMR 5.0 a ortofoto (dlaždice s úrovňami detailu, podrobné ortofoto pri vode)
-- [ ] Budovy zo ZBGIS
+- [x] Skutočné budovy (8 500, pôdorys a výška z leteckého laserového skenovania, farba strechy z ortofota) a stromy (385 000 na skutočných miestach so skutočnou výškou)

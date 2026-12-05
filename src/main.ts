@@ -20,7 +20,8 @@ import { buildBoat } from './world/boat';
 import { WL, groundH, loadData } from './world/data';
 import { buildLandmarks } from './world/landmarks';
 import { buildSky } from './world/sky';
-import { buildTerrain, updateTerrainLod } from './world/terrain';
+import { buildBuildings, updateBuildingsLod } from './world/buildings';
+import { Trees } from './world/trees';
 import { Ground } from './world/ground';
 import { buildFoamMap } from './world/foamMap';
 
@@ -53,9 +54,9 @@ async function main() {
   }
 
   const scene = new THREE.Scene();
-  // poradie stavby je dôležité: náhodné rozmiestnenie domov/krížov/oblakov ide z jedného generátora
+  // poradie stavby je dôležité: náhodné rozmiestnenie krížov/oblakov ide z jedného generátora
   const ground = new Ground(scene, renderer, MOBILE);
-  const chunks = buildTerrain(scene);
+  const [houses, trees] = await Promise.all([buildBuildings(scene), Trees.load(scene, MOBILE)]);
   buildLandmarks(scene);
   const sky = buildSky(scene);
   const foamMap = buildFoamMap(renderer);
@@ -173,7 +174,8 @@ async function main() {
     camera.updateMatrixWorld(true);
     VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
 
-    updateTerrainLod(chunks, cam, G.qK);
+    updateBuildingsLod(houses, cam, G.qK);
+    trees.update(cam, G.qK);
     ground.update(cam);
     foamMap.update(renderer, frameDt);
     fft.update(renderer, W.time, frameDt);
@@ -191,7 +193,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { B, G, ocean: ocean.uniforms, renderer, ground, dbg, chunks };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { B, G, ocean: ocean.uniforms, renderer, ground, dbg, trees };
 
   titleMsg();
   let last = performance.now(), pA = 0, pN = 0, lowQ = false, wasP = false;
