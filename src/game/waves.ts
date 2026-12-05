@@ -1,21 +1,25 @@
-// Vlny: rovnaké zložky ako v shaderi vody (musia sa zhodovať, aby loď sedela na hladine).
-export const WV: [number, number, number, number][] = [
-  [0, 7.0, 0.45, 0],
-  [0.45, 4.6, 0.3, 1.7],
-  [-0.6, 3.1, 0.18, 4.1],
-  [0.95, 2.2, 0.1, 2.6],
-];
-export const W = { time: 0, A: 0.12, lam: 1, dir: [0, 1] as [number, number] };
+import { heightAt, type Component } from '../ocean/spectrum';
+
+/*
+ * Vlny pre fyziku: rovnaké spektrum ako vlny na GPU (ocean/fft.ts) – najsilnejšie zložky
+ * sa sčítajú na CPU, aby loď a bóje sedeli na vykreslenej hladine.
+ */
+export const W = {
+  time: 0,
+  A: 0.12, // približná amplitúda (odpor vĺn vo fyzike)
+  dir: [0, 1] as [number, number], // smer, kam fúka vietor (x, z)
+  comps: [] as Component[],
+};
 
 export function waveH(x: number, z: number): number {
-  let h = 0;
-  for (const [an, lm, a, ph] of WV) {
-    const c = Math.cos(an), s = Math.sin(an);
-    const dx = c * W.dir[0] - s * W.dir[1], dz = s * W.dir[0] + c * W.dir[1];
-    const k = 6.2831853 / (lm * W.lam), w = Math.sqrt(9.81 * k);
-    h += W.A * a * Math.sin((dx * x + dz * z) * k - w * W.time + ph);
-  }
-  return h;
+  return heightAt(W.comps, x, z, W.time);
+}
+
+/** významná výška vĺn Hs [m] zo zložiek */
+export function sigHeight(comps: Component[]): number {
+  let e = 0;
+  for (const c of comps) e += 2 * (c.re * c.re + c.im * c.im);
+  return 4 * Math.sqrt(e);
 }
 
 /** nárazy vetra (tmavšie škvrny na vode) */

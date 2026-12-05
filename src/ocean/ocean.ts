@@ -1,0 +1,249 @@
+import * as THREE from 'three';
+import { FOG_GLSL, shared } from '../core/materials';
+import { G } from '../game/state';
+import { W } from '../game/waves';
+import { WATER_LAYER, type Pipeline } from '../render/pipeline';
+import { GX0, GX1, GZ0, GZ1, MS, MX, MZ, WL, maskImage } from '../world/data';
+import { FOAM_SIZE, type FoamMap } from '../world/foamMap';
+import { makeWaterDetail } from '../world/waterDetail';
+import type { OceanFFT } from './fft';
+
+const WR = 1500; // polovičná šírka jemnej siete okolo kamery [m]
+const NG = 255; // počet políčok siete
+
+const COMMON = /* glsl */ `
+uniform sampler2D uDisp0; uniform sampler2D uDisp1; uniform sampler2D uDisp2;
+uniform sampler2D uDeriv0; uniform sampler2D uDeriv1; uniform sampler2D uDeriv2;
+uniform vec3 uLs; uniform float uNear; uniform vec3 uCen; uniform float uR; uniform float uN;
+`;
+
+const VS = COMMON + /* glsl */ `
+varying vec2 vX0; varying vec3 vW; varying float vH; varying float vF0;
+void main(){
+  vec3 p = (modelMatrix * vec4(position, 1.0)).xyz;
+  vec2 x0 = p.xz;
+  float f0 = 0.0;
+  vec3 d = vec3(0.0);
+  if (uNear > 0.5) {
+    float r = max(abs(x0.x - uCen.x), abs(x0.y - uCen.z));
+    float dist = length(x0 - cameraPosition.xz);
+    f0 = 1.0 - smoothstep(uR * 0.55, uR * 0.92, r);
+    float f1 = f0 * (1.0 - smoothstep(350.0, 700.0, dist));
+    float f2 = f0 * (1.0 - smoothstep(70.0, 160.0, dist));
+    // rozostup vrcholov rastie so vzdialenosťou → hrubšia mip úroveň, aby vlny „neblikali“
+    float sp = 0.9 + dist * 0.022;
+    vec3 lod = max(vec3(0.0), log2(sp * uN / uLs));
+    d = textureLod(uDisp0, x0 / uLs.x, lod.x).xyz * f0
+      + textureLod(uDisp1, x0 / uLs.y, lod.y).xyz * f1
+      + textureLod(uDisp2, x0 / uLs.z, lod.z).xyz * f2;
+  }
+  vec3 w = vec3(x0.x + d.x, ${WL.toFixed(1)} + d.y, x0.y + d.z);
+  vX0 = x0; vW = w; vH = d.y; vF0 = f0;
+  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+}`;
+
+const FS = COMMON + /* glsl */ `
+#include <packing>
+varying vec2 vX0; varying vec3 vW; varying float vH; varying float vF0;
+uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb;
+uniform sampler2D uMask; uniform vec4 uMB;
+uniform sampler2D uRefl; uniform float uReflOn; uniform vec2 uRes;
+uniform sampler2D uSceneColor; uniform sampler2D uSceneDepth; uniform float uCamNear; uniform float uCamFar;
+uniform sampler2D uDetail; uniform sampler2D uFoam; uniform vec2 uFoamC;
+uniform float uDbg; uniform float uT; uniform vec2 uWd; uniform float uWind; uniform vec3 uGust;
+${FOG_GLSL}
+
+const vec3 DEEP = vec3(0.0035, 0.022, 0.028);     // farba hlbokej vody (lineárne)
+const vec3 SCATTER = vec3(0.025, 0.17, 0.15);     // rozptyl vo vode – zelenomodrý nádych jazera
+const vec3 ABSORB = vec3(0.45, 0.11, 0.085);      // pohlcovanie svetla na meter (červená najviac)
+
+float gust(vec2 p){
+  vec2 wp = vec2(-uWd.y, uWd.x);
+  float s = dot(p, uWd) - uGust.x, c = dot(p, wp);
+  return .5*sin(s*.006+sin(c*.004)*2.0)*sin(c*.005+1.3)+.5*sin(s*.011+c*.007+uGust.y);
+}
+float viewZ(float depth){ return perspectiveDepthToViewZ(depth, uCamNear, uCamFar); }
+
+void main(){
+  vec2 muv = (vW.xz - uMB.xy) / uMB.zw;
+  vec4 m = texture2D(uMask, muv);
+  if (m.r < 0.12 || muv.x < 0.0 || muv.y < 0.0 || muv.x > 1.0 || muv.y > 1.0) discard;
+  if (uNear < 0.5 && max(abs(vW.x - uCen.x), abs(vW.z - uCen.z)) < uR * 0.97) discard;
+
+  vec3 toCam = cameraPosition - vW;
+  float dist = length(toCam);
+  vec3 v = toCam / dist;
+  vec2 x0 = vX0;
+
+  // --- normála zo sklonov troch vrstiev ---
+  float gu = gust(x0);
+  vec4 d0 = texture2D(uDeriv0, x0 / uLs.x);
+  vec4 d1 = texture2D(uDeriv1, x0 / uLs.y);
+  vec4 d2 = texture2D(uDeriv2, x0 / uLs.z) * (1.0 + 0.6 * max(gu, 0.0));
+  vec4 d = d0 + d1 + d2;
+  vec2 slope = vec2(d.x / (1.0 + d.z), d.y / (1.0 + d.w));
+  vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
+  n = normalize(mix(n, vec3(0.0, 1.0, 0.0), smoothstep(1500.0, 9000.0, dist) * 0.7));
+  float ndv = dot(n, v);
+  if (ndv < 0.02) { n = normalize(n + v * (0.02 - ndv)); ndv = 0.02; }
+
+  // --- odraz ---
+  vec2 suv = gl_FragCoord.xy / uRes;
+  vec3 r = reflect(-v, n);
+  vec3 refl;
+  if (uReflOn > 0.5) {
+    vec2 ruv = clamp(suv + n.xz * (0.08 / (1.0 + dist * 0.02)), vec2(0.001), vec2(0.999));
+    refl = texture2D(uRefl, ruv).rgb;
+  } else {
+    refl = mix(uFog, uSkyAmb * 0.8, clamp(r.y * 2.0, 0.0, 1.0));
+  }
+  float F = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+  F *= 1.0 - 0.35 * smoothstep(300.0, 4000.0, dist); // drsnejšia hladina v diaľke
+
+  // --- lom svetla a hĺbka (pri brehu a pod loďou vidno dno) ---
+  float waterVZ = viewZ(gl_FragCoord.z);
+  vec2 ruv2 = suv + n.xz * 0.02 / (1.0 + dist * 0.01);
+  float sd = texture2D(uSceneDepth, ruv2).r;
+  if (viewZ(sd) > waterVZ) { ruv2 = suv; sd = texture2D(uSceneDepth, suv).r; } // predmet pred hladinou → bez posunu
+  float thick = sd >= 0.9999 ? 1e4 : max(0.0, waterVZ - viewZ(sd));
+  vec3 behind = texture2D(uSceneColor, ruv2).rgb;
+  vec3 trans = exp(-ABSORB * thick);
+  float vis = exp(-thick * 0.6); // Orava je kalnejšia – dno vidno do ~2 m
+  vec3 under = behind * trans * vis + DEEP * (1.0 - vis);
+
+  // --- presvitanie hrebeňov (svetlo prechádza vlnou) ---
+  float peak = max(vH + 0.05, 0.0);
+  float back = pow(max(dot(uL, -v) * 0.5 + 0.5, 0.0), 3.0);
+  float sss = (1.6 * peak * back * pow(0.5 - 0.5 * dot(uL, n), 2.0) + 0.35 * pow(ndv, 2.0) * 0.25) ;
+  vec3 scat = SCATTER * (uSun * (0.12 + sss) + uSkyAmb * 0.35) * (1.0 - vis * 0.85);
+
+  vec3 col = mix(under + scat, refl, F);
+
+  // --- odlesk slnka (GGX) ---
+  vec3 h = normalize(uL + v);
+  float rough = mix(0.15, 0.36, smoothstep(20.0, 1000.0, dist));
+  float a2 = rough * rough * rough * rough;
+  float nh = max(dot(n, h), 0.0);
+  float Dg = a2 / (3.14159 * pow(nh * nh * (a2 - 1.0) + 1.0, 2.0));
+  float Fs = 0.02 + 0.98 * pow(1.0 - max(dot(h, v), 0.0), 5.0);
+  float spec = Dg * Fs * max(dot(n, uL), 0.0) / (4.0 * ndv + 0.05);
+  if (uDbg != 2.0) col += uSun * min(spec, 25.0);
+
+  // --- pena ---
+  vec2 flow = uWd * uT * 0.25;
+  float fp = texture2D(uDetail, (x0 + flow) / 7.0).b * 0.55 + texture2D(uDetail, (x0 - flow * 0.6) / 2.4).b * 0.45;
+  float fj = texture2D(uDisp0, x0 / uLs.x).a + texture2D(uDisp1, x0 / uLs.y).a * 0.8 + texture2D(uDisp2, x0 / uLs.z).a * 0.4;
+  // pena na lámajúcich sa hrebeňoch: vzor peny, ktorého pokrytie rastie s „lámaním“ vlny
+  float cov = clamp(fj * 2.3, 0.0, 1.0) * smoothstep(3.0, 7.0, uWind);
+  float whitecap = smoothstep(1.0 - cov * 0.75, 1.3 - cov * 0.75, fp) * (0.55 + 0.4 * cov) * step(0.03, cov) / (1.0 + dist / 600.0);
+  vec2 fuv = (vW.xz - uFoamC) / ${FOAM_SIZE.toFixed(1)} + 0.5;
+  float fm = (fuv.x > 0.0 && fuv.y > 0.0 && fuv.x < 1.0 && fuv.y < 1.0) ? texture2D(uFoam, fuv).r : 0.0;
+  float wake = smoothstep(1.0 - fm * 0.8, 1.3 - fm * 0.8, fp) * (0.5 + 0.4 * fm);
+  float nearShore = 1.0 - smoothstep(0.05, 0.12, m.g);
+  float shoreBand = (1.0 - smoothstep(0.0, 0.9, thick)) * nearShore;
+  float lap = 0.6 + 0.4 * sin(uT * 1.3 - thick * 6.0 + fp * 3.0);
+  float shore = clamp((shoreBand * lap * 1.2 - (1.0 - fp)) * 2.5, 0.0, 1.0) * (thick < 9000.0 ? 1.0 : 0.0);
+  float foam = clamp(max(max(whitecap, wake), shore), 0.0, 1.0);
+  vec3 foamCol = vec3(0.82) * (uSun * (max(dot(n, uL), 0.0) * 0.8 + 0.15) + uSkyAmb * 0.9);
+  if (uDbg == 1.0) foam = 0.0;
+  if (uDbg == 3.0) { gl_FragColor = vec4(vec3(whitecap, wake, shore), 1.0); return; }
+  if (uDbg == 4.0) { gl_FragColor = vec4(vec3(min(thick, 10.0) / 10.0), 1.0); return; }
+  col = mix(col, foamCol, foam);
+  // mäkký prechod na brehu
+  col = mix(behind, col, max(smoothstep(0.0, 0.12, thick), 1.0 - nearShore));
+
+  col = applyFog(col, dist, -v);
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+export interface Ocean {
+  update(cam: number[], camera: THREE.PerspectiveCamera, t: number): void;
+  uniforms: Record<string, THREE.IUniform>;
+}
+
+export function buildOcean(scene: THREE.Scene, fft: OceanFFT, foam: FoamMap, pipe: Pipeline): Ocean {
+  const mask = new THREE.Texture(maskImage);
+  mask.flipY = false;
+  mask.colorSpace = THREE.NoColorSpace;
+  mask.generateMipmaps = false;
+  mask.minFilter = mask.magFilter = THREE.LinearFilter;
+  mask.needsUpdate = true;
+
+  const u = {
+    uL: shared.uL, uSun: shared.uSun, uSkyAmb: shared.uSkyAmb, uFog: shared.uFog, uFogD: shared.uFogD,
+    uDisp0: { value: fft.disp(0) }, uDisp1: { value: fft.disp(1) }, uDisp2: { value: fft.disp(2) },
+    uDeriv0: { value: fft.deriv(0) }, uDeriv1: { value: fft.deriv(1) }, uDeriv2: { value: fft.deriv(2) },
+    uLs: { value: new THREE.Vector3(...fft.cascades.map((c) => c.L)) },
+    uN: { value: fft.N },
+    uCen: { value: new THREE.Vector3() },
+    uR: { value: WR },
+    uMask: { value: mask },
+    uMB: { value: new THREE.Vector4(GX0 - MS * 0.5, GZ0 - MS * 0.5, MX * MS, MZ * MS) },
+    uRefl: { value: pipe.reflRT.texture },
+    uReflOn: { value: 1 },
+    uRes: { value: pipe.bufSize },
+    uSceneColor: { value: pipe.sceneRT.texture },
+    uSceneDepth: { value: pipe.sceneRT.depthTexture },
+    uCamNear: { value: 0.4 }, uCamFar: { value: 32000 },
+    uDetail: { value: makeWaterDetail() },
+    uFoam: { value: foam.texture() },
+    uFoamC: { value: foam.center },
+    uT: { value: 0 },
+    uDbg: { value: 0 },
+    uWd: { value: new THREE.Vector2(1, 0) },
+    uWind: { value: 6 },
+    uGust: { value: new THREE.Vector3() },
+  };
+  const mk = (near: number) =>
+    new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { ...u, uNear: { value: near } }, side: THREE.DoubleSide });
+
+  // jemná sieť okolo kamery: hustá v strede (~0,9 m), riedka na okraji
+  const v: number[] = [], ix: number[] = [];
+  const s = (t: number) => WR * (0.08 * t + 0.92 * t * t * t);
+  for (let j = 0; j <= NG; j++) for (let i = 0; i <= NG; i++) v.push(s((i / NG) * 2 - 1), 0, s((j / NG) * 2 - 1));
+  for (let j = 0; j < NG; j++)
+    for (let i = 0; i < NG; i++) {
+      const a = j * (NG + 1) + i, b = a + 1, c = a + NG + 1, d = c + 1;
+      ix.push(a, c, b, b, c, d);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.setIndex(ix);
+  const near = new THREE.Mesh(g, mk(1));
+  near.frustumCulled = false;
+  near.matrixAutoUpdate = false;
+  near.layers.set(WATER_LAYER);
+
+  const farG = new THREE.BufferGeometry();
+  farG.setAttribute('position', new THREE.Float32BufferAttribute([GX0, 0, GZ0, GX0, 0, GZ1, GX1, 0, GZ0, GX1, 0, GZ0, GX0, 0, GZ1, GX1, 0, GZ1], 3));
+  const far = new THREE.Mesh(farG, mk(0));
+  far.frustumCulled = false;
+  far.layers.set(WATER_LAYER);
+  far.renderOrder = 1;
+  scene.add(near, far);
+
+  const step = (WR * 0.08 * 2) / NG;
+  return {
+    uniforms: u,
+    update(cam, camera, t) {
+      for (let i = 0; i < 3; i++) {
+        (u as Record<string, THREE.IUniform>)['uDisp' + i].value = fft.disp(i);
+        (u as Record<string, THREE.IUniform>)['uDeriv' + i].value = fft.deriv(i);
+      }
+      const cx = Math.round(cam[0] / step) * step, cz = Math.round(cam[2] / step) * step;
+      u.uCen.value.set(cx, WL, cz);
+      near.matrix.makeTranslation(cx, 0, cz);
+      near.matrixWorldNeedsUpdate = true;
+      u.uReflOn.value = pipe.reflect ? 1 : 0;
+      u.uCamNear.value = camera.near;
+      u.uCamFar.value = camera.far;
+      u.uFoam.value = foam.texture();
+      u.uT.value = t;
+      u.uWd.value.set(W.dir[0], W.dir[1]);
+      u.uWind.value = G.TW.spd;
+      u.uGust.value.set(G.gustX, G.gustY, 0);
+    },
+  };
+}

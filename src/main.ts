@@ -1,10 +1,14 @@
 import * as THREE from 'three';
-import { FOG_COLOR, shared } from './core/materials';
+import { LIGHT } from './core/materials';
 import { add, clamp, lerp, lookR, mv3, rot3, type M3, type V3 } from './core/math';
 import { physics } from './game/physics';
 import { regUpdate } from './game/regatta';
 import { B, G } from './game/state';
-import { W, gustAt } from './game/waves';
+import { W, gustAt, sigHeight } from './game/waves';
+import { createOceanFFT } from './ocean/fft';
+import { buildOcean } from './ocean/ocean';
+import type { SeaState } from './ocean/spectrum';
+import { Pipeline, type Quality } from './render/pipeline';
 import { audioVisibility, soundUpd } from './ui/audio';
 import { $ } from './ui/dom';
 import { hud, initHud } from './ui/hud';
@@ -17,10 +21,10 @@ import { buildLandmarks } from './world/landmarks';
 import { buildSky } from './world/sky';
 import { buildTerrain, updateTerrainLod } from './world/terrain';
 import { buildFoamMap } from './world/foamMap';
-import { buildWater } from './world/water';
 
-// Zatiaľ zachovávame pôvodné farby 1:1 (vlastné shadery bez prevodu farebného priestoru).
-THREE.ColorManagement.enabled = false;
+// Lineárne HDR svetlo, na obrazovku cez ACES a sRGB.
+THREE.ColorManagement.enabled = true;
+const MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 
 const cv = $<HTMLCanvasElement>('gl');
 const ov = $<HTMLCanvasElement>('ov');
@@ -28,13 +32,15 @@ const ov = $<HTMLCanvasElement>('ov');
 async function main() {
   let renderer: THREE.WebGLRenderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !MOBILE, powerPreference: 'high-performance' });
   } catch {
     say('Toto zariadenie nepodporuje 3D grafiku (WebGL).', 0, true);
     return;
   }
-  renderer.setClearColor(new THREE.Color(FOG_COLOR.x, FOG_COLOR.y, FOG_COLOR.z), 1);
-  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  renderer.setClearColor(new THREE.Color().setRGB(LIGHT.fog.x, LIGHT.fog.y, LIGHT.fog.z, THREE.LinearSRGBColorSpace), 1);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.55;
 
   try {
     await loadData();
@@ -50,7 +56,17 @@ async function main() {
   buildLandmarks(scene);
   const sky = buildSky(scene);
   const foamMap = buildFoamMap(renderer);
-  const water = buildWater(scene, foamMap);
+  const q: Quality = MOBILE ? { pixelRatio: Math.min(devicePixelRatio || 1, 1.5), reflScale: 0.4, msaa: 0 } : { pixelRatio: Math.min(devicePixelRatio || 1, 1.5), reflScale: 0.5, msaa: 4 };
+  const pipe = new Pipeline(renderer, q);
+  const sea = (): SeaState => {
+    const th = (G.windDirBase * Math.PI) / 180;
+    return { wind: G.windBase, windDir: Math.atan2(Math.cos(th), -Math.sin(th)), fetch: 6000, choppy: 0.9, scale: 1.2 };
+  };
+  const fft = createOceanFFT(renderer, MOBILE ? 128 : 256, sea());
+  let seaWind = G.windBase, seaDir = G.windDirBase;
+  W.comps = fft.components;
+  W.A = sigHeight(W.comps) * 0.33;
+  const ocean = buildOcean(scene, fft, foamMap, pipe);
   const boat = buildBoat(scene);
   initHud(ov);
   initInput(ov);
@@ -67,22 +83,10 @@ async function main() {
     return [((cx / cw) * 0.5 + 0.5) * UI.W, (1 - ((cy / cw) * 0.5 + 0.5)) * UI.H];
   };
 
-  // odraz: scéna zrkadlená podľa hladiny, kreslená do textúry v polovičnom rozlíšení
-  const reflRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.UnsignedByteType, depthBuffer: true, generateMipmaps: false });
-  const reflCam = new THREE.PerspectiveCamera();
-  reflCam.matrixAutoUpdate = false;
-  const mirror = new THREE.Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * WL, 0, 0, 1, 0, 0, 0, 0, 1);
-  const bufSize = new THREE.Vector2();
-  let reflScale = 0.5;
-
-  let dprMax = 1.5;
   function resize() {
     UI.W = innerWidth;
     UI.H = innerHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, dprMax));
-    renderer.setSize(UI.W, UI.H, false);
-    renderer.getDrawingBufferSize(bufSize);
-    reflRT.setSize(Math.max(1, Math.round(bufSize.x * reflScale)), Math.max(1, Math.round(bufSize.y * reflScale)));
+    pipe.resize(UI.W, UI.H);
     UI.dprO = Math.min(devicePixelRatio || 1, 2);
     ov.width = Math.round(UI.W * UI.dprO);
     ov.height = Math.round(UI.H * UI.dprO);
@@ -104,8 +108,14 @@ async function main() {
     G.gustY += dt * 0.05;
     const g = gustAt(B.x, B.z, G.gustX, G.gustY);
     G.TW.spd += (G.windBase * (1 + 0.22 * g) - G.TW.spd) * Math.min(1, dt * 0.8);
-    W.A += (clamp(0.0034 * G.windBase * G.windBase, 0.025, 0.32) - W.A) * Math.min(1, dt * 0.3);
-    W.lam = 0.65 + 0.07 * G.windBase;
+    // zmena sily/smeru vetra → nové spektrum vĺn (na GPU sa plynulo prelína)
+    if (G.windBase !== seaWind || G.windDirBase !== seaDir) {
+      seaWind = G.windBase;
+      seaDir = G.windDirBase;
+      fft.setSea(sea());
+      W.comps = fft.components;
+    }
+    W.A += (sigHeight(W.comps) * 0.33 - W.A) * Math.min(1, dt * 0.3);
     W.time += dt;
     if (G.change > 0) {
       const p = G.change;
@@ -159,33 +169,21 @@ async function main() {
 
     updateTerrainLod(chunks, cam, G.qK);
     foamMap.update(renderer, frameDt);
-
-    // 1) odraz
-    if (G.reflect) {
-      reflCam.matrix.multiplyMatrices(mirror, camera.matrix);
-      reflCam.matrixWorldNeedsUpdate = true;
-      reflCam.projectionMatrix.copy(camera.projectionMatrix);
-      reflCam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
-      reflCam.updateMatrixWorld(true);
-      for (const m of water.meshes) m.visible = false;
-      sky.update([cam[0], 2 * WL - cam[1], cam[2]]);
-      shared.uClipY.value = WL - 0.05;
-      renderer.setRenderTarget(reflRT);
-      renderer.render(scene, reflCam);
-      renderer.setRenderTarget(null);
-      shared.uClipY.value = -1e9;
-      for (const m of water.meshes) m.visible = true;
-    }
-
-    // 2) hlavný obraz
-    sky.update(cam);
-    water.update(cam, G.reflect ? reflRT.texture : null, bufSize);
-    renderer.render(scene, camera);
+    fft.update(renderer, W.time, frameDt);
+    ocean.update(cam, camera, W.time);
+    pipe.reflect = G.reflect;
+    sky.update(cam, W.time);
+    pipe.render(
+      scene,
+      camera,
+      () => sky.update([cam[0], 2 * WL - cam[1], cam[2]], W.time),
+      () => sky.update(cam, W.time),
+    );
     hud(project);
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { B, G };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { B, G, ocean: ocean.uniforms, renderer };
 
   titleMsg();
   let last = performance.now(), pA = 0, pN = 0, lowQ = false, wasP = false;
@@ -197,7 +195,7 @@ async function main() {
       pA += rdt;
       pN++;
       if (pN >= 90) {
-        if (pA / pN > 0.04) { lowQ = true; G.qK = 0.6; dprMax = 1; reflScale = 0.35; resize(); }
+        if (pA / pN > 0.04) { lowQ = true; G.qK = 0.6; pipe.setQuality({ pixelRatio: 1, reflScale: 0.33, msaa: 0 }); resize(); }
         pA = 0;
         pN = 0;
       }
