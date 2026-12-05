@@ -9,6 +9,7 @@ import { createOceanFFT } from './ocean/fft';
 import { buildOcean } from './ocean/ocean';
 import type { SeaState } from './ocean/spectrum';
 import { Pipeline, type Quality } from './render/pipeline';
+import { BoatShadow } from './render/shadow';
 import { audioVisibility, soundUpd } from './ui/audio';
 import { $ } from './ui/dom';
 import { hud, initHud } from './ui/hud';
@@ -68,6 +69,7 @@ async function main() {
   W.A = sigHeight(W.comps) * 0.33;
   const ocean = buildOcean(scene, fft, foamMap, pipe);
   const boat = buildBoat(scene);
+  const shadow = new BoatShadow(MOBILE ? 1024 : 2048);
   initHud(ov);
   initInput(ov);
 
@@ -171,6 +173,7 @@ async function main() {
     foamMap.update(renderer, frameDt);
     fft.update(renderer, W.time, frameDt);
     ocean.update(cam, camera, W.time);
+    shadow.render(renderer, scene, [bp[0], bp[1] + 4, bp[2]]);
     pipe.reflect = G.reflect;
     sky.update(cam, W.time);
     pipe.render(

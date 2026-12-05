@@ -3,6 +3,7 @@ import { FOG_GLSL, shared } from '../core/materials';
 import { G } from '../game/state';
 import { W } from '../game/waves';
 import { WATER_LAYER, type Pipeline } from '../render/pipeline';
+import { SHADOW_GLSL, shadowU } from '../render/shadow';
 import { GX0, GX1, GZ0, GZ1, MS, MX, MZ, WL, maskImage } from '../world/data';
 import { FOAM_SIZE, type FoamMap } from '../world/foamMap';
 import { makeWaterDetail } from '../world/waterDetail';
@@ -52,6 +53,7 @@ uniform sampler2D uSceneColor; uniform sampler2D uSceneDepth; uniform float uCam
 uniform sampler2D uDetail; uniform sampler2D uFoam; uniform vec2 uFoamC;
 uniform float uDbg; uniform float uT; uniform vec2 uWd; uniform float uWind; uniform vec3 uGust;
 ${FOG_GLSL}
+${SHADOW_GLSL}
 
 const vec3 DEEP = vec3(0.0035, 0.022, 0.028);     // farba hlbokej vody (lineárne)
 const vec3 SCATTER = vec3(0.025, 0.17, 0.15);     // rozptyl vo vode – zelenomodrý nádych jazera
@@ -122,7 +124,8 @@ void main(){
   float peak = max(vH + 0.05, 0.0);
   float back = pow(max(dot(uL, -v) * 0.5 + 0.5, 0.0), 3.0);
   float sss = (1.6 * peak * back * pow(0.5 - 0.5 * dot(uL, n), 2.0) + 0.35 * pow(ndv, 2.0) * 0.25) ;
-  vec3 scat = SCATTER * (uSun * (0.12 + sss) + uSkyAmb * 0.35) * (1.0 - vis * 0.85);
+  float shd = shadowAt(vW, 0.003);
+  vec3 scat = SCATTER * (uSun * (0.12 + sss) * (0.35 + 0.65 * shd) + uSkyAmb * 0.35) * (1.0 - vis * 0.85);
 
   vec3 col = mix(under + scat, refl, F);
 
@@ -134,7 +137,7 @@ void main(){
   float Dg = a2 / (3.14159 * pow(nh * nh * (a2 - 1.0) + 1.0, 2.0));
   float Fs = 0.02 + 0.98 * pow(1.0 - max(dot(h, v), 0.0), 5.0);
   float spec = Dg * Fs * max(dot(n, uL), 0.0) / (4.0 * ndv + 0.05);
-  if (uDbg != 2.0) col += uSun * min(spec, 25.0);
+  if (uDbg != 2.0) col += uSun * min(spec, 25.0) * shd;
 
   // --- pena ---
   vec2 flow = uWd * uT * 0.25;
@@ -151,7 +154,7 @@ void main(){
   float lap = 0.6 + 0.4 * sin(uT * 1.3 - thick * 6.0 + fp * 3.0);
   float shore = clamp((shoreBand * lap * 1.2 - (1.0 - fp)) * 2.5, 0.0, 1.0) * (thick < 9000.0 ? 1.0 : 0.0);
   float foam = clamp(max(max(whitecap, wake), shore), 0.0, 1.0);
-  vec3 foamCol = vec3(0.82) * (uSun * (max(dot(n, uL), 0.0) * 0.8 + 0.15) + uSkyAmb * 0.9);
+  vec3 foamCol = vec3(0.82) * (uSun * (max(dot(n, uL), 0.0) * 0.8 + 0.15) * (0.3 + 0.7 * shd) + uSkyAmb * 0.9);
   if (uDbg == 1.0) foam = 0.0;
   if (uDbg == 3.0) { gl_FragColor = vec4(vec3(whitecap, wake, shore), 1.0); return; }
   if (uDbg == 4.0) { gl_FragColor = vec4(vec3(min(thick, 10.0) / 10.0), 1.0); return; }
@@ -179,6 +182,7 @@ export function buildOcean(scene: THREE.Scene, fft: OceanFFT, foam: FoamMap, pip
   mask.needsUpdate = true;
 
   const u = {
+    ...shadowU,
     uL: shared.uL, uSun: shared.uSun, uSkyAmb: shared.uSkyAmb, uFog: shared.uFog, uFogD: shared.uFogD,
     uDisp0: { value: fft.disp(0) }, uDisp1: { value: fft.disp(1) }, uDisp2: { value: fft.disp(2) },
     uDeriv0: { value: fft.deriv(0) }, uDeriv1: { value: fft.deriv(1) }, uDeriv2: { value: fft.deriv(2) },
