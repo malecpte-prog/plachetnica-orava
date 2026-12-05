@@ -89,20 +89,27 @@ void main(){
 
   // --- odraz ---
   vec2 suv = gl_FragCoord.xy / uRes;
+  // sklon hladiny v súradniciach obrazovky (doprava / k divákovi) – posun odrazu a lomu musí byť vzhľadom na kameru, nie na svet
+  vec3 nv = (viewMatrix * vec4(n.x, 0.0, n.z, 0.0)).xyz;
+  vec2 ns = vec2(nv.x, -nv.z);
   vec3 r = reflect(-v, n);
   vec3 refl;
   if (uReflOn > 0.5) {
-    vec2 ruv = clamp(suv + n.xz * (0.08 / (1.0 + dist * 0.02)), vec2(0.001), vec2(0.999));
+    vec2 ruv = clamp(suv + ns * (0.08 / (1.0 + dist * 0.02)), vec2(0.001), vec2(0.999));
     refl = texture2D(uRefl, ruv).rgb;
   } else {
     refl = mix(uFog, uSkyAmb * 0.8, clamp(r.y * 2.0, 0.0, 1.0));
   }
+  if (uDbg == 5.0) { gl_FragColor = vec4(texture2D(uRefl, suv).rgb, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  return; }
   float F = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
   F *= 1.0 - 0.35 * smoothstep(300.0, 4000.0, dist); // drsnejšia hladina v diaľke
 
   // --- lom svetla a hĺbka (pri brehu a pod loďou vidno dno) ---
   float waterVZ = viewZ(gl_FragCoord.z);
-  vec2 ruv2 = suv + n.xz * 0.02 / (1.0 + dist * 0.01);
+  vec2 ruv2 = suv - ns * 0.02 / (1.0 + dist * 0.01);
   float sd = texture2D(uSceneDepth, ruv2).r;
   if (viewZ(sd) > waterVZ) { ruv2 = suv; sd = texture2D(uSceneDepth, suv).r; } // predmet pred hladinou → bez posunu
   float thick = sd >= 0.9999 ? 1e4 : max(0.0, waterVZ - viewZ(sd));
