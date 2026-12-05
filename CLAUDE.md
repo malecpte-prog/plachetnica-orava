@@ -7,5 +7,6 @@
 - Súradnice: x = východ, z = juh (metre), y = nadmorská výška; hladina WL = 599 m. Prepočet GPS: `geo(lat, lon)` v `src/world/data.ts`.
 - Náhodné rozmiestnenie domov/krížov/oblakov ide z jedného deterministického generátora (`srnd`) – poradie stavby v `main.ts` nemeniť.
 - Farby: lineárne HDR, výstup ACES + sRGB (`src/render/pipeline.ts`). Farby vrcholov sa v shaderi prevádzajú `pow(c, 2.2)`. Voda je na vrstve 1 a kreslí sa až po scéne (berie z nej lom svetla a hĺbku).
+- Loď: tvar trupu `src/world/boatModel.ts` (funkcie halfB/sheer/hullPt), plachty a ich tvar `src/world/boat.ts`, materiály `src/world/boatMaterials.ts`, tieň `src/render/shadow.ts` (vrstva 2).
 - Ladenie: `?debug` → `window.orava.ocean.uDbg.value` (1 bez peny, 2 bez odlesku, 3 masky peny, 4 hrúbka vody).
 - Test FFT: `npm run dev` a `http://localhost:5173/tests/fft-test.html`.

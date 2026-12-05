@@ -72,6 +72,6 @@ Android lokálne: Android Studio, potom `npm run android:sync` a `npm run androi
 - [x] Projekt Three.js + TypeScript, prenos pôvodnej HTML verzie, buildy APK a EXE
 - [x] Voda: skutočné vlny podľa vetra (FFT spektrum), odrazy, priehľadnosť pri brehu, presvitanie hrebeňov, odlesk slnka, pena na hrebeňoch, brázda, pena pri brehu
 - [x] Nová obloha s oblakmi a osvetlenie (HDR, ACES)
-- [ ] Nový model lode, vydúvajúce sa plachty
+- [x] Nový model lode (hladký trup, kabína, kokpit, kýl s bulbom, lanovie, zábradlie), plachty s vydutím, skrútením a trepotaním, tieň lode na palube a na vode
 - [ ] Terén z DMR 5.0 (1 m) a ortofoto zo ZBGIS
 - [ ] Budovy zo ZBGIS
