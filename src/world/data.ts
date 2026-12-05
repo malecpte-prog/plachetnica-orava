@@ -1,12 +1,15 @@
 import meta from '../assets/terrain/orava.json';
 import heightUrl from '../assets/terrain/height.png';
 import maskUrl from '../assets/terrain/mask.png';
+import dmrUrl from '../assets/terrain/dmr5.bin?url';
 
 /*
  * Mapové dáta Oravskej priehrady.
  *  height.png (40 m mriežka, Copernicus DEM 30 m): R,G = výška (16 bit, /8 + 500 m), B = trieda krajiny (ESA WorldCover)
  *    trieda: 0 les, 1 tráva, 2 pole, 3 zástavba, inak holá zem/breh
- *  mask.png (20 m mriežka): R = voda (0..255), G = vzdialenosť od brehu (hĺbka pre farbu vody)
+ *  dmr5.bin (5 m mriežka, DMR 5.0 z leteckého laserového skenovania, ÚGKK SR): gzip, Uint16 po riadkoch,
+ *    v riadku rozdiely susedov; výška = 400 + hodnota / 20. Pod hladinou je dopočítané dno.
+ *  mask.png (10 m mriežka): R = voda (0..255), G = vzdialenosť od brehu (hĺbka pre farbu vody)
  * Súradnice: x na východ, z na juh, v metroch; y = nadmorská výška.
  */
 export const D = meta;
@@ -20,6 +23,24 @@ export const CL = new Uint8Array(NX * NZ);
 export const MK = new Uint8Array(MX * MZ);
 export const DK = new Uint8Array(MX * MZ);
 export let maskImage: HTMLImageElement;
+
+/** jemné výšky (DMR 5.0) */
+export const HNX: number = (D as any).hnx, HNZ: number = (D as any).hnz, HS: number = (D as any).hs;
+export let HQ = new Uint16Array(0);
+const HB: number = (D as any).hbase, HK: number = (D as any).hscale;
+export const hq = (v: number) => HB + v / HK;
+
+async function loadDmr(): Promise<void> {
+  const r = await fetch(dmrUrl);
+  if (!r.ok || !r.body) throw new Error('dmr5.bin ' + r.status);
+  const buf = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const a = new Uint16Array(buf);
+  for (let j = 0; j < HNZ; j++) {
+    const o = j * HNX;
+    for (let i = 1; i < HNX; i++) a[o + i] = (a[o + i] + a[o + i - 1]) & 0xffff;
+  }
+  HQ = a;
+}
 
 /** zemepisné súradnice → [x, z] v metroch */
 export const geo = (lat: number, lon: number): [number, number] => [(lon - D.lon0) * D.KX, -(lat - D.lat0) * D.KZ];
@@ -41,7 +62,7 @@ function pix(i: HTMLImageElement): Uint8ClampedArray {
 }
 
 export async function loadData(): Promise<void> {
-  const [tpi, mpi] = await Promise.all([loadImg(heightUrl), loadImg(maskUrl)]);
+  const [tpi, mpi] = await Promise.all([loadImg(heightUrl), loadImg(maskUrl), loadDmr()]);
   const TP = pix(tpi), MP = pix(mpi);
   for (let i = 0; i < NX * NZ; i++) {
     HT[i] = ((TP[i * 4] << 8) | TP[i * 4 + 1]) / 8 + 500;
@@ -56,6 +77,14 @@ export async function loadData(): Promise<void> {
 
 /** výška terénu [m n. m.] */
 export function groundH(x: number, z: number): number {
+  if (HQ.length) {
+    const fx = (x - GX0) / HS, fz = (z - GZ0) / HS;
+    if (fx >= 0 && fz >= 0 && fx < HNX - 1 && fz < HNZ - 1) {
+      const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * HNX + i;
+      const h00 = HQ[k], h10 = HQ[k + 1], h01 = HQ[k + HNX], h11 = HQ[k + HNX + 1];
+      return hq(u + v <= 1 ? h00 + (h10 - h00) * u + (h01 - h00) * v : h11 + (h01 - h11) * (1 - u) + (h10 - h11) * (1 - v));
+    }
+  }
   const fx = (x - GX0) / GS, fz = (z - GZ0) / GS;
   if (fx < 0 || fz < 0 || fx >= NX - 1 || fz >= NZ - 1) return 700;
   const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * NX + i;
@@ -78,11 +107,11 @@ export const LM = {
   nam: geo(49.40556, 19.48389), // Námestovo – kostol sv. Šimona a Júdu
   namTown: geo(49.4028, 19.4814),
 };
-/** priehradný múr: koruna 605 m n. m., 26 blokov.
- *  POZOR: v pôvodnej verzii má múr 370 m (x 330..700); skutočnosť je 291,5 m (19,555–19,559 E ≈ x 362..652). Opraví sa pri úprave pamiatok. */
-export const DAM = { x0: 330, x1: 700, z: 3733, crest: 605, toe: 574 };
+/** priehradný múr: koruna 605 m n. m., dĺžka 291,5 m. Poloha podľa DMR 5.0 (v ňom samotný múr chýba,
+ *  vidno len koniec hladiny pri z ≈ 3786 a terén pod hrádzou ≈ 581 m). */
+export const DAM = { x0: 362, x1: 652, z: 3786, crest: 605, toe: 580 };
 export const PLACES: [string, [number, number]][] = [
   ['Námestovo', LM.namTown],
   ['Slanický ostrov', LM.church],
-  ['Hrádza', [515, 3736]],
+  ['Hrádza', [507, 3789]],
 ];

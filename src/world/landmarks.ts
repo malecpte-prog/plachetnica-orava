@@ -10,7 +10,7 @@ export function buildLandmarks(scene: THREE.Scene): void {
   // --- priehradný múr ---
   {
     const C1 = hx('#b9b6ac'), C2 = hx('#a7a49b'), C3 = hx('#8e8b84'), CR = hx('#c8c5bb');
-    const { x0, x1, z, crest, toe } = DAM, nb = 26, bw = (x1 - x0) / nb;
+    const { x0, x1, z, crest, toe } = DAM, dz = z - 3733, nb = 26, bw = (x1 - x0) / nb;
     for (let b = 0; b < nb; b++) {
       const a = x0 + b * bw, e = a + bw - 0.25, col = b % 2 ? C1 : C2, top = crest, zz = z + 6.6;
       m.quad([a, crest, z], [e, crest, z], [e, WL - 12, z], [a, WL - 12, z], col, [a, crest - 10, z + 5]);
@@ -31,12 +31,12 @@ export function buildLandmarks(scene: THREE.Scene): void {
     m.box((x0 + x1) / 2, crest + 1.15, z + 0.2, x1 - x0, 0.1, 0.12, hx('#d7d4cc'));
     m.box((x0 + x1) / 2, crest + 1.15, z + 6.4, x1 - x0, 0.1, 0.12, hx('#d7d4cc'));
     for (let x = x0 + 20; x < x1; x += 40) m.box(x, crest + 3, z + 6.2, 0.25, 6, 0.25, hx('#5b5f63'));
-    m.box(515, toe + 8, 3815, 46, 16, 22, hx('#d9d2c0'), hx('#5d6266'));
-    m.box(515, toe + 6, 3803.8, 40, 3, 0.3, hx('#2c3742'));
-    m.box(515, toe + 11, 3803.8, 40, 2, 0.3, hx('#2c3742'));
-    m.box(485, toe + 3, 3850, 30, 6, 14, hx('#cfc8b6'), hx('#5d6266'));
-    m.flat(420, 3826, 462, 4000, toe + 0.4, hx('#2f5566'));
-    m.flat(470, 3790, 560, 3804, toe + 0.3, hx('#36505a'));
+    m.box(515, toe + 8, 3815 + dz, 46, 16, 22, hx('#d9d2c0'), hx('#5d6266'));
+    m.box(515, toe + 6, 3803.8 + dz, 40, 3, 0.3, hx('#2c3742'));
+    m.box(515, toe + 11, 3803.8 + dz, 40, 2, 0.3, hx('#2c3742'));
+    m.box(485, toe + 3, 3850 + dz, 30, 6, 14, hx('#cfc8b6'), hx('#5d6266'));
+    m.flat(420, 3826 + dz, 462, 4000 + dz, toe + 0.4, hx('#2f5566'));
+    m.flat(470, 3790 + dz, 560, 3804 + dz, toe + 0.3, hx('#36505a'));
   }
   // --- Slanický ostrov: kostol s dvoma vežami ---
   {

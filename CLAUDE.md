@@ -8,5 +8,7 @@
 - Náhodné rozmiestnenie domov/krížov/oblakov ide z jedného deterministického generátora (`srnd`) – poradie stavby v `main.ts` nemeniť.
 - Farby: lineárne HDR, výstup ACES + sRGB (`src/render/pipeline.ts`). Farby vrcholov sa v shaderi prevádzajú `pow(c, 2.2)`. Voda je na vrstve 1 a kreslí sa až po scéne (berie z nej lom svetla a hĺbku).
 - Loď: tvar trupu `src/world/boatModel.ts` (funkcie halfB/sheer/hullPt), plachty a ich tvar `src/world/boat.ts`, materiály `src/world/boatMaterials.ts`, tieň `src/render/shadow.ts` (vrstva 2).
-- Ladenie: `?debug` → `window.orava.ocean.uDbg.value` (1 bez peny, 2 bez odlesku, 3 masky peny, 4 hrúbka vody).
+- Terén: `src/world/ground.ts` – výšky v textúre (RG8, 16 bit), štvorstrom uzlov 2560→320 m s mriežkou 64×64 (mobil 32), sukne proti švom; ortofoto základ + podrobné dlaždice. `groundH` v `data.ts` číta tie isté výšky (`HQ`, 5 m). Stromy a domy (`terrain.ts`) sú zatiaľ podľa krajinnej pokrývky 40 m.
+- Mapové dáta sa generujú skriptami v `tools/terrain/` (Python, mimo buildu).
+- Ladenie: `?debug` → `window.orava.ocean.uDbg.value` (1 bez peny, 2 bez odlesku, 3 masky peny, 4 hrúbka vody); `window.orava.dbg.dist` = vzdialenosť kamery, `window.orava.ground` = terén.
 - Test FFT: `npm run dev` a `http://localhost:5173/tests/fft-test.html`.

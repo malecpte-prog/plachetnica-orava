@@ -1,0 +1,330 @@
+import * as THREE from 'three';
+import { FOG_GLSL, shared } from '../core/materials';
+import { GX0, GZ0, HNX, HNZ, HQ, HS, MS, MX, MZ, WL, maskImage } from './data';
+import orthoUrl from '../assets/terrain/orto.webp';
+
+/*
+ * Terén z DMR 5.0 (5 m mriežka) potiahnutý ortofotom ZBGIS.
+ *  - výšky sú na GPU v textúre (RG8 = 16 bit), vrcholy si ich čítajú samy (texelFetch),
+ *  - geometria je jedna mriežka 64×64 (mobil 32×32), ktorú kreslíme ako uzly štvorstromu: ďaleko 2560 m dlaždice
+ *    po 40 m, blízko 320 m dlaždice po 5 m. Švy medzi úrovňami zakrýva „sukňa“ (okraj spustený nadol),
+ *  - farba: celé územie 5 m/px (orto.webp) a pri vode podrobné dlaždice 640 m po 1 m/px (orto/*.webp),
+ *    ktoré sa načítavajú a uvoľňujú podľa vzdialenosti kamery.
+ */
+const DETAIL = import.meta.glob('../assets/terrain/orto/*.webp', { eager: true, import: 'default', query: '?url' }) as Record<string, string>;
+const detailUrl = new Map<string, string>();
+for (const [k, v] of Object.entries(DETAIL)) {
+  const m = /t_(\d+)_(\d+)\.webp$/.exec(k);
+  if (m) detailUrl.set(m[1] + '_' + m[2], v);
+}
+
+let N = 64; // buniek na stranu uzla (mobil 32)
+const ROOT = 2560; // veľkosť koreňového uzla [m]
+const MAXL = 3; // 2560 → 1280 → 640 → 320 m (krok 40 → 5 m)
+const TILE = 640; // podrobná ortofoto dlaždica [m]
+
+const VS = /* glsl */ `
+uniform highp sampler2D uH;
+uniform vec4 uHB;     // x0, z0, krok, —
+uniform vec2 uHN;     // rozmery mriežky
+uniform float uStep;  // krok vrcholov tohto uzla [m]
+attribute float skirt;
+varying vec3 vW;
+float hAt(ivec2 t){
+  t = clamp(t, ivec2(0), ivec2(uHN) - 1);
+  vec2 rg = texelFetch(uH, t, 0).rg * 255.0;
+  return 400.0 + (rg.x * 256.0 + rg.y) / 20.0;
+}
+void main(){
+  vec4 w = modelMatrix * vec4(position.x, 0.0, position.z, 1.0);
+  w.xz = clamp(w.xz, uHB.xy, uHB.xy + (uHN - 1.0) * uHB.z);
+  ivec2 t = ivec2(floor((w.xz - uHB.xy) / uHB.z + 0.5));
+  w.y = hAt(t) - skirt * (uStep * 1.5 + 2.0);
+  vW = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+
+const FS = /* glsl */ `
+uniform sampler2D uOrtho; uniform sampler2D uNrm; uniform sampler2D uDet; uniform sampler2D uMask; uniform vec4 uMB;
+uniform vec4 uOB;      // x0, z0, šírka, výška celého územia
+uniform vec4 uDB;      // podrobná dlaždica: x0, z0, veľkosť, zapnutá
+uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAmb; uniform float uClipY;
+uniform float uWL; uniform float uDF;
+varying vec3 vW;
+${FOG_GLSL}
+float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y);
+}
+void main(){
+  if (vW.y < uClipY) discard;
+  vec2 uv = (vW.xz - uOB.xy) / uOB.zw;
+  vec3 col = texture2D(uOrtho, uv).rgb;
+  float dist = distance(vW, cameraPosition);
+  if (uDB.w > 0.5) {
+    vec2 du = (vW.xz - uDB.xy) / uDB.z;
+    vec3 dc = texture2D(uDet, du).rgb;
+    col = mix(dc, col, smoothstep(uDF * 0.6, uDF, dist));
+  }
+  // zblízka je 1 m ortofoto rozmazané – jemná zrnitosť (tráva, kamene) v mierke pod 1 m
+  if (dist < 300.0) {
+    float g = vnoise(vW.xz * 2.3) * 0.5 + vnoise(vW.xz * 0.9 + 17.0) * 0.35 + vnoise(vW.xz * 6.0) * 0.15;
+    col *= 1.0 + (g - 0.5) * 0.28 * (1.0 - dist / 300.0);
+  }
+  // dno pod hladinou: ortofoto tam ukazuje vodu, nahradíme ho bahnom/kamienkami
+  float wm = texture2D(uMask, (vW.xz - uMB.xy) / uMB.zw).r;
+  float uw = smoothstep(uWL + 0.4, uWL - 2.5, vW.y) * smoothstep(0.15, 0.6, wm);
+  col = mix(col, vec3(0.16, 0.135, 0.095), uw);
+  vec2 nn = texture2D(uNrm, uv).rg * 2.0 - 1.0;
+  vec3 n = normalize(vec3(nn.x, sqrt(max(0.0, 1.0 - dot(nn, nn))), nn.y));
+  // ortofoto už obsahuje svetlo a tiene z dňa snímkovania, reliéf preto tieňujeme len jemne
+  float d = max(dot(n, uL), 0.0);
+  float flat_ = uL.y;
+  float rel = mix(1.0, (d * 0.85 + 0.15) / (flat_ * 0.85 + 0.15), 0.65);
+  vec3 amb = mix(uGroundAmb, uSkyAmb, n.y * 0.5 + 0.5);
+  vec3 lit = col * (uSun * flat_ * rel + amb * 0.9);
+  lit = applyFog(lit, dist, normalize(vW - cameraPosition));
+  gl_FragColor = vec4(lit, 1.0);
+}`;
+
+let maskTex: THREE.Texture | null = null;
+/** maska vody ako textúra (spoločná pre terén a vodu) */
+export function maskTexture(): THREE.Texture {
+  if (maskTex) return maskTex;
+  const t = new THREE.Texture(maskImage);
+  t.flipY = false;
+  t.colorSpace = THREE.NoColorSpace;
+  t.generateMipmaps = false;
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return (maskTex = t);
+}
+
+interface Node {
+  key: string; level: number; x: number; z: number; size: number;
+  hMin: number; hMax: number;
+  mesh?: THREE.Mesh; mat?: THREE.ShaderMaterial;
+  kids?: Node[];
+}
+
+interface Tile { tex: THREE.Texture | null; loading: boolean; used: number; mats: Set<THREE.ShaderMaterial> }
+
+export class Ground {
+  private roots: Node[] = [];
+  private attrs: { pos: THREE.BufferAttribute; skirt: THREE.BufferAttribute; index: THREE.BufferAttribute };
+  private base: THREE.ShaderMaterial;
+  private group = new THREE.Group();
+  private tiles = new Map<string, Tile>();
+  private frame = 0;
+  private visible: Node[] = [];
+  private loader = new THREE.ImageBitmapLoader();
+  /** koľko podrobných dlaždíc smie byť naraz v pamäti */
+  maxTiles: number;
+  /** násobok vzdialenosti, pri ktorej sa uzol delí (kvalita) */
+  split = 1.5;
+  /** do akej vzdialenosti sa používajú podrobné dlaždice ortofota */
+  detailDist = 1400;
+
+  constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer, mobile: boolean) {
+    N = mobile ? 32 : 64;
+    this.maxTiles = mobile ? 24 : 64;
+    if (mobile) { this.split = 1.25; this.detailDist = 600; }
+    this.loader.setOptions({ imageOrientation: 'from-image' });
+    // --- výšky na GPU ---
+    const hd = new Uint8Array(HNX * HNZ * 2);
+    for (let i = 0; i < HNX * HNZ; i++) { hd[i * 2] = HQ[i] >> 8; hd[i * 2 + 1] = HQ[i] & 255; }
+    const ht = new THREE.DataTexture(hd, HNX, HNZ, THREE.RGFormat, THREE.UnsignedByteType);
+    ht.minFilter = ht.magFilter = THREE.NearestFilter;
+    ht.generateMipmaps = false;
+    ht.unpackAlignment = 1;
+    ht.needsUpdate = true;
+    // --- normály (10 m) ---
+    const NS = 2, nx = Math.floor((HNX - 1) / NS) + 1, nz = Math.floor((HNZ - 1) / NS) + 1;
+    const nd = new Uint8Array(nx * nz * 2);
+    const H = (i: number, j: number) => HQ[Math.min(HNZ - 1, Math.max(0, j)) * HNX + Math.min(HNX - 1, Math.max(0, i))] / 20;
+    for (let j = 0; j < nz; j++)
+      for (let i = 0; i < nx; i++) {
+        const I = i * NS, J = j * NS;
+        const dx = (H(I + NS, J) - H(I - NS, J)) / (2 * NS * HS), dz = (H(I, J + NS) - H(I, J - NS)) / (2 * NS * HS);
+        const l = Math.hypot(dx, 1, dz);
+        nd[(j * nx + i) * 2] = Math.round(((-dx / l) * 0.5 + 0.5) * 255);
+        nd[(j * nx + i) * 2 + 1] = Math.round(((-dz / l) * 0.5 + 0.5) * 255);
+      }
+    const nt = new THREE.DataTexture(nd, nx, nz, THREE.RGFormat, THREE.UnsignedByteType);
+    nt.minFilter = THREE.LinearMipmapLinearFilter; nt.magFilter = THREE.LinearFilter;
+    nt.wrapS = nt.wrapT = THREE.ClampToEdgeWrapping;
+    nt.generateMipmaps = true; nt.flipY = false;
+    nt.unpackAlignment = 1;
+    nt.needsUpdate = true;
+    // --- ortofoto celého územia ---
+    const ot = new THREE.TextureLoader().load(orthoUrl);
+    ot.colorSpace = THREE.SRGBColorSpace;
+    ot.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    ot.wrapS = ot.wrapT = THREE.ClampToEdgeWrapping;
+    ot.flipY = false;
+    const mk = maskTexture();
+    const W = (HNX - 1) * HS, Hh = (HNZ - 1) * HS;
+    this.base = new THREE.ShaderMaterial({
+      vertexShader: VS,
+      fragmentShader: FS,
+      uniforms: {
+        uL: shared.uL, uSun: shared.uSun, uSkyAmb: shared.uSkyAmb, uGroundAmb: shared.uGroundAmb,
+        uFog: shared.uFog, uFogD: shared.uFogD, uClipY: shared.uClipY,
+        uWL: { value: WL }, uDF: { value: 1400 },
+        uMask: { value: mk }, uMB: { value: new THREE.Vector4(GX0 - MS * 0.5, GZ0 - MS * 0.5, MX * MS, MZ * MS) },
+        uH: { value: ht }, uNrm: { value: nt }, uOrtho: { value: ot }, uDet: { value: ot },
+        uHB: { value: new THREE.Vector4(GX0, GZ0, HS, 0) },
+        uHN: { value: new THREE.Vector2(HNX, HNZ) },
+        uOB: { value: new THREE.Vector4(GX0, GZ0, W, Hh) },
+        uDB: { value: new THREE.Vector4(0, 0, 1, 0) },
+        uStep: { value: 40 },
+      },
+    });
+    // --- spoločná mriežka (jednotkový štvorec) so sukňou ---
+    const pos: number[] = [], sk: number[] = [], idx: number[] = [];
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { pos.push(i / N, 0, j / N); sk.push(0); }
+    for (let j = 0; j < N; j++)
+      for (let i = 0; i < N; i++) {
+        const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1;
+        idx.push(a, c, b, b, c, d);
+      }
+    // okraj: každý vrchol obvodu má dvojníka spusteného nadol
+    const ring: number[] = [];
+    for (let i = 0; i < N; i++) ring.push(i);
+    for (let j = 0; j < N; j++) ring.push(j * (N + 1) + N);
+    for (let i = N; i > 0; i--) ring.push(N * (N + 1) + i);
+    for (let j = N; j > 0; j--) ring.push(j * (N + 1));
+    const s0 = pos.length / 3;
+    for (const r of ring) { pos.push(pos[r * 3], 0, pos[r * 3 + 2]); sk.push(1); }
+    for (let k = 0; k < ring.length; k++) {
+      const a = ring[k], b = ring[(k + 1) % ring.length], a2 = s0 + k, b2 = s0 + ((k + 1) % ring.length);
+      idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); // obojstranne
+    }
+    this.attrs = {
+      pos: new THREE.Float32BufferAttribute(pos, 3),
+      skirt: new THREE.Float32BufferAttribute(sk, 1),
+      index: new THREE.Uint16BufferAttribute(idx, 1),
+    };
+    // --- koreňové uzly ---
+    for (let z = 0; z < Hh; z += ROOT) for (let x = 0; x < W; x += ROOT) this.roots.push(this.node(0, GX0 + x, GZ0 + z));
+    scene.add(this.group);
+  }
+
+  private node(level: number, x: number, z: number): Node {
+    const size = ROOT / (1 << level);
+    // rozsah výšok (na hrubej vzorke, s rezervou)
+    let lo = 1e9, hi = -1e9;
+    const st = Math.max(1, Math.round(size / HS / 32));
+    const i0 = Math.round((x - GX0) / HS), j0 = Math.round((z - GZ0) / HS), n = Math.round(size / HS);
+    for (let j = j0; j <= j0 + n; j += st)
+      for (let i = i0; i <= i0 + n; i += st) {
+        if (i >= HNX || j >= HNZ) continue;
+        const h = HQ[j * HNX + i];
+        if (h < lo) lo = h;
+        if (h > hi) hi = h;
+      }
+    if (lo > hi) lo = hi = 0;
+    const s = size / N;
+    return { key: level + '_' + x + '_' + z, level, x, z, size, hMin: 400 + lo / 20 - s * 1.5 - 4, hMax: 400 + hi / 20 + 4 };
+  }
+
+  private meshOf(nd: Node): THREE.Mesh {
+    if (nd.mesh) return nd.mesh;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', this.attrs.pos);
+    g.setAttribute('skirt', this.attrs.skirt);
+    g.setIndex(this.attrs.index);
+    // obal v lokálnych súradniciach (mierka uzla je v matici)
+    const hc = (nd.hMin + nd.hMax) / 2, hh = (nd.hMax - nd.hMin) / 2;
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.5, hc / nd.size, 0.5), Math.hypot(0.5, 0.5, hh / nd.size));
+    g.boundingBox = new THREE.Box3(new THREE.Vector3(0, nd.hMin / nd.size, 0), new THREE.Vector3(1, nd.hMax / nd.size, 1));
+    // vlastné len uStep, uDet a uDB; ostatné (textúry, svetlo) sú spoločné objekty – clone() by textúry skopíroval
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: VS,
+      fragmentShader: FS,
+      uniforms: {
+        ...this.base.uniforms,
+        uDet: { value: this.base.uniforms.uOrtho.value },
+        uDB: { value: new THREE.Vector4(0, 0, 1, 0) },
+        uStep: { value: nd.size / N },
+      },
+    });
+    const m = new THREE.Mesh(g, mat);
+    m.position.set(nd.x, 0, nd.z);
+    m.scale.set(nd.size, nd.size, nd.size);
+    m.updateMatrix();
+    m.matrixAutoUpdate = false;
+    m.updateMatrixWorld();
+    this.group.add(m);
+    nd.mesh = m;
+    nd.mat = mat;
+    return m;
+  }
+
+  /** podrobná dlaždica pre uzol (len ak existuje a uzol je dosť blízko) */
+  private detail(nd: Node, d: number) {
+    const mat = nd.mat!;
+    if (nd.level < 2 || d > this.detailDist) { mat.uniforms.uDB.value.w = 0; return; }
+    const ti = Math.floor((nd.x - GX0 + 1) / TILE), tj = Math.floor((nd.z - GZ0 + 1) / TILE), key = ti + '_' + tj;
+    const url = detailUrl.get(key);
+    if (!url) { mat.uniforms.uDB.value.w = 0; return; }
+    let t = this.tiles.get(key);
+    if (!t) {
+      t = { tex: null, loading: true, used: this.frame, mats: new Set() };
+      this.tiles.set(key, t);
+      const tt = t;
+      this.loader.load(url, (bmp) => {
+        const tex = new THREE.Texture(bmp as unknown as HTMLImageElement);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.anisotropy = 4;
+        tex.flipY = false;
+        tex.needsUpdate = true;
+        tt.tex = tex; tt.loading = false;
+      }, undefined, () => { tt.loading = false; });
+    }
+    t.used = this.frame;
+    t.mats.add(mat);
+    if (t.tex) {
+      mat.uniforms.uDet.value = t.tex;
+      mat.uniforms.uDB.value.set(GX0 + ti * TILE, GZ0 + tj * TILE, TILE, 1);
+    } else mat.uniforms.uDB.value.w = 0;
+  }
+
+  update(cam: number[]): void {
+    this.frame++;
+    this.base.uniforms.uDF.value = this.detailDist;
+    for (const nd of this.visible) nd.mesh!.visible = false;
+    this.visible.length = 0;
+    const walk = (nd: Node) => {
+      const cx = Math.max(nd.x, Math.min(nd.x + nd.size, cam[0])), cz = Math.max(nd.z, Math.min(nd.z + nd.size, cam[2]));
+      const cy = Math.max(nd.hMin, Math.min(nd.hMax, cam[1]));
+      const d = Math.hypot(cx - cam[0], cy - cam[1], cz - cam[2]);
+      if (nd.level < MAXL && d < nd.size * this.split) {
+        if (!nd.kids) {
+          const h = nd.size / 2, l = nd.level + 1;
+          nd.kids = [this.node(l, nd.x, nd.z), this.node(l, nd.x + h, nd.z), this.node(l, nd.x, nd.z + h), this.node(l, nd.x + h, nd.z + h)]
+            .filter((k) => k.x < GX0 + (HNX - 1) * HS && k.z < GZ0 + (HNZ - 1) * HS);
+        }
+        for (const k of nd.kids) walk(k);
+        return;
+      }
+      const m = this.meshOf(nd);
+      m.visible = true;
+      this.detail(nd, d);
+      this.visible.push(nd);
+    };
+    for (const r of this.roots) walk(r);
+    // uvoľniť najdlhšie nepoužité dlaždice
+    if (this.tiles.size > this.maxTiles) {
+      const old = [...this.tiles.entries()].filter(([, t]) => t.used < this.frame && !t.loading).sort((a, b) => a[1].used - b[1].used);
+      for (let k = 0; k < old.length && this.tiles.size > this.maxTiles; k++) {
+        const [key, t] = old[k];
+        for (const m of t.mats) if (m.uniforms.uDet.value === t.tex) { m.uniforms.uDet.value = this.base.uniforms.uOrtho.value; m.uniforms.uDB.value.w = 0; }
+        if (t.tex) { (t.tex.image as ImageBitmap).close?.(); t.tex.dispose(); }
+        this.tiles.delete(key);
+      }
+    }
+  }
+}

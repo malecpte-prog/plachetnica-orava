@@ -1,33 +1,10 @@
 import * as THREE from 'three';
 import { MeshBuilder } from '../core/meshBuilder';
 import { flatMaterial } from '../core/materials';
-import { hash, hx, norm, srnd, type V3 } from '../core/math';
-import { CL, GS, GX0, GZ0, HT, LM, NX, NZ, WL, groundH, maskAt } from './data';
-
-const PAL = {
-  tree: ['#28502a', '#2e5a2e', '#264a26', '#33613a'].map(hx),
-  grass: ['#7aa553', '#86b05c', '#6f9a4b'].map(hx),
-  crop: ['#c3b26c', '#a8b05e', '#b69a60', '#cdbf82', '#93a453'].map(hx),
-  built: ['#bfb2a2', '#b3a594', '#c9bcac'].map(hx),
-};
-
-function vcol(i: number, j: number): V3 {
-  const k = j * NX + i, c = CL[k], x = GX0 + i * GS, z = GZ0 + j * GS, n = hash(i, j);
-  let col: V3;
-  if (c === 0) col = PAL.tree[(n * 4) | 0];
-  else if (c === 1) col = PAL.grass[(n * 3) | 0];
-  else if (c === 2) col = PAL.crop[(hash(Math.floor(x / 260), Math.floor(z / 180)) * 5) | 0];
-  else if (c === 3) col = PAL.built[(n * 3) | 0];
-  else {
-    const h = HT[k];
-    col = h < WL - 1 ? (h < WL - 6 ? hx('#3d4a3a') : hx('#8a8466')) : hx('#7e8a62');
-  }
-  const f = 0.93 + n * 0.12;
-  return [col[0] * f, col[1] * f, col[2] * f];
-}
+import { hash, hx, srnd } from '../core/math';
+import { CL, GS, GX0, GZ0, LM, NX, NZ, groundH, maskAt } from './data';
 
 export interface Chunk {
-  ground: THREE.Mesh;
   trees: THREE.Mesh | null;
   houses: THREE.Mesh | null;
   cx: number; cz: number; r: number;
@@ -35,38 +12,15 @@ export interface Chunk {
 
 const CH = 40;
 
-/** terénne dlaždice + stromy a domy podľa krajinnej pokrývky */
+/** stromy a domy podľa krajinnej pokrývky (samotný terén kreslí ground.ts) */
 export function buildTerrain(scene: THREE.Scene): Chunk[] {
   const mat = flatMaterial();
   const chunks: (Chunk & { tb: MeshBuilder; hb: MeshBuilder })[] = [];
   for (let cj = 0; cj < NZ - 1; cj += CH)
     for (let ci = 0; ci < NX - 1; ci += CH) {
-      const i1 = Math.min(ci + CH, NX - 1), j1 = Math.min(cj + CH, NZ - 1), w = i1 - ci + 1;
-      const pos: number[] = [], nor: number[] = [], col: number[] = [], ix: number[] = [];
-      for (let j = cj; j <= j1; j++)
-        for (let i = ci; i <= i1; i++) {
-          const k = j * NX + i, h = HT[k];
-          const hl = HT[j * NX + Math.max(0, i - 1)], hr = HT[j * NX + Math.min(NX - 1, i + 1)];
-          const hu = HT[Math.max(0, j - 1) * NX + i], hd = HT[Math.min(NZ - 1, j + 1) * NX + i];
-          const nn = norm([-(hr - hl) / (2 * GS), 1, -(hd - hu) / (2 * GS)]), c = vcol(i, j);
-          pos.push(GX0 + i * GS, h, GZ0 + j * GS);
-          nor.push(...nn);
-          col.push(...c);
-        }
-      for (let j = 0; j < j1 - cj; j++)
-        for (let i = 0; i < i1 - ci; i++) {
-          const a = j * w + i, b = a + 1, c = a + w, d = c + 1;
-          ix.push(a, b, c, b, d, c);
-        }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      g.setIndex(ix);
-      const ground = new THREE.Mesh(g, mat);
-      scene.add(ground);
+      const i1 = Math.min(ci + CH, NX - 1), j1 = Math.min(cj + CH, NZ - 1);
       chunks.push({
-        ground, trees: null, houses: null,
+        trees: null, houses: null,
         cx: GX0 + ((ci + i1) / 2) * GS, cz: GZ0 + ((cj + j1) / 2) * GS, r: (Math.hypot(i1 - ci, j1 - cj) * GS) / 2,
         tb: new MeshBuilder(), hb: new MeshBuilder(),
       });
@@ -77,7 +31,7 @@ export function buildTerrain(scene: THREE.Scene): Chunk[] {
   const nearLM = (x: number, z: number) =>
     Math.hypot(x - LM.church[0], z - LM.church[1]) < 150 ||
     Math.hypot(x - LM.nam[0], z - LM.nam[1]) < 45 ||
-    (x > 280 && x < 760 && z > 3690 && z < 3900);
+    (x > 280 && x < 760 && z > 3740 && z < 3960);
 
   for (let j = 1; j < NZ - 1; j++)
     for (let i = 1; i < NX - 1; i++) {
@@ -113,7 +67,6 @@ export function buildTerrain(scene: THREE.Scene): Chunk[] {
 export function updateTerrainLod(chunks: Chunk[], cam: number[], qK: number): void {
   for (const ch of chunks) {
     const d = Math.hypot(ch.cx - cam[0], ch.cz - cam[2]);
-    ch.ground.visible = d - ch.r <= 26000;
     if (ch.trees) ch.trees.visible = d - ch.r < 3200 * qK;
     if (ch.houses) ch.houses.visible = d - ch.r < 9000 * qK;
   }
