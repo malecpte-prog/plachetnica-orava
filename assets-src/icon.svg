@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5893d6"/><stop offset="1" stop-color="#b6d3ec"/></linearGradient>
+    <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a6f73"/><stop offset="1" stop-color="#0d2f3f"/></linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="200" fill="url(#sky)"/>
+  <path d="M0 640 L170 520 L300 590 L460 470 L640 600 L790 510 L1024 630 L1024 700 L0 700 Z" fill="#2e5a2e"/>
+  <path d="M0 690 H1024 V824 A200 200 0 0 1 824 1024 H200 A200 200 0 0 1 0 824 Z" fill="url(#lake)"/>
+  <path d="M530 150 L530 700 L800 700 Z" fill="#f6f4ee"/>
+  <path d="M500 230 L500 700 L270 700 Z" fill="#e9e6dd"/>
+  <rect x="508" y="130" width="18" height="600" fill="#c9ccd0"/>
+  <path d="M300 720 H820 L760 800 H370 Z" fill="#f4f4f2"/>
+  <path d="M318 744 H805 L795 758 H330 Z" fill="#1d4f8c"/>
+  <path d="M180 870 Q260 850 340 870 T500 870 T660 870 T820 870" stroke="#cfe6f5" stroke-width="16" fill="none" opacity=".7"/>
+</svg>

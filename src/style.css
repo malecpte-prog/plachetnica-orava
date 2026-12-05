@@ -1,0 +1,12 @@
+/* VOICE: calm sailing sim, clear instruments
+   COLOUR and TYPE: lake teal, spruce green, white sails, dark instrument glass; system sans
+   LAYOUT: rudder on the left thumb, sheets on the right, instruments bottom centre */
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#msg{position:fixed;left:50%;top:14%;transform:translateX(-50%);width:min(92vw,640px);text-align:center;color:#fff;font-weight:600;font-size:clamp(14px,3.3vmin,21px);line-height:1.4;white-space:pre-line;text-shadow:0 1px 3px #000,0 0 12px rgba(0,0,0,.6);pointer-events:none}
+#msg.box{background:rgba(6,16,22,.8);padding:14px 18px;border-radius:12px;top:9%;font-weight:500;font-size:clamp(12px,2.8vmin,16px);text-shadow:none;border:1px solid rgba(255,255,255,.12)}
+#msg.box b{font-size:1.45em}
+#tb{position:fixed;top:max(6px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));display:flex;flex-wrap:wrap;gap:5px;z-index:5;max-width:calc(100vw - 260px)}
+.btn{padding:7px 9px;min-height:34px;border:1px solid rgba(255,255,255,.35);border-radius:8px;font:600 12px system-ui,sans-serif;color:#eef4f6;background:rgba(0,0,0,.45);cursor:pointer}
+.btn.hot{border-color:#ffd23f;color:#ffe48a}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
