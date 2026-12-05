@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Plachetnica: Orava</string>
+    <string name="title_activity_main">Plachetnica: Orava</string>
+    <string name="package_name">sk.plachetnica.orava</string>
+    <string name="custom_url_scheme">sk.plachetnica.orava</string>
+</resources>

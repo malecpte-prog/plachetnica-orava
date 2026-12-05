@@ -1,0 +1,43 @@
+import { clamp } from '../core/math';
+
+// Rozloženie obrazovky a stav dotykov (zdieľané medzi vstupom a prístrojmi)
+export interface Slider { k: 'main' | 'head'; x: number; w: number; y0: number; y1: number; }
+export const UI = {
+  W: 0, H: 0, dprO: 1,
+  panelH: 100,
+  sliders: [] as Slider[],
+  px0: 0, px1: 0, d: 0,
+  mapBig: false,
+  touchRud: null as number | null,
+  touchCam: null as number | null,
+  touchSh: {} as Record<string, number | null>,
+  rj: { ox: 0, x: 0 },
+};
+
+// výrez minimapy (svetové súradnice)
+export const LX0 = -6900, LX1 = 7100, LZ0 = -5200, LZ1 = 4300;
+
+export function mmRect() {
+  const { W, H } = UI, asp = (LZ1 - LZ0) / (LX1 - LX0);
+  if (UI.mapBig) {
+    const w = Math.min(W * 0.86, (H - 30) / asp), h = w * asp;
+    return { x: (W - w) / 2, y: (H - h) / 2, w, h };
+  }
+  const w = clamp(W * 0.24, 140, 260), h = w * asp;
+  return { x: W - w - 8, y: 8, w, h };
+}
+
+export function layout(): void {
+  const { W, H } = UI;
+  UI.panelH = Math.round(clamp(H * 0.28, 90, 170));
+  const sw = clamp(W * 0.055, 38, 56);
+  UI.sliders = [
+    { k: 'main', x: W - sw * 2.2, w: sw, y0: 0, y1: 0 },
+    { k: 'head', x: W - sw * 0.9, w: sw, y0: 0, y1: 0 },
+  ];
+  const mm = mmRect();
+  for (const s of UI.sliders) { s.y0 = mm.y + mm.h + 44; s.y1 = H - 26; }
+  UI.px0 = W * 0.2;
+  UI.px1 = UI.sliders[0].x - sw * 0.9 - 10;
+  UI.d = Math.min(UI.panelH * 0.86, (UI.px1 - UI.px0 - 30) / 4.3);
+}

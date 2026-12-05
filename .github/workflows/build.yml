@@ -1,0 +1,120 @@
+name: Build APK a EXE
+
+# Spúšťa sa pri každom pushnutí do main, pri pull requeste, ručne (Actions → Run workflow)
+# a pri značke v* (napr. v0.2.0) – vtedy sa navyše vytvorí GitHub Release so súbormi na stiahnutie.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  version:
+    name: Verzia
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.v.outputs.name }}
+      code: ${{ steps.v.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        shell: bash
+        run: |
+          base=$(node -p "require('./package.json').version")
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then name="${GITHUB_REF#refs/tags/v}"; else name="${base%.*}.${GITHUB_RUN_NUMBER}"; fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "Verzia: $name (kód $GITHUB_RUN_NUMBER)"
+
+  android:
+    name: Android APK
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - name: Build webu a synchronizácia do Android projektu
+        run: npm run build && npx cap sync android
+      - name: Gradle assembleDebug
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon -PappVersionCode=${{ needs.version.outputs.code }} -PappVersionName=${{ needs.version.outputs.name }}
+      - name: Premenovanie APK
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/debug/app-debug.apk "out/Plachetnica-Orava-${{ needs.version.outputs.name }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Plachetnica-Orava-Android-${{ needs.version.outputs.name }}
+          path: out/*.apk
+          if-no-files-found: error
+
+  windows:
+    name: Windows EXE
+    needs: version
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: npm ci
+      - name: Tauri build (web + Rust + NSIS inštalátor)
+        run: npx tauri build --config "{\"version\":\"${{ needs.version.outputs.name }}\"}"
+      - name: Zbalenie výstupov
+        run: |
+          mkdir -p out
+          cp src-tauri/target/release/bundle/nsis/*.exe "out/Plachetnica-Orava-${{ needs.version.outputs.name }}-instalator.exe"
+          cp src-tauri/target/release/Plachetnica-Orava.exe "out/Plachetnica-Orava-${{ needs.version.outputs.name }}-portable.exe"
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Plachetnica-Orava-Windows-${{ needs.version.outputs.name }}
+          path: out/*.exe
+          if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, android, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Plachetnica Orava ${{ needs.version.outputs.name }}
+          files: out/*
+          generate_release_notes: true
