@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { DynMesh, MeshBuilder } from '../core/meshBuilder';
 import { flatMaterial, manualMesh, setMatrix } from '../core/materials';
-import { add, clamp, dirR, hx, len, lerp, mulR, mulS, mv3, norm, rot3, sub, type M3, type V3 } from '../core/math';
-import { B, G, foam } from '../game/state';
+import { add, dirR, hx, len, lerp, mulR, mulS, mv3, norm, rot3, sub, type M3, type V3 } from '../core/math';
+import { B, G } from '../game/state';
 import { reg } from '../game/regatta';
 import { waveH } from '../game/waves';
 import { WL } from './data';
@@ -47,7 +47,7 @@ function buildHull(): { geo: THREE.BufferGeometry; stays: { a: V3; b: V3 }[] } {
 }
 
 export interface BoatView {
-  update(cam: number[]): void;
+  update(): void;
   boatPos(): V3;
   boatR(): M3;
 }
@@ -85,21 +85,7 @@ export function buildBoat(scene: THREE.Scene): BoatView {
   const buoyGeo = yb.geometry();
   const buoys = [0, 1, 2, 3].map(() => manualMesh(buoyGeo, mat));
 
-  // pena za loďou: priesvitné plôšky, alfa podľa veku
-  const MAXF = 240;
-  const foamGeo = new THREE.BufferGeometry();
-  const fPos = new Float32Array(MAXF * 6 * 3), fAl = new Float32Array(MAXF * 6);
-  foamGeo.setAttribute('position', new THREE.BufferAttribute(fPos, 3).setUsage(THREE.DynamicDrawUsage));
-  foamGeo.setAttribute('alpha', new THREE.BufferAttribute(fAl, 1).setUsage(THREE.DynamicDrawUsage));
-  const foamMat = new THREE.ShaderMaterial({
-    vertexShader: 'attribute float alpha; varying float vA; void main(){ vA = alpha; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position,1.0); }',
-    fragmentShader: 'varying float vA; void main(){ gl_FragColor = vec4(.92,.96,.97, vA); }',
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
-  });
-  const foamMesh = new THREE.Mesh(foamGeo, foamMat);
-  foamMesh.frustumCulled = false;
-
-  scene.add(hull, rudder, boom, ...stayMeshes, sailMesh, ...buoys, foamMesh);
+  scene.add(hull, rudder, boom, ...stayMeshes, sailMesh, ...buoys);
 
   let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0);
 
@@ -177,23 +163,6 @@ export function buildBoat(scene: THREE.Scene): BoatView {
         if (mk) setMatrix(buoys[i], [mk[0], WL + waveH(mk[0], mk[1]), mk[1]], rot3(0, 0, 0), 1.6, 1.6, 1.6);
       }
 
-      // pena: plochý štvorec natočený podľa p.R, mierka s × 1,4 s
-      let k = 0, n = 0;
-      for (const p of foam) {
-        if (n >= MAXF) break;
-        const a = clamp(p.l / p.L, 0, 1), al = 0.3 * a * a;
-        const c = [p.x, WL + waveH(p.x, p.z) + 0.06, p.z], R = p.R;
-        const ax = [R[0] * p.s * 0.5, R[3] * p.s * 0.5, R[6] * p.s * 0.5], az = [R[2] * p.s * 0.7, R[5] * p.s * 0.7, R[8] * p.s * 0.7];
-        const q = (sx: number, sz: number) => [c[0] + ax[0] * sx + az[0] * sz, c[1] + ax[1] * sx + az[1] * sz, c[2] + ax[2] * sx + az[2] * sz];
-        for (const v of [q(-1, -1), q(1, -1), q(1, 1), q(-1, -1), q(1, 1), q(-1, 1)]) {
-          fPos.set(v, k * 3);
-          fAl[k++] = al;
-        }
-        n++;
-      }
-      foamGeo.setDrawRange(0, k);
-      foamGeo.attributes.position.needsUpdate = true;
-      foamGeo.attributes.alpha.needsUpdate = true;
     },
   };
 }

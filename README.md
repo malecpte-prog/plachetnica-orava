@@ -68,7 +68,7 @@ Android lokálne: Android Studio, potom `npm run android:sync` a `npm run androi
 ## Plán
 
 - [x] Projekt Three.js + TypeScript, prenos pôvodnej HTML verzie, buildy APK a EXE
-- [ ] Voda s penou a odrazmi
+- [x] Voda s penou a odrazmi (odrazy scény, brázda za loďou, biele čiapky pri silnom vetre, pena pri brehu, jemné vlnky)
 - [ ] Nový model lode, vydúvajúce sa plachty
 - [ ] Terén z DMR 5.0 (1 m) a ortofoto zo ZBGIS
 - [ ] Budovy zo ZBGIS

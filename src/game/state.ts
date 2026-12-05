@@ -40,11 +40,9 @@ export const G = {
   vmg: 0,
   flapAmt: 0,
   qK: 1, // kvalita (vzdialenosť stromov a domov)
+  reflect: true, // odrazy na hladine
 };
 
 export const WINDS = [3.2, 6, 9];
 export const WNAME = ['6 kn', '12 kn', '18 kn'];
 export const KN = 1.9438;
-
-export interface Foam { x: number; z: number; l: number; L: number; s: number; R: number[]; }
-export const foam: Foam[] = [];
