@@ -11,7 +11,8 @@ export const UI = {
   touchRud: null as number | null,
   touchCam: null as number | null,
   touchSh: {} as Record<string, number | null>,
-  rj: { ox: 0, x: 0 },
+  /** koleso kormidla: stred, polomer; pri ťahaní posledný uhol prsta */
+  wheel: { x: 0, y: 0, r: 50, last: 0, tapT: 0 },
 };
 
 // výrez minimapy (svetové súradnice)
@@ -37,6 +38,10 @@ export function layout(): void {
   ];
   const mm = mmRect();
   for (const s of UI.sliders) { s.y0 = mm.y + mm.h + 44; s.y1 = H - 26; }
+  const wr = clamp(Math.min(W * 0.075, UI.panelH * 0.42), 34, 72);
+  UI.wheel.r = wr;
+  UI.wheel.x = Math.max(wr + 14, W * 0.1);
+  UI.wheel.y = H - wr - 14;
   UI.px0 = W * 0.2;
   UI.px1 = UI.sliders[0].x - sw * 0.9 - 10;
   UI.d = Math.min(UI.panelH * 0.86, (UI.px1 - UI.px0 - 30) / 4.3);

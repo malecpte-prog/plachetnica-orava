@@ -55,12 +55,15 @@ export function physics(dt: number): void {
     B.head += (th_ - B.head) * Math.min(1, dt * 2);
   }
 
-  const kh = Math.cos(B.heel) ** 1.5, hs = G.change > 0 ? 0 : G.hoist;
-  const m = sailForce(SAIL.main, B.main, AWA, AWS, awd, SAIL.main.A, false);
+  // plachty sa vyťahujú / sťahujú postupne
+  G.sailUp = clamp(G.sailUp + (G.sailsUp ? 1 : -1) * dt / 6, 0, 1);
+  const up = G.sailUp;
+  const kh = Math.cos(B.heel) ** 1.5, hs = (G.change > 0 ? 0 : G.hoist) * up;
+  const m = sailForce(SAIL.main, B.main, AWA, AWS, awd, SAIL.main.A * up, false);
   const isSpi = G.headsail === 'spi', hd = isSpi ? SAIL.spi : SAIL.jib;
   const h = sailForce(hd, B.head, AWA, AWS, awd, hd.A * hs, isSpi);
   G.alphas = { m: m.a - SAIL.main.ao, h: h.a - hd.ao, mLuff: m.luff, hLuff: h.luff, hs };
-  G.flapAmt = (m.luff ? 1 : 0) + (h.luff && hs > 0.2 ? 1.2 : 0);
+  G.flapAmt = (m.luff && up > 0.2 ? 1 : 0) + (h.luff && hs > 0.2 ? 1.2 : 0);
 
   // ráhno a kosatka sa otáčajú k rovnovážnemu uhlu; prehodenie ráhna = buchnutie
   const turn = (a: number, t: number) => a + clamp(wrapA(t - a), -2.2 * dt, 2.2 * dt);
@@ -77,13 +80,20 @@ export function physics(dt: number): void {
   Fx += wq * awd[0];
   Fy += wq * awd[1];
   const R = 28 * B.u * Math.abs(B.u) + 950 * Math.max(0, B.u - 2.9) ** 2 * Math.sign(B.u) + Math.abs(B.heel) * 60 * B.u + W.A * B.u * 80;
+  // motor: plyn plynulo k zvolenému stupňu; spätný chod ťahá slabšie
+  const thrT = [-0.6, 0, 0.45, 1][G.motor + 1];
+  G.thr += clamp(thrT - G.thr, -dt * 0.8, dt * 0.8);
+  const T = G.thr * 360 * (G.thr < 0 ? 0.75 : 1);
+  Fx += T;
   B.u += ((Fx - R) / 1900) * dt;
   B.v += ((Fy - 1500 * B.v * (Math.abs(B.u) + 0.5) - 500 * B.v * Math.abs(B.v)) / 2600) * dt;
 
   // kormidlo a návetrnosť pri náklone
   const wh = Math.sign(AWA) * 0.035 * Math.abs(B.heel) * Math.min(3, Math.abs(B.u));
   B.rud += clamp(G.rudTarget * 0.61 - B.rud, -1.6 * dt, 1.6 * dt);
-  B.r += ((0.5 * B.u * Math.abs(B.u) + 0.25 * B.u) * B.rud + wh - 1.1 * B.r * (Math.abs(B.u) + 0.45)) * dt * 1.6;
+  // prúd od vrtule obteká kormidlo – loď sa dá otáčať motorom aj z miesta
+  const ue = B.u + Math.max(0, G.thr) * 1.6;
+  B.r += ((0.5 * ue * Math.abs(ue) + 0.25 * ue) * B.rud + wh - 1.1 * B.r * (Math.abs(B.u) + 0.45)) * dt * 1.6;
   B.hdg = wrapA(B.hdg + B.r * dt);
 
   // náklon: bočná sila vs. vzpriamujúci moment

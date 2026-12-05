@@ -3,6 +3,7 @@ import { B, G } from '../game/state';
 // Zvuk: šum vetra, vody a trepotanie plachiet (generované, bez súborov)
 let AC: AudioContext | null = null;
 let master: GainNode, windG: GainNode, waterG: GainNode, flapG: GainNode;
+let engG: GainNode, engO: OscillatorNode, engO2: OscillatorNode;
 
 export function audioInit(): void {
   if (AC) {
@@ -36,6 +37,14 @@ export function audioInit(): void {
     windG = loop('bandpass', 520, 0.5);
     waterG = loop('lowpass', 700, 0.7);
     flapG = loop('bandpass', 260, 2);
+    // motor: dva pílovité tóny cez dolnú priepusť (bublanie lodného dieselu)
+    engG = ac.createGain(); engG.gain.value = 0;
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = 3;
+    engO = ac.createOscillator(); engO.type = 'sawtooth'; engO.frequency.value = 38;
+    engO2 = ac.createOscillator(); engO2.type = 'square'; engO2.frequency.value = 19;
+    const g2 = ac.createGain(); g2.gain.value = 0.35;
+    engO.connect(lp); engO2.connect(g2); g2.connect(lp); lp.connect(engG); engG.connect(master);
+    engO.start(); engO2.start();
   } catch {
     AC = null;
   }
@@ -72,6 +81,10 @@ export function soundUpd(): void {
   const t = AC.currentTime;
   windG.gain.setTargetAtTime(Math.min(0.25, G.AW.s * G.AW.s * 0.0025), t, 0.2);
   waterG.gain.setTargetAtTime(Math.min(0.3, Math.abs(B.u) * 0.05), t, 0.2);
+  const th = Math.abs(G.thr), on = G.motor !== 0 || th > 0.02;
+  engG.gain.setTargetAtTime(on ? 0.1 + th * 0.12 : 0, t, 0.3);
+  engO.frequency.setTargetAtTime(36 + th * 34, t, 0.4);
+  engO2.frequency.setTargetAtTime(18 + th * 17, t, 0.4);
   flapG.gain.setTargetAtTime(Math.min(0.35, G.flapAmt * G.AW.s * 0.03) * (0.6 + 0.4 * Math.sin(G.simT * 40)), t, 0.03);
 }
 
