@@ -41,6 +41,7 @@ export class Pipeline {
       generateMipmaps: false,
     });
     this.reflCam.matrixAutoUpdate = false;
+    this.reflCam.matrixWorldAutoUpdate = false;
     this.copyMat = new THREE.ShaderMaterial({
       uniforms: { tColor: { value: this.sceneRT.texture }, tDepth: { value: this.sceneRT.depthTexture } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -84,7 +85,10 @@ export class Pipeline {
       rc.matrixWorldNeedsUpdate = true;
       rc.projectionMatrix.copy(camera.projectionMatrix);
       rc.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
-      rc.updateMatrixWorld(true);
+      // pozor: three.js pri kamere odstraňuje „mierku“ z matice pohľadu – zrkadlenie (y → −y) by zmizlo
+      // a odraz by bol otočený naopak. Preto maticu nastavíme sami a automatickú aktualizáciu vypneme.
+      rc.matrixWorld.copy(rc.matrix);
+      rc.matrixWorldInverse.copy(rc.matrix).invert();
       rc.layers.set(0);
       beforeReflect();
       shared.uClipY.value = WL - 0.3;
