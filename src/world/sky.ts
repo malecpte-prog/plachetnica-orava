@@ -34,6 +34,7 @@ export function buildSky(scene: THREE.Scene): Sky {
   }
   const domeMat = flatMaterial({ emis: true, noFog: true });
   domeMat.depthWrite = false;
+  domeMat.uniforms.uClipY = { value: -1e9 }; // obloha sa v odraze neorezáva
   const domeM = manualMesh(dome.geometry(), domeMat);
   domeM.renderOrder = -10;
   domeM.frustumCulled = false;

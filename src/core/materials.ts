@@ -7,6 +7,8 @@ export const shared = {
   uL: { value: SUN },
   uFog: { value: FOG_COLOR },
   uFogR: { value: new THREE.Vector2(5000, 24000) },
+  /** pri kreslení odrazu sa zahodí všetko pod hladinou */
+  uClipY: { value: -1e9 },
 };
 
 export interface FlatOpts {
@@ -33,8 +35,9 @@ void main(){
 }`;
 const FS = /* glsl */ `
 varying vec3 vC; varying vec3 vW;
-uniform vec3 uFog; uniform vec2 uFogR; uniform float uNoFog; uniform float uAl;
+uniform vec3 uFog; uniform vec2 uFogR; uniform float uNoFog; uniform float uAl; uniform float uClipY;
 void main(){
+  if (vW.y < uClipY) discard;
   float f = uNoFog > 0.5 ? 0.0 : clamp((distance(vW, cameraPosition) - uFogR.x) / (uFogR.y - uFogR.x), 0.0, 1.0);
   gl_FragColor = vec4(mix(vC, uFog, f), uAl);
 }`;

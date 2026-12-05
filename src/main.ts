@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { FOG_COLOR } from './core/materials';
-import { add, clamp, lerp, lookR, mv3, rnd, rot3, type M3, type V3 } from './core/math';
+import { FOG_COLOR, shared } from './core/materials';
+import { add, clamp, lerp, lookR, mv3, rot3, type M3, type V3 } from './core/math';
 import { physics } from './game/physics';
 import { regUpdate } from './game/regatta';
-import { B, G, foam } from './game/state';
+import { B, G } from './game/state';
 import { W, gustAt } from './game/waves';
 import { audioVisibility, soundUpd } from './ui/audio';
 import { $ } from './ui/dom';
@@ -16,6 +16,7 @@ import { WL, groundH, loadData } from './world/data';
 import { buildLandmarks } from './world/landmarks';
 import { buildSky } from './world/sky';
 import { buildTerrain, updateTerrainLod } from './world/terrain';
+import { buildFoamMap } from './world/foamMap';
 import { buildWater } from './world/water';
 
 // Zatiaľ zachovávame pôvodné farby 1:1 (vlastné shadery bez prevodu farebného priestoru).
@@ -48,7 +49,8 @@ async function main() {
   const chunks = buildTerrain(scene);
   buildLandmarks(scene);
   const sky = buildSky(scene);
-  const water = buildWater(scene);
+  const foamMap = buildFoamMap(renderer);
+  const water = buildWater(scene, foamMap);
   const boat = buildBoat(scene);
   initHud(ov);
   initInput(ov);
@@ -65,12 +67,22 @@ async function main() {
     return [((cx / cw) * 0.5 + 0.5) * UI.W, (1 - ((cy / cw) * 0.5 + 0.5)) * UI.H];
   };
 
+  // odraz: scéna zrkadlená podľa hladiny, kreslená do textúry v polovičnom rozlíšení
+  const reflRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.UnsignedByteType, depthBuffer: true, generateMipmaps: false });
+  const reflCam = new THREE.PerspectiveCamera();
+  reflCam.matrixAutoUpdate = false;
+  const mirror = new THREE.Matrix4().set(1, 0, 0, 0, 0, -1, 0, 2 * WL, 0, 0, 1, 0, 0, 0, 0, 1);
+  const bufSize = new THREE.Vector2();
+  let reflScale = 0.5;
+
   let dprMax = 1.5;
   function resize() {
     UI.W = innerWidth;
     UI.H = innerHeight;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, dprMax));
     renderer.setSize(UI.W, UI.H, false);
+    renderer.getDrawingBufferSize(bufSize);
+    reflRT.setSize(Math.max(1, Math.round(bufSize.x * reflScale)), Math.max(1, Math.round(bufSize.y * reflScale)));
     UI.dprO = Math.min(devicePixelRatio || 1, 2);
     ov.width = Math.round(UI.W * UI.dprO);
     ov.height = Math.round(UI.H * UI.dprO);
@@ -80,7 +92,6 @@ async function main() {
   resize();
   document.addEventListener('visibilitychange', () => audioVisibility(document.hidden));
 
-  let foamT = 0;
   function update(dt: number) {
     G.st += dt;
     G.simT += dt;
@@ -110,25 +121,12 @@ async function main() {
       physics(dt);
       regUpdate(dt);
     }
-    // pena za kormou a pri prove
-    foamT -= dt;
-    if (Math.abs(B.u) > 0.7 && foamT <= 0) {
-      foamT = 0.09 / Math.min(3, Math.abs(B.u));
-      const f = [Math.sin(B.hdg), -Math.cos(B.hdg)], s = [Math.cos(B.hdg), Math.sin(B.hdg)];
-      for (const sd of [-1, 1])
-        foam.push({ x: B.x - f[0] * 4.1 + s[0] * sd * 0.7, z: B.z - f[1] * 4.1 + s[1] * sd * 0.7, l: 4, L: 4, s: 0.35 + Math.random() * 0.25, R: rot3(rnd(0, 6), 0, 0) });
-      if (Math.abs(B.u) > 2.4)
-        for (const sd of [-1, 1])
-          foam.push({ x: B.x + f[0] * 3.2 + s[0] * sd * 1.15, z: B.z + f[1] * 3.2 + s[1] * sd * 1.15, l: 1.4, L: 1.4, s: 0.3, R: rot3(rnd(0, 6), 0, 0) });
-    }
-    for (const p of foam) { p.l -= dt; p.s += dt * 0.5; }
-    while (foam.length && foam[0].l <= 0) foam.shift();
-    if (foam.length > 220) foam.splice(0, foam.length - 220);
     soundUpd();
   }
 
+  let frameDt = 0;
   function render() {
-    boat.update(cam);
+    boat.update();
     const bp = boat.boatPos();
     let Rc: M3;
     if (G.camMode === 1) {
@@ -159,12 +157,35 @@ async function main() {
     camera.updateMatrixWorld(true);
     VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
 
-    sky.update(cam);
-    water.update(cam);
     updateTerrainLod(chunks, cam, G.qK);
+    foamMap.update(renderer, frameDt);
+
+    // 1) odraz
+    if (G.reflect) {
+      reflCam.matrix.multiplyMatrices(mirror, camera.matrix);
+      reflCam.matrixWorldNeedsUpdate = true;
+      reflCam.projectionMatrix.copy(camera.projectionMatrix);
+      reflCam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+      reflCam.updateMatrixWorld(true);
+      for (const m of water.meshes) m.visible = false;
+      sky.update([cam[0], 2 * WL - cam[1], cam[2]]);
+      shared.uClipY.value = WL - 0.05;
+      renderer.setRenderTarget(reflRT);
+      renderer.render(scene, reflCam);
+      renderer.setRenderTarget(null);
+      shared.uClipY.value = -1e9;
+      for (const m of water.meshes) m.visible = true;
+    }
+
+    // 2) hlavný obraz
+    sky.update(cam);
+    water.update(cam, G.reflect ? reflRT.texture : null, bufSize);
     renderer.render(scene, camera);
     hud(project);
   }
+
+  // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { B, G };
 
   titleMsg();
   let last = performance.now(), pA = 0, pN = 0, lowQ = false, wasP = false;
@@ -176,7 +197,7 @@ async function main() {
       pA += rdt;
       pN++;
       if (pN >= 90) {
-        if (pA / pN > 0.04) { lowQ = true; G.qK = 0.6; dprMax = 1; resize(); }
+        if (pA / pN > 0.04) { lowQ = true; G.qK = 0.6; dprMax = 1; reflScale = 0.35; resize(); }
         pA = 0;
         pN = 0;
       }
@@ -188,6 +209,7 @@ async function main() {
       if (wasP) { wasP = false; if (G.state === 'title') titleMsg(); else say(''); }
       update(dt);
     }
+    frameDt = dt;
     render();
   });
 }
