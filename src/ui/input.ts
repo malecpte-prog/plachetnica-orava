@@ -6,6 +6,25 @@ import { $ } from './dom';
 import { UI, mmRect, type Slider } from './layout';
 import { say } from './messages';
 
+/** koleso: celý rozsah kormidla zodpovedá 1,5 otáčky kolesa (±270°) */
+export const WHEEL_TURN = Math.PI * 1.5;
+const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+function wheelGrab(x: number, y: number) {
+  const w = UI.wheel, now = performance.now();
+  // dvojité ťuknutie na koleso = kormidlo na stred
+  if (Math.hypot(x - w.x, y - w.y) < w.r * 1.2 && now - w.tapT < 320) { G.rudTarget = 0; say('Kormidlo na stred', 1); }
+  w.tapT = now;
+  w.last = Math.atan2(y - w.y, x - w.x);
+}
+function wheelDrag(x: number, y: number) {
+  const w = UI.wheel;
+  if (Math.hypot(x - w.x, y - w.y) < w.r * 0.18) return; // príliš blízko stredu – uhol je nepresný
+  const a = Math.atan2(y - w.y, x - w.x);
+  G.rudTarget = clamp(G.rudTarget + wrapPi(a - w.last) / WHEEL_TURN, -1, 1);
+  w.last = a;
+}
+const nearWheel = (x: number, y: number) => Math.hypot(x - UI.wheel.x, y - UI.wheel.y) < UI.wheel.r * 1.5;
+
 // Ovládanie: dotyk (ľavý palec kormidlo, pravý okraj šoty, ťahanie = kamera), myš a klávesnica.
 export const keys: Record<string, boolean> = {};
 let fsAuto = false, fsTried = false;
@@ -76,8 +95,26 @@ export function cycleCam() {
   G.camPitch = [0.22, 0, 0.9][G.camMode];
   say(['Kamera: za loďou', 'Kamera: z paluby', 'Kamera: zhora'][G.camMode], 1.5);
 }
+export function toggleSails() {
+  G.sailsUp = !G.sailsUp;
+  beep(600, 0.08, 0.08);
+  $('down').textContent = G.sailsUp ? 'Plachty ↓' : 'Plachty ↑';
+  say(G.sailsUp ? 'Posádka vyťahuje plachty…' : 'Posádka sťahuje plachty…', 2.5);
+}
+const MOTOR_TXT: Record<number, string> = { [-1]: 'Motor ▼', 0: 'Motor', 1: 'Motor ▲', 2: 'Motor ▲▲' };
+export function setMotor(m: number) {
+  G.motor = clamp(m, -1, 2);
+  $('motor').textContent = MOTOR_TXT[G.motor];
+  $('motor').classList.toggle('hot', G.motor !== 0);
+}
+/** tlačidlo: vyp → pomaly → vpred → späť → vyp */
+export function cycleMotor() {
+  setMotor(G.motor === 0 ? 1 : G.motor === 1 ? 2 : G.motor === 2 ? -1 : 0);
+  beep(G.motor === 0 ? 300 : 420, 0.06, 0.06);
+}
 export function sailChange() {
   if (G.change > 0) return;
+  if (!G.sailsUp) { say('Najprv vytiahni plachty.', 2); return; }
   G.change = 8;
   beep(700, 0.08, 0.08);
   say(G.headsail === 'jib' ? 'Posádka spúšťa kosatku a ťahá spinaker…' : 'Posádka sťahuje spinaker a vytiahne kosatku…', 3);
@@ -97,7 +134,7 @@ export function initInput(ov: HTMLCanvasElement): void {
       if (UI.mapBig) { UI.mapBig = false; continue; }
       const s = sheetAt(x, y);
       if (s && UI.touchSh[s.k] == null) { UI.touchSh[s.k] = t.identifier; setSheet(s, y); continue; }
-      if (x < UI.W * 0.45 && y > UI.H * 0.3 && UI.touchRud === null) { UI.touchRud = t.identifier; UI.rj.ox = x; UI.rj.x = 0; continue; }
+      if ((nearWheel(x, y) || (x < UI.W * 0.45 && y > UI.H * 0.3)) && UI.touchRud === null) { UI.touchRud = t.identifier; wheelGrab(x, y); continue; }
       if (UI.touchCam === null) { UI.touchCam = t.identifier; camDrag = { x, y }; }
     }
   }, { passive: false });
@@ -105,10 +142,7 @@ export function initInput(ov: HTMLCanvasElement): void {
   document.addEventListener('touchmove', (e) => {
     e.preventDefault();
     for (const t of Array.from(e.changedTouches)) {
-      if (t.identifier === UI.touchRud) {
-        UI.rj.x = clamp((t.clientX - UI.rj.ox) / 80, -1, 1);
-        G.rudTarget = UI.rj.x;
-      }
+      if (t.identifier === UI.touchRud) wheelDrag(t.clientX, t.clientY);
       for (const s of UI.sliders) if (UI.touchSh[s.k] === t.identifier) setSheet(s, t.clientY);
       if (t.identifier === UI.touchCam) {
         G.camYaw -= (t.clientX - camDrag.x) * 0.008;
@@ -121,7 +155,7 @@ export function initInput(ov: HTMLCanvasElement): void {
   const tEnd = (e: TouchEvent) => {
     if (fsAuto && !fsTried && !isFS()) { fsTried = true; goFS(false); }
     for (const t of Array.from(e.changedTouches)) {
-      if (t.identifier === UI.touchRud) { UI.touchRud = null; G.rudTarget = 0; UI.rj.x = 0; }
+      if (t.identifier === UI.touchRud) UI.touchRud = null; // koleso ostáva tam, kde ho prst nechal
       if (t.identifier === UI.touchCam) UI.touchCam = null;
       for (const k in UI.touchSh) if (UI.touchSh[k] === t.identifier) UI.touchSh[k] = null;
     }
@@ -129,7 +163,7 @@ export function initInput(ov: HTMLCanvasElement): void {
   document.addEventListener('touchend', tEnd);
   document.addEventListener('touchcancel', tEnd);
 
-  let mdown: { s?: Slider; x?: number; y?: number } | null = null;
+  let mdown: { s?: Slider; x?: number; y?: number; wheel?: boolean } | null = null;
   ov.addEventListener('mousedown', (e) => {
     startTap();
     const mm = mmRect();
@@ -137,11 +171,13 @@ export function initInput(ov: HTMLCanvasElement): void {
     if (UI.mapBig) { UI.mapBig = false; return; }
     const s = sheetAt(e.clientX, e.clientY);
     if (s) { mdown = { s }; setSheet(s, e.clientY); }
+    else if (nearWheel(e.clientX, e.clientY)) { mdown = { wheel: true }; UI.touchRud = -1; wheelGrab(e.clientX, e.clientY); }
     else mdown = { x: e.clientX, y: e.clientY };
   });
   addEventListener('mousemove', (e) => {
     if (!mdown) return;
     if (mdown.s) setSheet(mdown.s, e.clientY);
+    else if (mdown.wheel) wheelDrag(e.clientX, e.clientY);
     else {
       G.camYaw -= (e.clientX - mdown.x!) * 0.008;
       G.camPitch = clamp(G.camPitch + (e.clientY - mdown.y!) * 0.004, 0.02, 1.2);
@@ -149,7 +185,7 @@ export function initInput(ov: HTMLCanvasElement): void {
       mdown.y = e.clientY;
     }
   });
-  addEventListener('mouseup', () => { mdown = null; });
+  addEventListener('mouseup', () => { if (mdown?.wheel) UI.touchRud = null; mdown = null; });
 
   addEventListener('keydown', (e) => {
     if (e.repeat) return;
@@ -157,6 +193,10 @@ export function initInput(ov: HTMLCanvasElement): void {
     startTap();
     if (e.code === 'Space') { e.preventDefault(); sailChange(); }
     if (e.code === 'KeyT') toggleTrim();
+    if (e.code === 'KeyL') toggleSails();
+    if (e.code === 'KeyE') setMotor(G.motor + 1);
+    if (e.code === 'KeyQ') setMotor(G.motor - 1);
+    if (e.code === 'KeyX') G.rudTarget = 0;
     if (e.code === 'KeyC') cycleCam();
     if (e.code === 'KeyM') toggleSnd();
     if (e.code === 'F11') { e.preventDefault(); if (isFS()) document.exitFullscreen?.(); else goFS(true); }
@@ -168,6 +208,8 @@ export function initInput(ov: HTMLCanvasElement): void {
   btn('snd', () => { audioInit(); toggleSnd(); });
   btn('sail', () => { startTap(); sailChange(); });
   btn('trim', () => { startTap(); toggleTrim(); });
+  btn('down', () => { startTap(); toggleSails(); });
+  btn('motor', () => { startTap(); cycleMotor(); });
   btn('cam', () => cycleCam());
   btn('wind', () => {
     G.windLvl = (G.windLvl + 1) % 3;
@@ -177,13 +219,10 @@ export function initInput(ov: HTMLCanvasElement): void {
   btn('reg', () => { startTap(); if (reg.on) cancelRegatta(); else startRegatta(); });
 }
 
-/** klávesnica počas plavby: A/D (←/→) kormidlo, W/S hlavná, ↑/↓ predná plachta */
+/** klávesnica počas plavby: A/D (←/→) točia kolesom (drží polohu), X na stred, W/S hlavná, ↑/↓ predná plachta */
 export function keyControls(dt: number): void {
-  let rt = G.rudTarget;
-  if (keys.KeyA || keys.ArrowLeft) rt = -1;
-  if (keys.KeyD || keys.ArrowRight) rt = 1;
-  if (UI.touchRud === null && !keys.KeyA && !keys.KeyD && !keys.ArrowLeft && !keys.ArrowRight) rt = 0;
-  G.rudTarget = rt;
+  if (keys.KeyA || keys.ArrowLeft) G.rudTarget = Math.max(-1, G.rudTarget - dt * 0.9);
+  if (keys.KeyD || keys.ArrowRight) G.rudTarget = Math.min(1, G.rudTarget + dt * 0.9);
   if (keys.KeyW) B.main = Math.min(1, B.main + dt * 0.35);
   if (keys.KeyS) B.main = Math.max(0, B.main - dt * 0.35);
   if (keys.ArrowUp) B.head = Math.min(1, B.head + dt * 0.35);

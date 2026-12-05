@@ -21,10 +21,12 @@ APK a EXE sa zostavujú automaticky cez **GitHub Actions**.
 
 | | Dotyk | Klávesnica / myš |
 |---|---|---|
-| Kormidlo | ľavý palec, ťahaj doľava/doprava | A / D alebo ← / → |
+| Kormidlo (koleso drží polohu) | otáčaj koleso vľavo dole; dvojité ťuknutie = na stred | A / D alebo ← / → otáča kolesom, X na stred; myšou ťahaj koleso |
 | Hlavná plachta | pravý posuvník HLAVNÁ (hore povoľ, dole pritiahni) | W povoľ / S pritiahni |
 | Kosatka / spinaker | pravý posuvník KOSAT./SPI | ↑ povoľ / ↓ pritiahni |
 | Výmena kosatka ⇄ spinaker | tlačidlo | medzerník |
+| Stiahnuť / vytiahnuť plachty | tlačidlo „Plachty ↓/↑“ | L |
+| Motor | tlačidlo „Motor“: vyp → ▲ pomaly → ▲▲ vpred → ▼ späť | E plyn hore, Q plyn dole |
 | Automatický trim | tlačidlo „Trim“ | T |
 | Kamera | tlačidlo, ťahanie po obrazovke | C, ťahanie myšou |
 | Zvuk | tlačidlo | M |

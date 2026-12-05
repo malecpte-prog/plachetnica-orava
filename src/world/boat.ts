@@ -151,17 +151,21 @@ export function buildBoat(scene: THREE.Scene): BoatView {
 
     { // hlavná plachta
       const b = B.boomA, c = [Math.sin(b), 0, Math.cos(b)], sg = Math.sign(b || 1), lee = [Math.cos(b) * sg, 0, -Math.sin(b) * sg];
-      const A = [0, 1.8, -0.93], H = [0, 12.35, -0.97], C = add(A, add(mulS(c, 3.3), [0, 0.04, 0]));
-      main.set(shapeFn({
-        A, H, C, lee, dep: (0.07 + 0.05 * B.main) * (0.5 + 0.5 * fill), dp: 0.45, twist: 0.1 + B.main * 0.38,
+      // stiahnutá plachta: vrchol (hlava) klesá po stožiari k ráhnu
+      const u = G.sailUp, top = [0, 12.35, -0.97];
+      const A = [0, 1.8, -0.93], H = [0, lerp(1.95, top[1], u), lerp(-0.93, top[2], u)], C = add(A, add(mulS(c, 3.3), [0, 0.04, 0]));
+      main.mesh.visible = u > 0.02;
+      if (main.mesh.visible) main.set(shapeFn({
+        A, H, C, lee, dep: (0.07 + 0.05 * B.main) * (0.5 + 0.5 * fill) * u, dp: 0.45, twist: 0.1 + B.main * 0.38,
         roach: 0.5, footDep: 0.35, luff: mLuff, flutter: flut,
       }, t));
       rope(ropes[0], add(A, mulS(c, 2.55)), [clamp(c[0] * 2.55, -0.55, 0.55), 0.52, 1.68]);
     }
     // predná plachta: pri výmene sa jedna spúšťa a druhá vyťahuje
     const ch = G.change;
-    const hs = ch > 0 ? (ch > 4 ? (ch - 4) / 4 : (4 - ch) / 4) : 1;
-    const showSpi = ch > 4 ? G.headsail === 'spi' : ch > 0 ? G.headsail !== 'spi' : G.headsail === 'spi';
+    const hs = (ch > 0 ? (ch > 4 ? (ch - 4) / 4 : (4 - ch) / 4) : 1) * G.sailUp;
+    // headsail sa prepne v polovici výmeny (main.ts): najprv sa spúšťa stará plachta, potom sa vyťahuje nová
+    const showSpi = G.headsail === 'spi';
     const b = B.headA, c = [Math.sin(b), 0, Math.cos(b)], sg = Math.sign(b || 1), lee = [Math.cos(b) * sg, 0, -Math.sin(b) * sg];
     jib.mesh.visible = !showSpi && hs > 0.03;
     spi.mesh.visible = showSpi && hs > 0.03;
@@ -198,7 +202,7 @@ export function buildBoat(scene: THREE.Scene): BoatView {
       BR = rot3(-B.hdg, B.pitch, -(B.heel + B.rollW));
       setMatrix(hull, bp, BR);
       setMatrix(boom, add(bp, mv3(BR, [0, 1.72, -0.93])), mulR(BR, rot3(B.boomA, 0, 0)));
-      setMatrix(rudder, add(bp, mv3(BR, [0, 0, 4.16])), mulR(BR, rot3(-B.rud, 0, 0)));
+      setMatrix(rudder, add(bp, mv3(BR, [0, 0, 4.16])), mulR(BR, rot3(B.rud, 0, 0)));
       buildSails();
       for (const s of [main, jib, spi]) setMatrix(s.mesh, bp, BR);
 

@@ -31,7 +31,11 @@ export const G = {
   aground: 0,
   simT: 0, st: 0,
   gustX: 0, gustY: 0,
-  rudTarget: 0,
+  rudTarget: 0, // poloha kolesa kormidla −1..1 (drží sa, kým ho niekto neotočí)
+  sailsUp: true, // plachty vytiahnuté / stiahnuté
+  sailUp: 1, // priebeh vyťahovania 0..1
+  motor: 0, // stupeň motora: 0 vyp, 1 pomaly vpred, 2 vpred, −1 spätný chod
+  thr: 0, // plyn −1..1 (plynulo sleduje stupeň)
   windBase: 6,
   windDirBase: 270,
   TW: { dir: 270, spd: 6 }, // skutočný vietor (odkiaľ fúka [°], m/s)

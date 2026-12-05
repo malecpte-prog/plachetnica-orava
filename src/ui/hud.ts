@@ -3,6 +3,7 @@ import { B, G, KN } from '../game/state';
 import { fmtT, reg } from '../game/regatta';
 import { CL, DK, GS, GX0, GZ0, HT, MK, MS, MX, MZ, NX, NZ, PLACES, WL } from '../world/data';
 import { LX0, LX1, LZ0, LZ1, UI, mmRect } from './layout';
+import { WHEEL_TURN } from './input';
 
 // Prístroje v kokpite, šoty, kormidlo, regata a minimapa – kreslené na 2D plátno nad 3D scénou.
 let c2: CanvasRenderingContext2D;
@@ -263,25 +264,32 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
   const s0 = UI.sliders[0];
   txt('povoľ ↑', s0.x - s0.w * 0.6, s0.y0 + 8, 10, 'rgba(255,255,255,.55)', 'right');
   txt('pritiahni ↓', s0.x - s0.w * 0.6, s0.y1 - 8, 10, 'rgba(255,255,255,.55)', 'right');
-  // kormidlo
+  // koleso kormidla (drží polohu) + rýchly prehľad motora a plachiet
   {
-    const x = W * 0.1, y = H - 34, w = Math.min(W * 0.16, 160);
-    c2.fillStyle = 'rgba(0,0,0,.4)';
-    c2.fillRect(x - w / 2, y - 6, w, 12);
-    c2.fillStyle = '#ffd23f';
-    const p = B.rud / 0.61;
-    c2.fillRect(x + (p * w) / 2 - 4, y - 10, 8, 20);
-    c2.fillStyle = '#fff';
-    c2.fillRect(x - 1, y - 8, 2, 16);
-    txt('kormidlo', x, y - 20, 11, 'rgba(255,255,255,.7)');
-    if (UI.touchRud !== null) {
-      c2.strokeStyle = 'rgba(255,255,255,.4)';
-      c2.lineWidth = 2;
-      c2.beginPath();
-      c2.moveTo(UI.rj.ox - 80, H * 0.6);
-      c2.lineTo(UI.rj.ox + 80, H * 0.6);
-      c2.stroke();
+    const { x, y, r } = UI.wheel, ang = G.rudTarget * WHEEL_TURN;
+    c2.save();
+    c2.translate(x, y);
+    c2.beginPath(); c2.arc(0, 0, r * 1.08, 0, 7); c2.fillStyle = 'rgba(8,14,18,.55)'; c2.fill();
+    c2.rotate(ang);
+    c2.lineCap = 'round';
+    // lúče s držadlami
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 - Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
+      c2.strokeStyle = k === 0 ? '#ffd23f' : '#c9a36b';
+      c2.lineWidth = Math.max(3, r * 0.09);
+      c2.beginPath(); c2.moveTo(ca * r * 0.16, sa * r * 0.16); c2.lineTo(ca * r * 1.0, sa * r * 1.0); c2.stroke();
     }
+    c2.strokeStyle = '#8a6438'; c2.lineWidth = Math.max(4, r * 0.15);
+    c2.beginPath(); c2.arc(0, 0, r * 0.78, 0, 7); c2.stroke();
+    c2.fillStyle = '#5b4228'; c2.beginPath(); c2.arc(0, 0, r * 0.18, 0, 7); c2.fill();
+    c2.restore();
+    // ručička polohy kormidla
+    const deg = Math.round((B.rud * 180) / Math.PI);
+    txt(deg === 0 ? 'kormidlo 0°' : (deg < 0 ? '◀ ' : '') + Math.abs(deg) + '°' + (deg > 0 ? ' ▶' : ''), x, y - r * 1.08 - 10, 11, 'rgba(255,255,255,.8)');
+    let info = '';
+    if (G.motor !== 0 || Math.abs(G.thr) > 0.02) info += G.motor > 0 ? 'motor ' + '▲'.repeat(G.motor) : G.motor < 0 ? 'motor ▼' : 'motor dobieha';
+    if (!G.sailsUp || G.sailUp < 1) info += (info ? ' · ' : '') + (G.sailsUp ? 'plachty hore…' : G.sailUp > 0 ? 'plachty dole…' : 'plachty stiahnuté');
+    if (info) txt(info, x, y - r * 1.08 - 26, 11, '#ffd23f', 'center', 700);
   }
   // regata
   if (reg.on) {
