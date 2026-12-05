@@ -36,7 +36,9 @@ APK a EXE sa zostavujú automaticky cez **GitHub Actions**.
 src/
   main.ts              hlavná slučka: aktualizácia, kamera, vykreslenie
   core/                matematika, stavba geometrie, materiály (shadery)
-  world/               mapové dáta, terén, voda, obloha, pamiatky, model lode
+  ocean/               vlny (spektrum + FFT na grafickej karte) a materiál vody
+  render/              poradie kreslenia: odraz, scéna do textúry, voda, úprava farieb
+  world/               mapové dáta, terén, obloha, pamiatky, model lode, brázda
   game/                stav hry, fyzika plachetnice, vlny, regata
   ui/                  prístroje (HUD), minimapa, ovládanie, zvuk, správy
   assets/terrain/      výšková mapa (Copernicus DEM 30 m) a maska vody (ESA WorldCover 10 m)
@@ -68,7 +70,8 @@ Android lokálne: Android Studio, potom `npm run android:sync` a `npm run androi
 ## Plán
 
 - [x] Projekt Three.js + TypeScript, prenos pôvodnej HTML verzie, buildy APK a EXE
-- [x] Voda s penou a odrazmi (odrazy scény, brázda za loďou, biele čiapky pri silnom vetre, pena pri brehu, jemné vlnky)
+- [x] Voda: skutočné vlny podľa vetra (FFT spektrum), odrazy, priehľadnosť pri brehu, presvitanie hrebeňov, odlesk slnka, pena na hrebeňoch, brázda, pena pri brehu
+- [x] Nová obloha s oblakmi a osvetlenie (HDR, ACES)
 - [ ] Nový model lode, vydúvajúce sa plachty
 - [ ] Terén z DMR 5.0 (1 m) a ortofoto zo ZBGIS
 - [ ] Budovy zo ZBGIS

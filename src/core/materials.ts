@@ -1,15 +1,35 @@
 import * as THREE from 'three';
 
-// Spoločné uniformy osvetlenia a hmly (zdieľané všetkými materiálmi).
+/*
+ * Osvetlenie scény (lineárne farby, HDR). Finálnu úpravu farieb (ACES) a sRGB robí render/pipeline.ts.
+ * Slnko z juhozápadu, ~46° nad obzorom (rovnako ako v pôvodnej verzii).
+ */
 export const SUN = new THREE.Vector3(-0.35, 0.72, 0.6).normalize();
-export const FOG_COLOR = new THREE.Vector3(0xcf / 255, 0xe0 / 255, 0xec / 255);
+export const LIGHT = {
+  sun: new THREE.Vector3(3.1, 2.9, 2.6), // farba a sila slnka
+  skyAmb: new THREE.Vector3(0.42, 0.55, 0.78), // svetlo oblohy zhora
+  groundAmb: new THREE.Vector3(0.12, 0.13, 0.1), // odrazené od zeme
+  fog: new THREE.Vector3(0.52, 0.62, 0.78), // opar na obzore
+  fogDensity: 1 / 14000,
+};
 export const shared = {
   uL: { value: SUN },
-  uFog: { value: FOG_COLOR },
-  uFogR: { value: new THREE.Vector2(5000, 24000) },
+  uSun: { value: LIGHT.sun },
+  uSkyAmb: { value: LIGHT.skyAmb },
+  uGroundAmb: { value: LIGHT.groundAmb },
+  uFog: { value: LIGHT.fog },
+  uFogD: { value: LIGHT.fogDensity },
   /** pri kreslení odrazu sa zahodí všetko pod hladinou */
   uClipY: { value: -1e9 },
 };
+
+/** vzdušná perspektíva – rovnaká pre terén aj vodu */
+export const FOG_GLSL = /* glsl */ `
+uniform vec3 uFog; uniform float uFogD;
+vec3 applyFog(vec3 col, float dist, vec3 dir){
+  float f = 1.0 - exp(-dist * uFogD);
+  return mix(col, uFog, f);
+}`;
 
 export interface FlatOpts {
   tint?: number[];
@@ -19,27 +39,33 @@ export interface FlatOpts {
   alpha?: number;
 }
 
-// Rovnaký jednoduchý model osvetlenia ako pôvodný shader (difúzne svetlo + lineárna hmla).
 const VS = /* glsl */ `
-uniform vec3 uL; uniform vec4 uTint; uniform float uMode; uniform float uTwo;
-varying vec3 vC; varying vec3 vW;
+uniform vec4 uTint;
+varying vec3 vC; varying vec3 vW; varying vec3 vN;
 void main(){
   vec4 w = modelMatrix * vec4(position, 1.0);
-  vec3 n = normalize((modelMatrix * vec4(normal, 0.0)).xyz);
+  vN = normalize((modelMatrix * vec4(normal, 0.0)).xyz);
   vec3 b = uTint.a > 0.5 ? uTint.rgb : color;
-  float d = dot(n, uL);
-  d = uTwo > 0.5 ? abs(d) * .85 + .1 : max(d, 0.0);
-  float l = uMode > 0.5 ? 1.0 : 0.5 + 0.62 * d;
-  vC = b * l; vW = w.xyz;
+  vC = pow(b, vec3(2.2));            // farby sú zadané v sRGB → lineárne
+  vW = w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FS = /* glsl */ `
-varying vec3 vC; varying vec3 vW;
-uniform vec3 uFog; uniform vec2 uFogR; uniform float uNoFog; uniform float uAl; uniform float uClipY;
+varying vec3 vC; varying vec3 vW; varying vec3 vN;
+uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAmb;
+uniform float uMode; uniform float uTwo; uniform float uNoFog; uniform float uAl; uniform float uClipY;
+${FOG_GLSL}
 void main(){
   if (vW.y < uClipY) discard;
-  float f = uNoFog > 0.5 ? 0.0 : clamp((distance(vW, cameraPosition) - uFogR.x) / (uFogR.y - uFogR.x), 0.0, 1.0);
-  gl_FragColor = vec4(mix(vC, uFog, f), uAl);
+  vec3 n = normalize(vN);
+  vec3 v = normalize(cameraPosition - vW);
+  if (uTwo > 0.5 && dot(n, v) < 0.0) n = -n;
+  float d = max(dot(n, uL), 0.0);
+  if (uTwo > 0.5) d = abs(dot(n, uL)) * 0.85 + 0.1;   // plachty presvitajú
+  vec3 amb = mix(uGroundAmb, uSkyAmb, n.y * 0.5 + 0.5);
+  vec3 col = uMode > 0.5 ? vC : vC * (uSun * d + amb);
+  if (uNoFog < 0.5) col = applyFog(col, distance(vW, cameraPosition), -v);
+  gl_FragColor = vec4(col, uAl);
 }`;
 
 export function flatMaterial(o: FlatOpts = {}): THREE.ShaderMaterial {

@@ -3,7 +3,9 @@
 - Používateľ nie je vývojár: testuje a rozhoduje. Komunikácia a texty v hre sú **po slovensky**.
 - Hra: `src/` (Three.js + TypeScript, Vite). Android: `android/` (Capacitor 9, vyžaduje Node 24). Windows: `src-tauri/` (Tauri 2, NSIS).
 - Buildy APK/EXE robí `.github/workflows/build.yml`; lokálne overenie: `npm run build` a hra v Chromiu (Playwright).
-- Kód je prenesený z pôvodnej jednosúborovej HTML verzie; fyzika (`src/game/physics.ts`) a vlny (`src/game/waves.ts`) musia zostať v súlade so shaderom vody (`src/world/water.ts`).
+- Kód je prenesený z pôvodnej jednosúborovej HTML verzie; vlny: spektrum `src/ocean/spectrum.ts`, FFT na GPU `src/ocean/fft.ts`, materiál `src/ocean/ocean.ts`. Fyzika berie výšku hladiny z tých istých zložiek (`W.comps` v `src/game/waves.ts`) – loď sedí na vykreslených vlnách.
 - Súradnice: x = východ, z = juh (metre), y = nadmorská výška; hladina WL = 599 m. Prepočet GPS: `geo(lat, lon)` v `src/world/data.ts`.
 - Náhodné rozmiestnenie domov/krížov/oblakov ide z jedného deterministického generátora (`srnd`) – poradie stavby v `main.ts` nemeniť.
-- `THREE.ColorManagement` je vypnutý (pôvodné farby 1:1); pri prechode na PBR materiály to treba prehodnotiť.
+- Farby: lineárne HDR, výstup ACES + sRGB (`src/render/pipeline.ts`). Farby vrcholov sa v shaderi prevádzajú `pow(c, 2.2)`. Voda je na vrstve 1 a kreslí sa až po scéne (berie z nej lom svetla a hĺbku).
+- Ladenie: `?debug` → `window.orava.ocean.uDbg.value` (1 bez peny, 2 bez odlesku, 3 masky peny, 4 hrúbka vody).
+- Test FFT: `npm run dev` a `http://localhost:5173/tests/fft-test.html`.

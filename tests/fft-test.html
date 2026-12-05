@@ -1,0 +1,63 @@
+<!doctype html><html><body><canvas id="c" width="4" height="4"></canvas>
+<script type="module">
+// Test: FFT na GPU vs. priamy súčet na CPU (malé N)
+import * as THREE from 'three';
+import { createOceanFFT } from '../src/ocean/fft.ts';
+const N = 32; let h0override = null;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c') });
+const sea = { wind: 7, windDir: 0.3, fetch: 6000, choppy: 0.9, scale: 1 };
+const fft = createOceanFFT(renderer, N, sea);
+const t = 3.7;
+const mode = location.hash.slice(1);
+if (mode) { // jedna zložka
+  for (const g of fft._gpu) { const d = g.h0.image.data; d.fill(0); g.h0.needsUpdate = true; g.h0Prev.image.data.fill(0); g.h0Prev.needsUpdate = true; }
+  const [i, j] = mode.split(',').map(Number); const d = fft._gpu[1].h0.image.data; const o = (j * N + i) * 4; d[o] = 0.1; d[o+1] = 0.05; fft._gpu[1].h0.needsUpdate = true;
+  h0override = fft._gpu[1].h0.image.data;
+}
+fft.update(renderer, t, 0.016);
+// prečítať výsledok vrstvy 1 (31 m) – posun y
+const res = [];
+const c = fft.cascades[1];
+// h0 z textúry (cez interný prístup: znovu vygenerovať rovnako)
+const { buildH0 } = await import('../src/ocean/spectrum.ts');
+const h0 = h0override || buildH0(N, c, sea, 101 + 1 * 7919);
+// priamy súčet: Dy(x) = Σ_k h(k,t) e^{ik·x}, h = h0 e^{-iωt} + h0mk* e^{iωt}
+function direct(px, pz) {
+  let dy = 0, dx = 0, dyx = 0;
+  const dk = 2 * Math.PI / c.L;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const kx = dk * (i < N / 2 ? i : i - N), kz = dk * (j < N / 2 ? j : j - N), k = Math.hypot(kx, kz);
+    if (k < 1e-6) continue;
+    const o = (j * N + i) * 4, w = Math.sqrt(9.81 * k), cs = Math.cos(w * t), sn = Math.sin(w * t);
+    const hr = h0[o] * cs + h0[o + 1] * sn + h0[o + 2] * cs - h0[o + 3] * sn;
+    const hi = -h0[o] * sn + h0[o + 1] * cs + h0[o + 2] * sn + h0[o + 3] * cs;
+    const ph = kx * px + kz * pz, er = Math.cos(ph), ei = Math.sin(ph);
+    dy += hr * er - hi * ei;
+    // dx = i kx/k h λ → Re(i·z·e) = -(Im(z·e))
+    const zr = hr * er - hi * ei, zi = hr * ei + hi * er;
+    dx += -zi * kx / k * 0.9;
+    dyx += -zi * kx;
+  }
+  return [dx, dy, dyx];
+}
+const rt = renderer.getRenderTarget();
+const buf = new Uint16Array(N * N * 4);
+// nájsť aktuálny výstupný RT: disp textúra patrí RT; prečítame cez pomocný prechod
+const tex = fft.disp(1);
+const copy = new THREE.WebGLRenderTarget(N, N, { type: THREE.FloatType });
+const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { t: { value: tex }, d: { value: fft.deriv(1) } },
+  vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy,0.,1.); }',
+  fragmentShader: 'uniform sampler2D t; uniform sampler2D d; varying vec2 u; void main(){ vec4 a = textureLod(t, u, 0.0); gl_FragColor = vec4(a.x, a.y, textureLod(d, u, 0.0).x, a.w); }' }));
+const sc = new THREE.Scene(); sc.add(m);
+renderer.setRenderTarget(copy); renderer.render(sc, new THREE.Camera());
+const f = new Float32Array(N * N * 4);
+renderer.readRenderTargetPixels(copy, 0, 0, N, N, f);
+let err = 0, mx = 0;
+for (const [i, j] of [[0, 0], [3, 7], [17, 2], [31, 31], [12, 25]]) {
+  const px = i * c.L / N, pz = j * c.L / N, d = direct(px, pz), o = (j * N + i) * 4;
+  res.push(`(${i},${j}) gpu dx=${f[o].toFixed(4)} dy=${f[o + 1].toFixed(4)} dyx=${f[o + 2].toFixed(4)} | cpu dx=${d[0].toFixed(4)} dy=${d[1].toFixed(4)} dyx=${d[2].toFixed(4)}`);
+  err = Math.max(err, Math.abs(f[o] - d[0]), Math.abs(f[o + 1] - d[1]), Math.abs(f[o + 2] - d[2])); mx = Math.max(mx, Math.abs(d[1]));
+}
+document.title = 'done';
+window.result = res.join('\n') + `\nmax chyba ${err.toExponential(2)} (max |dy| ${mx.toFixed(3)}) float32=${renderer.extensions.has('EXT_color_buffer_float')}`;
+</script></body></html>
