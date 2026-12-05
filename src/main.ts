@@ -21,6 +21,7 @@ import { WL, groundH, loadData } from './world/data';
 import { buildLandmarks } from './world/landmarks';
 import { buildSky } from './world/sky';
 import { buildTerrain, updateTerrainLod } from './world/terrain';
+import { Ground } from './world/ground';
 import { buildFoamMap } from './world/foamMap';
 
 // Lineárne HDR svetlo, na obrazovku cez ACES a sRGB.
@@ -53,6 +54,7 @@ async function main() {
 
   const scene = new THREE.Scene();
   // poradie stavby je dôležité: náhodné rozmiestnenie domov/krížov/oblakov ide z jedného generátora
+  const ground = new Ground(scene, renderer, MOBILE);
   const chunks = buildTerrain(scene);
   buildLandmarks(scene);
   const sky = buildSky(scene);
@@ -136,6 +138,8 @@ async function main() {
     soundUpd();
   }
 
+  /** ladenie: vzdialenosť kamery (window.orava.dbg.dist) */
+  const dbg: { dist?: number } = {};
   let frameDt = 0;
   function render() {
     boat.update();
@@ -147,7 +151,7 @@ async function main() {
       cam = add(bp, mv3(BR, [0.4, 2.15, 3.3]));
       Rc = rot3(-B.hdg + G.camYaw, -0.05 + B.pitch * 0.8, -(B.heel + B.rollW) * 0.8);
     } else {
-      const dist = G.camMode === 2 ? 70 : 24, pt = G.camMode === 2 ? Math.max(0.6, G.camPitch) : G.camPitch, ya = B.hdg + G.camYaw;
+      const dist = dbg.dist ?? (G.camMode === 2 ? 70 : 24), pt = G.camMode === 2 ? Math.max(0.6, G.camPitch) : G.camPitch, ya = B.hdg + G.camYaw;
       const tgt = add(bp, [0, G.camMode === 2 ? 0 : 3.2, 0]);
       let p: V3 = [tgt[0] - Math.sin(ya) * Math.cos(pt) * dist, tgt[1] + Math.sin(pt) * dist, tgt[2] + Math.cos(ya) * Math.cos(pt) * dist];
       if (!camS) camS = p;
@@ -170,6 +174,7 @@ async function main() {
     VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
 
     updateTerrainLod(chunks, cam, G.qK);
+    ground.update(cam);
     foamMap.update(renderer, frameDt);
     fft.update(renderer, W.time, frameDt);
     ocean.update(cam, camera, W.time);
@@ -186,7 +191,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { B, G, ocean: ocean.uniforms, renderer };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { B, G, ocean: ocean.uniforms, renderer, ground, dbg, chunks };
 
   titleMsg();
   let last = performance.now(), pA = 0, pN = 0, lowQ = false, wasP = false;
@@ -198,7 +203,7 @@ async function main() {
       pA += rdt;
       pN++;
       if (pN >= 90) {
-        if (pA / pN > 0.04) { lowQ = true; G.qK = 0.6; pipe.setQuality({ pixelRatio: 1, reflScale: 0.33, msaa: 0 }); resize(); }
+        if (pA / pN > 0.04) { lowQ = true; G.qK = 0.6; ground.split = Math.min(ground.split, 1.15); pipe.setQuality({ pixelRatio: 1, reflScale: 0.33, msaa: 0 }); resize(); }
         pA = 0;
         pN = 0;
       }

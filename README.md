@@ -41,7 +41,8 @@ src/
   world/               mapové dáta, terén, obloha, pamiatky, model lode, brázda
   game/                stav hry, fyzika plachetnice, vlny, regata
   ui/                  prístroje (HUD), minimapa, ovládanie, zvuk, správy
-  assets/terrain/      výšková mapa (Copernicus DEM 30 m) a maska vody (ESA WorldCover 10 m)
+  assets/terrain/      výšky DMR 5.0, ortofoto, maska vody, krajinná pokrývka
+tools/terrain/         skripty na prípravu mapových dát (Python)
 android/               Android projekt (Capacitor)
 src-tauri/             Windows aplikácia (Tauri)
 .github/workflows/     automatické buildy APK a EXE
@@ -63,9 +64,12 @@ Android lokálne: Android Studio, potom `npm run android:sync` a `npm run androi
 
 ## Mapové dáta
 
-- Terén: Copernicus DEM GLO-30, mriežka 40 m, výška kódovaná v `height.png` (R,G = 16 bit, výška = hodnota/8 + 500 m; B = trieda krajiny).
-- Breh a krajina: ESA WorldCover 10 m, maska vody v `mask.png` (mriežka 20 m).
-- Hladina 599 m n. m., priehradný múr: koruna 605 m n. m., 26 blokov.
+- Terén: **DMR 5.0** (digitálny model reliéfu z leteckého laserového skenovania, 1 m), prevzorkovaný na mriežku 5 m (`dmr5.bin`, ~6 MB). Zdroj: © ÚGKK SR, opendata.skgeodesy.sk.
+  V Poľsku (mimo DMR) sú výšky z Copernicus DEM GLO-30 (`height.png`, 40 m; modrý kanál = krajinná pokrývka ESA WorldCover pre stromy a domy).
+- Farba terénu: **ortofotomozaika SR 2021** (© ÚGKK SR). Celé územie 5 m/px (`orto.webp`), okolo vody do 1 km dlaždice 640 m po 1 m/px (`orto/t_i_j.webp`, 202 kusov, ~7 MB), ktoré sa načítavajú podľa vzdialenosti kamery.
+- Maska vody (`mask.png`, 10 m) z DMR: súvislá plocha pod hladinou 599 m. Dno jazera je dopočítané (laser vidí len hladinu).
+- Priehradný múr: koruna 605 m n. m., dĺžka 291,5 m, poloha podľa DMR (v DMR samotný múr chýba, je odfiltrovaný ako stavba).
+- Príprava dát: `tools/terrain/` – sťahovanie len potrebných častí obrovského archívu DMR (HTTP Range a rozbaľovanie od stredu prúdu), prevod S-JTSK → herné súradnice, textúry. Popis v `tools/terrain/README.md`.
 
 ## Plán
 
@@ -73,5 +77,5 @@ Android lokálne: Android Studio, potom `npm run android:sync` a `npm run androi
 - [x] Voda: skutočné vlny podľa vetra (FFT spektrum), odrazy, priehľadnosť pri brehu, presvitanie hrebeňov, odlesk slnka, pena na hrebeňoch, brázda, pena pri brehu
 - [x] Nová obloha s oblakmi a osvetlenie (HDR, ACES)
 - [x] Nový model lode (hladký trup, kabína, kokpit, kýl s bulbom, lanovie, zábradlie), plachty s vydutím, skrútením a trepotaním, tieň lode na palube a na vode
-- [ ] Terén z DMR 5.0 (1 m) a ortofoto zo ZBGIS
+- [x] Terén z DMR 5.0 a ortofoto (dlaždice s úrovňami detailu, podrobné ortofoto pri vode)
 - [ ] Budovy zo ZBGIS

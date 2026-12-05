@@ -4,7 +4,8 @@ import { G } from '../game/state';
 import { W } from '../game/waves';
 import { WATER_LAYER, type Pipeline } from '../render/pipeline';
 import { SHADOW_GLSL, shadowU } from '../render/shadow';
-import { GX0, GX1, GZ0, GZ1, MS, MX, MZ, WL, maskImage } from '../world/data';
+import { GX0, GX1, GZ0, GZ1, MS, MX, MZ, WL } from '../world/data';
+import { maskTexture } from '../world/ground';
 import { FOAM_SIZE, type FoamMap } from '../world/foamMap';
 import { makeWaterDetail } from '../world/waterDetail';
 import type { OceanFFT } from './fft';
@@ -174,12 +175,7 @@ export interface Ocean {
 }
 
 export function buildOcean(scene: THREE.Scene, fft: OceanFFT, foam: FoamMap, pipe: Pipeline): Ocean {
-  const mask = new THREE.Texture(maskImage);
-  mask.flipY = false;
-  mask.colorSpace = THREE.NoColorSpace;
-  mask.generateMipmaps = false;
-  mask.minFilter = mask.magFilter = THREE.LinearFilter;
-  mask.needsUpdate = true;
+  const mask = maskTexture();
 
   const u = {
     ...shadowU,
