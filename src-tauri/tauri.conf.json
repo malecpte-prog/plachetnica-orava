@@ -30,7 +30,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "publisher": "Plachetnica Orava",
     "shortDescription": "Simulátor plachetnice na Oravskej priehrade",
     "category": "SimulationGame",
@@ -42,11 +44,19 @@
       "icons/icon.ico"
     ],
     "windows": {
-      "webviewInstallMode": { "type": "embedBootstrapper" },
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      },
       "nsis": {
-        "languages": ["Slovak", "English"],
+        "languages": [
+          "Slovak",
+          "English"
+        ],
         "displayLanguageSelector": false,
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "customLanguageFiles": {
+          "Slovak": "nsis/Slovak.nsh"
+        }
       }
     }
   }

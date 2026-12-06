@@ -411,7 +411,7 @@ export function buildBoatView(scene: THREE.Object3D, b: Boat): BoatView {
   return b.type === 'runabout' ? buildRunabout(scene, b) : b.type === 'dinghy' ? buildDinghy(scene, b) : buildYacht(scene, b);
 }
 
-let dGeo: { hull: THREE.BufferGeometry; rudder: THREE.BufferGeometry; boom: THREE.BufferGeometry; sailor: THREE.BufferGeometry[] } | null = null;
+let dGeo: { hull: THREE.BufferGeometry; rudder: THREE.BufferGeometry; boom: THREE.BufferGeometry; sailor: { legs: THREE.BufferGeometry; body: THREE.BufferGeometry }[] } | null = null;
 
 /** okruhová jednoplachetnica: jedna plachta, kormidelník vysedáva na návetrnej strane */
 export function buildDinghy(scene: THREE.Object3D, b0: Boat): BoatView {
@@ -419,10 +419,10 @@ export function buildDinghy(scene: THREE.Object3D, b0: Boat): BoatView {
   const mat = boatMat();
   const sh = (m: THREE.Mesh) => { m.layers.enable(SHADOW_LAYER); return m; };
   const hull = sh(manualMesh(dGeo.hull, mat)), rudder = sh(manualMesh(dGeo.rudder, mat)), boom = sh(manualMesh(dGeo.boom, mat));
-  const sailors = dGeo.sailor.map((g) => sh(manualMesh(g, mat)));
+  const sailors = dGeo.sailor.map((g) => sh(manualMesh(g.body, mat))), legs = dGeo.sailor.map((g) => sh(manualMesh(g.legs, mat)));
   const sheet = sh(manualMesh(ropeGeoShared(), mat));
   const main = new SailMesh(14, 20, sailMaterial(0, 5.4, 2.75));
-  scene.add(hull, rudder, boom, ...sailors, sheet, main.mesh);
+  scene.add(hull, rudder, boom, ...sailors, ...legs, sheet, main.mesh);
   const anchor = anchorRope(scene, [0, 0.45, -2.05], [0, 0.4, 2.0]);
   let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0), lastT = G.simT, mLuff = 0;
   return {
@@ -436,10 +436,11 @@ export function buildDinghy(scene: THREE.Object3D, b0: Boat): BoatView {
       setMatrix(rudder, add(bp, mv3(BR, [0, 0, DZ_STERN + 0.02])), mulR(BR, rot3(b0.rud, 0, 0)));
       setMatrix(boom, add(bp, mv3(BR, [0, 0.95, D_MAST_Z])), mulR(BR, rot3(b0.boomA, 0, 0)));
       // kormidelník: pri obrate prelieza cez loď, vysedávanie = náklon von
-      const sd = b0.side, sg = sd >= 0 ? 1 : 0, lean = (b0.capsized ? 0.2 : 0.12 + 1.05 * b0.head) * Math.abs(sd);
-      sailors[1 - sg].visible = false;
+      const sd = b0.side, sg = sd >= 0 ? 1 : 0, lean = (b0.capsized ? 0.2 : 0.12 + 0.92 * b0.head) * Math.abs(sd);
+      sailors[1 - sg].visible = legs[1 - sg].visible = false;
       const hip = [sd * 0.6, 0.42, 0.75];
-      sailors[sg].visible = true;
+      sailors[sg].visible = legs[sg].visible = true;
+      setMatrix(legs[sg], add(bp, mv3(BR, hip)), BR);
       setMatrix(sailors[sg], add(bp, mv3(BR, hip)), mulR(BR, rot3(0, 0, -lean * (sd >= 0 ? 1 : -1))));
       // plachta
       const t = G.simT, dt = clamp(t - lastT, 0, 0.1);
