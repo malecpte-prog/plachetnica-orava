@@ -13,7 +13,7 @@ import { buildOcean } from './ocean/ocean';
 import type { SeaState } from './ocean/spectrum';
 import { Pipeline, type Quality } from './render/pipeline';
 import { BoatShadow } from './render/shadow';
-import { audioVisibility, soundUpd } from './ui/audio';
+import { audioVisibility, soundDebug, soundUpd } from './ui/audio';
 import { $ } from './ui/dom';
 import { hud, initHud } from './ui/hud';
 import { initInput, keyControls, refreshButtons } from './ui/input';
@@ -238,29 +238,37 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, depthAt, maskAt, groundH };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, snd: soundDebug, depthAt, maskAt, groundH };
 
   titleMsg();
   let last = performance.now(), pA = 0, pN = 0, wasP = false;
   // automatická kvalita: keď snímky trvajú dlho, postupne znižujeme rozlíšenie, odraz a dohľad
   const dpr = devicePixelRatio || 1;
-  const LEVELS: { pr: number; refl: number; qK: number; split: number }[] = [
-    { pr: Math.min(dpr, 1.5), refl: 0.5, qK: 1, split: 1.5 },
-    { pr: Math.min(dpr, 1.25), refl: 0.45, qK: 0.85, split: 1.4 },
-    { pr: Math.min(dpr, 1), refl: 0.4, qK: 0.7, split: 1.3 },
-    { pr: Math.min(dpr, 0.85), refl: 0.33, qK: 0.6, split: 1.15 },
-    { pr: Math.min(dpr, 0.7), refl: 0.28, qK: 0.5, split: 1.05 },
+  // rozlíšenie podľa voľby kvality v menu (G.quality): pri „Ostrosť“ sa rozlíšenie nikdy neznižuje (šetrí sa na odraze a dohľade),
+  // pri „Vyvážená“ nikdy pod rozlíšenie obrazovky, pri „Plynulosť“ až na 0,7×
+  const BASE = [
+    { pr: 1.5, refl: 0.5, qK: 1, split: 1.5 },
+    { pr: 1.25, refl: 0.45, qK: 0.85, split: 1.4 },
+    { pr: 1, refl: 0.4, qK: 0.7, split: 1.3 },
+    { pr: 0.85, refl: 0.33, qK: 0.6, split: 1.15 },
+    { pr: 0.7, refl: 0.28, qK: 0.5, split: 1.05 },
   ];
-  let qLvl = MOBILE ? 1 : 0;
+  const prOf = (pr: number) => {
+    if (G.quality === 'sharp') return Math.min(dpr, 2);
+    const p = Math.min(dpr, MOBILE ? Math.min(pr, 1.5) : pr);
+    return G.quality === 'balanced' ? Math.max(p, Math.min(dpr, 1)) : p;
+  };
+  let qLvl = 0, qMode = G.quality;
   const setLevel = (l: number) => {
     qLvl = l;
-    const L = LEVELS[l];
+    const L = BASE[l];
     G.qK = L.qK;
     ground.split = MOBILE ? Math.min(1.25, L.split) : L.split;
-    pipe.setQuality({ pixelRatio: MOBILE ? Math.min(L.pr, 1.5) : L.pr, reflScale: L.refl, msaa: q.msaa });
+    pipe.setQuality({ pixelRatio: prOf(L.pr), reflScale: L.refl, msaa: q.msaa });
     resize();
   };
-  if (MOBILE) setLevel(1);
+  const LEVELS = BASE;
+  setLevel(MOBILE && G.quality !== 'sharp' ? 1 : 0);
   dbg.level = (l: number) => setLevel(l);
   /** ladenie: preskoč čas simulácie (bez kreslenia) */
   dbg.sim = (s: number) => { for (let i = 0; i < s * 30; i++) update(1 / 30); };
@@ -277,6 +285,8 @@ async function main() {
         pN = 0;
       }
     }
+    // zmena kvality v menu: začni znova od najvyššej úrovne
+    if (G.quality !== qMode) { qMode = G.quality; setLevel(MOBILE && qMode !== 'sharp' ? 1 : 0); pA = pN = 0; }
     const portrait = UI.H > UI.W * 1.05;
     if (portrait) {
       if (!wasP) { wasP = true; say('Otoč telefón na šírku', 0); }

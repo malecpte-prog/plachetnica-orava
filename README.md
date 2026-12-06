@@ -41,6 +41,7 @@ APK a EXE sa zostavujú automaticky cez **GitHub Actions**.
 | Mapa | minimapa: + / −; ťuknutie otvorí veľkú mapu (pinch = zoom, ťahanie = posun, ✕ zavrie) | N, koliesko myši, ťahanie |
 | Kamera | tlačidlo, ťahanie po obrazovke | C, ťahanie myšou |
 | Zvuk | tlačidlo | M |
+| Kvalita obrazu | Menu → „Kvalita“: Ostrosť (plné rozlíšenie), Vyvážená (nikdy pod rozlíšenie obrazovky), Plynulosť (pri sekaní zníži rozlíšenie) | |
 | Celá obrazovka | v aplikácii automaticky | F11 |
 | Ukončiť hru | Menu → „Ukončiť hru“ (aplikácia Android/Windows) | |
 

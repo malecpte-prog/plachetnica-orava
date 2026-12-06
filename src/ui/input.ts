@@ -2,7 +2,7 @@ import { clamp } from '../core/math';
 import { B, G, WINDS, WNAME, dropAnchor, fleet, setActive, type Boat } from '../game/state';
 import { DEFS, MENU, hasSpi, spiName, type BoatType } from '../game/boats';
 import { cancelRegatta, reg, regattaStart } from '../game/regatta';
-import { audioInit, beep, setMuted } from './audio';
+import { audioInit, beep, chain, horn, setMuted } from './audio';
 import { $ } from './dom';
 import { canExit, exitApp, keepAwake } from '../platform/system';
 import { audioVisibility } from './audio';
@@ -170,6 +170,21 @@ function buildMenu() {
     ex.addEventListener('click', (e) => { e.stopPropagation(); exitApp(); });
     m.appendChild(ex);
   }
+  // kvalita obrazu (uloží sa v zariadení)
+  const QN: Record<string, string> = { sharp: 'Ostrosť', balanced: 'Vyvážená', smooth: 'Plynulosť' };
+  const QI: Record<string, string> = { sharp: 'plné rozlíšenie, môže sa sekať', balanced: 'ostré, šetrí odraz a dohľad', smooth: 'pri sekaní zníži rozlíšenie' };
+  const qb = document.createElement('button');
+  qb.className = 'btn mb quality';
+  qb.innerHTML = '<b></b><span></span>';
+  const qShow = () => { qb.querySelector('b')!.textContent = 'Kvalita: ' + QN[G.quality]; qb.querySelector('span')!.textContent = QI[G.quality]; };
+  qShow();
+  qb.addEventListener('click', (e) => {
+    e.stopPropagation();
+    G.quality = G.quality === 'balanced' ? 'sharp' : G.quality === 'sharp' ? 'smooth' : 'balanced';
+    try { localStorage.setItem('orava.quality', G.quality); } catch { /* bez úložiska */ }
+    qShow();
+  });
+  m.appendChild(qb);
   // verzia a kontrola aktualizácie (aplikácia Android/Windows)
   const ver = document.createElement('div');
   ver.className = 'ver';
@@ -211,13 +226,13 @@ export function toggleAnchor() {
   if (B.anchored) {
     B.anchored = false;
     B.u = B.v = 0;
-    beep(500, 0.1, 0.08);
+    chain();
     say(B.def.sails ? 'Kotva je hore. Vytiahni plachty alebo naštartuj motor.' : 'Kotva je hore. Pridaj plyn.', 3);
   } else {
     if (B.capsized) { say('Najprv postav loď (Vzpriamiť).', 2.5); return; }
     if (Math.abs(B.u) > 1.1) { say('Príliš rýchlo – najprv spomaľ (pod 2 kn).', 2.5); return; }
     dropAnchor(B);
-    beep(300, 0.15, 0.1);
+    chain();
     say(B.def.sails ? 'Kotvíš. Posádka sťahuje plachty, motor stojí.' : 'Kotvíš. Motor ide na voľnobeh.', 3);
   }
   refreshButtons();
@@ -246,7 +261,7 @@ export function toggleMoor() {
     B.u = 0;
     B.v = Math.abs(p) * Math.sign((ox / ol) * sd[0] + (oz / ol) * sd[1]);
     B.lever = 0.2;
-    beep(450, 0.1, 0.08);
+    if (B.type === 'orava') horn(); else beep(450, 0.1, 0.08);
     say('Laná sú dole, posádka odstrčila loď od mola.' + (B.def.sails ? ' Vytiahni plachty (L) alebo motor (E).' : ' Pridaj plyn.'), 3);
   } else {
     if (Math.abs(B.u) > 0.55) { say('Príliš rýchlo na prirazenie – spomaľ pod 1 uzol.', 2.5); return; }

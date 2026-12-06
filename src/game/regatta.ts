@@ -1,5 +1,5 @@
 import { clamp, wrapA } from '../core/math';
-import { beep, thud } from '../ui/audio';
+import { beep, horn, thud } from '../ui/audio';
 import { say } from '../ui/messages';
 import { depthAt, maskAt } from '../world/data';
 import type { BoatType } from './boats';
@@ -295,7 +295,7 @@ export function regUpdate(dt: number): void {
     reg.cd -= dt;
     if (Math.ceil(reg.cd) !== p && (p <= 5 || p === 10 || p === 20)) beep(p <= 1 ? 1200 : 800, 0.15, 0.1);
     if (reg.cd <= 0) {
-      beep(1400, 0.4, 0.15);
+      horn(false);
       let early = 0;
       for (const r of reg.racers) if (sdOf(r.b) > 0) { r.ocs = true; early++; if (r.me) say('PREDČASNÝ ŠTART!\nVráť sa pod štartovú čiaru a štartuj znova.', 4); }
       if (!me.ocs) say('ŠTART!' + (early ? '\nPredčasne: ' + early + (early === 1 ? ' loď' : ' lode') : ''), 2);
