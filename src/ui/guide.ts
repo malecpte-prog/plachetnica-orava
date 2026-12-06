@@ -222,7 +222,14 @@ ${legend([
   '<b>Stred kompasu</b> – vzdialenosť a čas k cieľu a pomocník: „obrat o 180 m“ → <b>OBRAT!</b> → „na dosah ✓“. Po vetre so spinakrom „PREHOĎ“. Pri plavbe zboku „◀ 15°“ = otoč sa doľava. Pred štartom: vzdialenosť a čas k čiare, skoro / neskoro.',
   '<b>Trim plachiet</b> – značka v zelenom pásme = plachta nastavená dobre. „pritiahni“ / „povoľ“ radí, čo urobiť so šotami (pravý okraj obrazovky). Červené „trepoce“ = plachta je povolená priveľa alebo si príliš proti vetru.',
 ])}
-<p class="gnote">Hore nad prístrojmi: sila vetra (náraz ▲, útlm ▼, závetrie) a hĺbka vody (červená = plytčina pod kýlom).</p>`,
+<p class="gnote">Hore nad prístrojmi: sila vetra (náraz ▲, útlm ▼, závetrie) a hĺbka vody (červená = plytčina pod kýlom).</p>
+<h3>Prístroje podľa lode</h3>
+<ul class="glist">
+<li><b>TP52 – polára:</b> zelený trojuholník na rýchlomere = cieľová rýchlosť, ktorú loď dosiahne pri tvojom uhle k vetru a terajšom vetre (s dobre nastavenými plachtami). Nad rýchlomerom „polára 11.2 kn · 96 %“ – zelené od 97 %, žlté od 90 %, inak červené. Pod 90 %: dolaď šoty, zmenši náklon alebo si príliš ostro.</li>
+<li><b>Motorový čln – trim motora:</b> páka TRIM vedľa plynu (alebo E / Q). Pri rozbehu motor sklop (dolu) – čln ľahšie vyjde do kĺzania. V kĺzaní ho vyklop do zeleného pásma, „trim ✓“ = najmenší odpor a najvyššia rýchlosť. Priveľa hore = čln skáče provou (delfínuje), pri malej rýchlosti vrtuľa nasáva vzduch.</li>
+<li><b>Motorový čln – palivo:</b> nádrž 40 l, spotreba podľa plynu (plný plyn ~35 l/h). Po priviazaní v prístave sa natankuje (v kariére 1,8 €/l). Keď palivo dôjde, „⛽ Pomoc“ privolá kanister s 10 l (v kariére 60 €).</li>
+<li><b>MP Orava – radar:</b> namiesto mapy v rohu (prepínač 📡 / 🗺, dosah + / −). Kurz je hore, lúč sa otáča a ukazuje brehy, lode, bóje, móla a most; kruhy = štvrtiny dosahu, S = sever.</li>
+</ul>`,
   },
   {
     id: 'plachtenie', name: 'Plachtenie', html: () => `
@@ -302,6 +309,8 @@ ${legend([
 <tr><td>Priraziť / odraziť</td><td>„Priraziť“ (pod 1 kn bokom k mólu)</td><td>H</td></tr>
 <tr><td>Prestúpiť</td><td>„Prestúpiť“</td><td>P</td></tr>
 <tr><td>Motor (8 m, MP Orava)</td><td>páky SMER a VÝKON</td><td>E / Q, W / S</td></tr>
+<tr><td>Motorový čln: plyn · trim motora</td><td>páky PLYN a TRIM</td><td>W / S · E / Q</td></tr>
+<tr><td>MP Orava: radar ⇄ mapa · dosah</td><td>📡 / 🗺 · + / − v rohu</td><td>–</td></tr>
 <tr><td>Mapa · vlastný cieľ</td><td>ťukni na mapu, potom na vodu</td><td>N</td></tr>
 <tr><td>Kariéra: úlohy · rádio</td><td>„Úlohy“ · „📻 Prijať“</td><td>U · R</td></tr>
 <tr><td>Výhliadková plavba · siréna</td><td>tlačidlá</td><td>J · B</td></tr>

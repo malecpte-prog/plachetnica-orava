@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LIGHT } from './core/materials';
 import { add, clamp, lerp, lookR, mv3, wrapA, rot3, type M3, type V3 } from './core/math';
-import { fleetCollide, idlePhysics, physics, setOnTied } from './game/physics';
+import { fleetCollide, idlePhysics, physics, setOnTied, polarSpeed } from './game/physics';
 import { tour, tourTied, tourUpdate } from './game/tour';
 import { moorNow } from './game/harbors';
 import { allRivals, reg, regUpdate } from './game/regatta';
@@ -25,6 +25,7 @@ import { WL, depthAt, groundH, loadData, maskAt } from './world/data';
 import { buildLandmarks } from './world/landmarks';
 import { buildPiers } from './world/piers';
 import { buildBridge } from './world/bridgeModel';
+import { fuelTied } from './game/fuel';
 import { buildSky } from './world/sky';
 import { buildBuildings, updateBuildingsLod } from './world/buildings';
 import { Trees } from './world/trees';
@@ -111,6 +112,7 @@ async function main() {
   buildBridge(scene);
   setOnTied(tourTied);
   setOnTied(careerTied);
+  setOnTied(fuelTied);
   careerLoad();
   const activeView = () => views.find((v) => v.boat === B)!;
   const shadow = new BoatShadow(MOBILE ? 1024 : 2048);
@@ -276,7 +278,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH, polarSpeed };
 
   openSetup(first);
   let last = performance.now(), pA = 0, pN = 0, wasP = false;

@@ -294,7 +294,7 @@ const BUMP_COST: Partial<Record<BoatType, number>> = { dinghy: 10, cabin: 15, ve
 let bumpsSeen = -1, bumpBoat: Boat | null = null, saveT = 0;
 /** krátke upozornenie na zmenu peňazí v HUD */
 export const flash = { text: '', t: 0, good: true };
-function money(d: number, why: string): void {
+export function money(d: number, why: string): void {
   CAR.money += d;
   flash.text = (d > 0 ? '+' : '−') + Math.abs(d) + ' € ' + why;
   flash.t = 3;

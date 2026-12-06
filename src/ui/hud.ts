@@ -5,7 +5,8 @@ import { layIn, navInfo, navUpdate, type NavInfo } from '../game/nav';
 import { BOARD_S, STOP_S, tour, tourTargetPos } from '../game/tour';
 import { CAR, alarm, flash, job, jobTarget, radio } from '../game/career';
 import { WX, clockText } from '../game/weather';
-import { RPM } from '../game/physics';
+import { RPM, polarSpeed } from '../game/physics';
+import { TANK, fuelRate, trimOpt } from '../game/fuel';
 import { WL } from '../world/data';
 import { drawMap, initChart } from './chart';
 import { TILLER, UI, mmRect, steerKind } from './layout';
@@ -93,6 +94,23 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     c2.moveTo(x + Math.cos(av) * r * 0.5, cy + Math.sin(av) * r * 0.5);
     c2.lineTo(x + Math.cos(av) * r * 0.86, cy + Math.sin(av) * r * 0.86);
     c2.stroke();
+    // TP52: cieľová rýchlosť podľa poláry pri terajšom uhle a sile vetra (zelený trojuholník) a percentá
+    if (B.type === 'tp52' && B.sailsUp) {
+      const twa0 = wrapA((G.TW.dir * Math.PI) / 180 - B.hdg), spi = B.headsail === 'spi' && B.headUp > 0.5;
+      const tk = polarSpeed(B.type, twa0, G.TW.spd, spi) * KN, at = a0 + (clamp(tk, 0, vmax) / vmax) * sp;
+      if (tk > 0.5) {
+        const pc = Math.round((kn / tk) * 100), col = pc >= 97 ? '#7dff9a' : pc >= 90 ? '#ffd23f' : '#ff8a78';
+        const tx = x + Math.cos(at) * r * 0.9, ty = cy + Math.sin(at) * r * 0.9;
+        c2.fillStyle = '#7dff9a';
+        c2.beginPath();
+        c2.moveTo(x + Math.cos(at) * r * 0.74, cy + Math.sin(at) * r * 0.74);
+        c2.lineTo(tx + Math.cos(at + Math.PI / 2) * r * 0.08, ty + Math.sin(at + Math.PI / 2) * r * 0.08);
+        c2.lineTo(tx - Math.cos(at + Math.PI / 2) * r * 0.08, ty - Math.sin(at + Math.PI / 2) * r * 0.08);
+        c2.fill();
+        txt('polára ' + tk.toFixed(1) + ' kn', x - r * 0.08, y0 + 8, Math.max(9, r * 0.15), '#7dff9a', 'right', 700);
+        txt(' · ' + pc + ' %', x - r * 0.08, y0 + 8, Math.max(9, r * 0.15), col, 'left', 800);
+      }
+    }
     txt(kn.toFixed(1), x, cy + r * 0.36, Math.max(11, r * 0.3), '#fff', 'center', 800);
     txt((ni ? 'VMC ' : 'VMG ') + vk.toFixed(1), x, cy + r * 0.62, Math.max(8, r * 0.15), '#4fd2ff', 'center', 700);
   }
@@ -175,17 +193,24 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     c2.strokeStyle = '#4a545c';
     c2.lineWidth = 2;
     c2.strokeRect(x0, cy - rowH * 1.6, w, rowH * 3.2);
-    const bx = x0 + 8, bw = w - 16, yy = cy - rowH * 0.8;
-    const gear = B.anchored ? 'KOTVA' : B.moor ? 'PRI MÓLE' : B.thr < -0.02 ? 'SPÄŤ' : B.thr > 0.02 ? 'VPRED' : 'NEUTRÁL';
-    txt('PLYN', bx, yy - rowH * 0.38, Math.max(8, rowH * 0.36), '#cfd6da', 'left', 700);
-    txt(gear, bx + bw, yy - rowH * 0.38, Math.max(8, rowH * 0.34), B.thr < -0.02 ? '#ffb0a0' : '#7dff9a', 'right', 700);
-    c2.fillStyle = '#22292e';
-    c2.fillRect(bx, yy, bw, rowH * 0.32);
-    c2.fillStyle = B.thr < 0 ? '#ff8a78' : '#ffd23f';
-    c2.fillRect(bx, yy, bw * Math.abs(B.thr), rowH * 0.32);
-    const kn = B.u * KN, pl = kn > 16 ? 'KĹŽE PO HLADINE' : kn > 8 ? 'PRECHOD DO KĹZANIA' : 'VÝTLAK';
-    txt(pl, bx, yy + rowH * 1.05, Math.max(8, rowH * 0.36), kn > 16 ? '#7dff9a' : kn > 8 ? '#ffd23f' : '#cfd6da', 'left', 700);
-    txt('provou ' + Math.round((B.trim * 180) / Math.PI) + '°', bx + bw, yy + rowH * 1.05, Math.max(8, rowH * 0.32), '#9aa6ad', 'right', 600);
+    const bx = x0 + 8, bw = w - 16, top = cy - rowH * 1.6, fs = Math.max(8, rowH * 0.34), bh = rowH * 0.24;
+    const row = (i: number) => top + rowH * (0.42 + i * 1.02);
+    const bar = (y: number, v: number, col: string) => { c2.fillStyle = '#22292e'; c2.fillRect(bx, y, bw, bh); c2.fillStyle = col; c2.fillRect(bx, y, bw * clamp(v, 0, 1), bh); };
+    // plyn a smer chodu
+    const gear = B.anchored ? 'KOTVA' : B.moor ? 'PRI MÓLE' : B.fuel <= 0 ? 'BEZ PALIVA' : B.thr < -0.02 ? 'SPÄŤ' : B.thr > 0.02 ? 'VPRED' : 'NEUTRÁL';
+    txt('PLYN', bx, row(0), fs, '#cfd6da', 'left', 700);
+    txt(gear, bx + bw, row(0), fs, B.thr < -0.02 || B.fuel <= 0 ? '#ffb0a0' : '#7dff9a', 'right', 700);
+    bar(row(0) + rowH * 0.22, Math.abs(B.thr), B.thr < 0 ? '#ff8a78' : '#ffd23f');
+    // kĺzanie a rada k trimu motora
+    const kn = B.u * KN, pl = kn > 16 ? 'KĹZANIE' : kn > 8 ? 'PRECHOD' : 'VÝTLAK', dT = B.ptrim - trimOpt(B.u);
+    const hint = kn < 10 ? (B.ptrim > 0.45 && B.thr > 0.3 ? 'trim ↓ na rozbeh' : 'trim ' + Math.round(B.ptrim * 100) + ' %') : Math.abs(dT) < 0.12 ? 'trim ✓' : dT > 0 ? 'trim ↓' : 'trim ↑';
+    txt(pl, bx, row(1), fs, kn > 16 ? '#7dff9a' : kn > 8 ? '#ffd23f' : '#cfd6da', 'left', 700);
+    txt(hint, bx + bw, row(1), fs, hint === 'trim ✓' ? '#7dff9a' : hint.includes('↓') || hint.includes('↑') ? '#ffd23f' : '#9aa6ad', 'right', 700);
+    // palivo
+    const fl = B.fuel / TANK;
+    txt('PALIVO', bx, row(2), fs, '#cfd6da', 'left', 700);
+    txt(B.fuel <= 0 ? 'prázdna nádrž' : B.fuel.toFixed(0) + ' l · ' + fuelRate(B.thr).toFixed(0) + ' l/h', bx + bw, row(2), fs, fl < 0.15 ? '#ff8a78' : '#9aa6ad', 'right', 700);
+    bar(row(2) + rowH * 0.22, fl, fl < 0.15 ? '#ff5a46' : fl < 0.3 ? '#ffd23f' : '#7dd3ff');
   }
   // indikátory trimu
   if (B.def.sails && !motorMode) {
@@ -230,6 +255,7 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
   for (const s of UI.sliders) {
     if (s.k === 'thr') { if (B.type === 'runabout') thrSlider(s); else if (B.type === 'veslica') rowSlider(s); else powerSlider(s); continue; }
     if (s.k === 'gear') { gearSlider(s); continue; }
+    if (s.k === 'ptrim') { ptrimSlider(s); continue; }
     const v = s.k === 'main' || (s.k === 'sheet' && B.mainOn) ? B.main : B.head, yy = s.y1 - (s.y1 - s.y0) * v;
     c2.fillStyle = 'rgba(0,0,0,.4)';
     c2.fillRect(s.x - s.w / 2, s.y0, s.w, s.y1 - s.y0);
@@ -470,6 +496,21 @@ function thrSlider(s: { x: number; w: number; y0: number; y1: number }) {
   txt(B.thr < -0.02 ? 'späť' : p + '%', s.x, s.y0 - 12, 10, '#b8c4ca');
   txt('vpred ↑', s.x - s.w * 0.6, s.y0 + 8, 10, 'rgba(255,255,255,.55)', 'right');
   txt('späť ↓', s.x - s.w * 0.6, s.y1 - 8, 10, 'rgba(255,255,255,.55)', 'right');
+}
+
+/** motorový čln: trim motora (hore vyklopený, dolu sklopený), zelené pásmo = vhodný trim pri tejto rýchlosti */
+function ptrimSlider(s: { x: number; w: number; y0: number; y1: number }) {
+  const H = s.y1 - s.y0, Y = (v: number) => s.y1 - H * v, yy = Y(B.ptrim), o = trimOpt(B.u);
+  c2.fillStyle = 'rgba(0,0,0,.4)';
+  c2.fillRect(s.x - s.w / 2, s.y0, s.w, H);
+  c2.fillStyle = 'rgba(125,255,154,.25)';
+  c2.fillRect(s.x - s.w / 2, Y(Math.min(1, o + 0.12)), s.w, Y(Math.max(0, o - 0.12)) - Y(Math.min(1, o + 0.12)));
+  c2.fillStyle = '#e8eef1';
+  c2.fillRect(s.x - s.w / 2 - 4, yy - 5, s.w + 8, 10);
+  txt('TRIM', s.x, s.y0 - 26, 11, '#e8eef1', 'center', 700);
+  txt(Math.round(B.ptrim * 100) + '%', s.x, s.y0 - 12, 10, '#b8c4ca');
+  txt('hore ↑', s.x - s.w * 0.6, s.y0 + 8, 10, 'rgba(255,255,255,.55)', 'right');
+  txt('dolu ↓', s.x - s.w * 0.6, s.y1 - 8, 10, 'rgba(255,255,255,.55)', 'right');
 }
 
 /** regata: odpočet, poradie, ďalší cieľ, štartová čiara, predčasný štart, pokuta, mená súperov, výsledky */
