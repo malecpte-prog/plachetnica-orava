@@ -79,13 +79,15 @@ export function beep(f: number, d: number, v: number): void {
 export function soundUpd(): void {
   if (!AC) return;
   const t = AC.currentTime;
-  windG.gain.setTargetAtTime(Math.min(0.25, G.AW.s * G.AW.s * 0.0025), t, 0.2);
+  windG.gain.setTargetAtTime(Math.min(0.25, B.AW.s * B.AW.s * 0.0025), t, 0.2);
   waterG.gain.setTargetAtTime(Math.min(0.3, Math.abs(B.u) * 0.05), t, 0.2);
-  const th = Math.abs(G.thr), on = G.motor !== 0 || th > 0.02;
-  engG.gain.setTargetAtTime(on ? 0.1 + th * 0.12 : 0, t, 0.3);
-  engO.frequency.setTargetAtTime(36 + th * 34, t, 0.4);
-  engO2.frequency.setTargetAtTime(18 + th * 17, t, 0.4);
-  flapG.gain.setTargetAtTime(Math.min(0.35, G.flapAmt * G.AW.s * 0.03) * (0.6 + 0.4 * Math.sin(G.simT * 40)), t, 0.03);
+  // motorový čln: silnejší motor beží stále (na kotve stojí), otáčky stúpajú s plynom
+  const big = B.def.motor === 'main', th = Math.abs(B.thr);
+  const on = big ? !B.anchored : B.motor !== 0 || th > 0.02, k = big ? 2.4 : 1;
+  engG.gain.setTargetAtTime(on ? 0.1 + th * (big ? 0.16 : 0.12) : 0, t, 0.3);
+  engO.frequency.setTargetAtTime((36 + th * 34) * k, t, 0.4);
+  engO2.frequency.setTargetAtTime((18 + th * 17) * k, t, 0.4);
+  flapG.gain.setTargetAtTime(Math.min(0.35, B.flapAmt * B.AW.s * 0.03) * (0.6 + 0.4 * Math.sin(G.simT * 40)), t, 0.03);
 }
 
 export function audioVisibility(hidden: boolean): void {

@@ -8,5 +8,11 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #msg.box b{font-size:1.45em}
 #tb{position:fixed;top:max(6px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));display:flex;flex-wrap:wrap;gap:5px;z-index:5;max-width:calc(100vw - 260px)}
 .btn{padding:7px 9px;min-height:34px;border:1px solid rgba(255,255,255,.35);border-radius:8px;font:600 12px system-ui,sans-serif;color:#eef4f6;background:rgba(0,0,0,.45);cursor:pointer}
+#menu{position:fixed;left:50%;bottom:max(10px,4vh);transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:min(96vw,900px);z-index:6}
+.btn.mb{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 12px;min-width:150px;max-width:210px;text-align:left;background:rgba(6,16,22,.85);font-size:14px}
+.btn.mb span{font-weight:500;font-size:11px;color:#a9bac2}
+.btn.mb:not(.off){border-color:#ffd23f}
+.btn.mb.off{opacity:.55}
+@media (max-height:450px){#menu{flex-wrap:nowrap;gap:5px}.btn.mb{min-width:0;max-width:none;flex:1 1 0;padding:6px 8px;font-size:12px}.btn.mb span{display:none}#msg.box{top:16%}}
 .btn.hot{border-color:#ffd23f;color:#ffe48a}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

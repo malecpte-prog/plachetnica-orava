@@ -28,7 +28,7 @@ export function msgUpdate(dt: number): void {
 
 export function titleMsg(): void {
   say(
-    'Plachetnica: Oravská priehrada\nSkutočný tvar priehrady a okolité kopce, priehradný múr, Slanický ostrov s kostolom a sochou Bernoláka, kostol v Námestove.\n\nĽavý palec: koleso kormidla – otáčaj ho, drží polohu; dvojité ťuknutie = na stred.\nPravý okraj: šoty. HLAVNÁ a KOSATKA/SPINAKER, hore povoľ, dole pritiahni.\nIndikátory trimu dole ukážu, či plachty treba pritiahnuť alebo povoliť.\nSpinaker funguje len s vetrom zboku a zozadu.\n\nTlačidlá: „Plachty ↓/↑“ stiahne/vytiahne plachty, „Motor“ prepína vyp → ▲ pomaly → ▲▲ vpred → ▼ späť.\n\nKlávesnica: A/D koleso, X na stred, W/S hlavná, ↑/↓ predná plachta, medzera výmena, L plachty, E/Q motor, T trim, C kamera, M zvuk.\n\nŤukni kamkoľvek a vypláva sa',
+    'Plachetnica: Oravská priehrada\nSkutočný terén, budovy a stromy z leteckého skenovania. Lode stoja na kotvisku v zálive pri Vtáčom ostrove.\n\nVyber si loď. Na kotve môžeš prestúpiť na inú loď v blízkosti (tlačidlo „Prestúpiť“).',
     0,
     true,
   );

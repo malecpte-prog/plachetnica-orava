@@ -1,5 +1,5 @@
 import { clamp, wrapA } from '../core/math';
-import { B, G, KN } from '../game/state';
+import { B, G, KN, fleet } from '../game/state';
 import { fmtT, reg } from '../game/regatta';
 import { CL, DK, GS, GX0, GZ0, HT, MK, MS, MX, MZ, NX, NZ, PLACES, WL } from '../world/data';
 import { LX0, LX1, LZ0, LZ1, UI, mmRect } from './layout';
@@ -83,6 +83,9 @@ function minimap() {
       c2.arc(sx(m[0]), sy(m[1]), big ? 5 : 3, 0, 7);
       c2.fill();
     });
+  // ostatné lode
+  c2.fillStyle = '#ffd23f';
+  for (const b of fleet) if (b !== B) { c2.beginPath(); c2.arc(sx(b.x), sy(b.z), big ? 3.5 : 2.2, 0, 7); c2.fill(); }
   const px = sx(B.x), py = sy(B.z), s = big ? 11 : 7;
   c2.translate(px, py);
   c2.rotate(B.hdg);
@@ -135,7 +138,7 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
   {
     const x = xs[0];
     dialBg(x, cy, r);
-    const kn = Math.abs(B.u) * KN, a0 = Math.PI * 0.75, sp = Math.PI * 1.5;
+    const kn = Math.abs(B.u) * KN, a0 = Math.PI * 0.75, sp = Math.PI * 1.5, vmax = B.def.dialMax;
     c2.strokeStyle = '#d8dde0';
     for (let v = 0; v <= 12; v++) {
       const a = a0 + (v / 12) * sp, bg = v % 2 === 0;
@@ -144,9 +147,9 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
       c2.moveTo(x + Math.cos(a) * r * 0.86, cy + Math.sin(a) * r * 0.86);
       c2.lineTo(x + Math.cos(a) * r * (bg ? 0.7 : 0.78), cy + Math.sin(a) * r * (bg ? 0.7 : 0.78));
       c2.stroke();
-      if (bg && v % 4 === 0) txt(String(v), x + Math.cos(a) * r * 0.52, cy + Math.sin(a) * r * 0.52, Math.max(8, r * 0.17), '#cfd6da');
+      if (bg && v % 4 === 0) txt(String((v * vmax) / 12), x + Math.cos(a) * r * 0.52, cy + Math.sin(a) * r * 0.52, Math.max(8, r * 0.17), '#cfd6da');
     }
-    const a = a0 + (clamp(kn, 0, 12) / 12) * sp;
+    const a = a0 + (clamp(kn, 0, vmax) / vmax) * sp;
     c2.strokeStyle = '#ffd23f';
     c2.lineWidth = Math.max(2, r * 0.06);
     c2.beginPath();
@@ -198,8 +201,8 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     };
     const twa = wrapA((G.TW.dir * Math.PI) / 180 - B.hdg);
     arrow(twa, 'rgba(255,255,255,.55)', 0.3);
-    arrow(G.AW.a, '#ffd23f', 0.42);
-    txt(Math.round((Math.abs(G.AW.a) * 180) / Math.PI) + '°', x, cy + r * 0.58, Math.max(9, r * 0.17), '#ffd23f', 'center', 700);
+    arrow(B.AW.a, '#ffd23f', 0.42);
+    txt(Math.round((Math.abs(B.AW.a) * 180) / Math.PI) + '°', x, cy + r * 0.58, Math.max(9, r * 0.17), '#ffd23f', 'center', 700);
     txt('vietor ' + (G.TW.spd * KN).toFixed(0) + ' kn', x, y0 + 8, Math.max(9, r * 0.15), '#cfe6f5');
   }
   // kurz, náklon, VMG
@@ -225,11 +228,31 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     txt('náklon ' + Math.abs(Math.round(hdeg)) + '°', x, cy + r * 0.45, Math.max(8, r * 0.14), Math.abs(hdeg) > 28 ? '#ff8a78' : '#cfd6da');
     txt('VMG ' + (G.vmg < 0 ? '↓' : '↑') + Math.abs(G.vmg * KN).toFixed(1), x, cy + r * 0.7, Math.max(8, r * 0.14), '#9fd8ff');
   }
+  // motorový čln: plyn, smer chodu, kĺzanie
+  if (!B.def.sails) {
+    const x0 = xs[3] - d * 0.65, w = d * 1.3, rowH = Math.min(r * 0.62, 26);
+    c2.fillStyle = 'rgba(8,14,18,.85)';
+    c2.fillRect(x0, cy - rowH * 1.6, w, rowH * 3.2);
+    c2.strokeStyle = '#4a545c';
+    c2.lineWidth = 2;
+    c2.strokeRect(x0, cy - rowH * 1.6, w, rowH * 3.2);
+    const bx = x0 + 8, bw = w - 16, yy = cy - rowH * 0.8;
+    const gear = B.anchored ? 'KOTVA' : B.thr < -0.02 ? 'SPÄŤ' : B.thr > 0.02 ? 'VPRED' : 'NEUTRÁL';
+    txt('PLYN', bx, yy - rowH * 0.38, Math.max(8, rowH * 0.36), '#cfd6da', 'left', 700);
+    txt(gear, bx + bw, yy - rowH * 0.38, Math.max(8, rowH * 0.34), B.thr < -0.02 ? '#ffb0a0' : '#7dff9a', 'right', 700);
+    c2.fillStyle = '#22292e';
+    c2.fillRect(bx, yy, bw, rowH * 0.32);
+    c2.fillStyle = B.thr < 0 ? '#ff8a78' : '#ffd23f';
+    c2.fillRect(bx, yy, bw * Math.abs(B.thr), rowH * 0.32);
+    const kn = B.u * KN, pl = kn > 16 ? 'KĹŽE PO HLADINE' : kn > 8 ? 'PRECHOD DO KĹZANIA' : 'VÝTLAK';
+    txt(pl, bx, yy + rowH * 1.05, Math.max(8, rowH * 0.36), kn > 16 ? '#7dff9a' : kn > 8 ? '#ffd23f' : '#cfd6da', 'left', 700);
+    txt('provou ' + Math.round((B.trim * 180) / Math.PI) + '°', bx + bw, yy + rowH * 1.05, Math.max(8, rowH * 0.32), '#9aa6ad', 'right', 600);
+  }
   // indikátory trimu
-  {
-    const x0 = xs[3] - d * 0.65, w = d * 1.3, rowH = Math.min(r * 0.62, 26), hd = G.headsail === 'spi' ? 'SPINAKER' : 'KOSATKA';
-    const al = G.alphas;
-    const rows: [string, number, boolean][] = [['HLAVNÁ', al.m, al.mLuff], [G.change > 0 ? 'VÝMENA…' : hd, al.h, al.hLuff && al.hs > 0.2]];
+  if (B.def.sails) {
+    const x0 = xs[3] - d * 0.65, w = d * 1.3, rowH = Math.min(r * 0.62, 26), hd = B.headsail === 'spi' ? 'SPINAKER' : 'KOSATKA';
+    const al = B.alphas;
+    const rows: [string, number, boolean][] = [['HLAVNÁ', al.m, al.mLuff], [B.change > 0 ? 'VÝMENA…' : hd, al.h, al.hLuff && al.hs > 0.2]];
     c2.fillStyle = 'rgba(8,14,18,.85)';
     c2.fillRect(x0, cy - rowH * 1.6, w, rowH * 3.2);
     c2.strokeStyle = '#4a545c';
@@ -250,6 +273,7 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
   }
   // posuvníky šôt
   for (const s of UI.sliders) {
+    if (s.k === 'thr') { thrSlider(s); continue; }
     const v = s.k === 'main' ? B.main : B.head, yy = s.y1 - (s.y1 - s.y0) * v;
     c2.fillStyle = 'rgba(0,0,0,.4)';
     c2.fillRect(s.x - s.w / 2, s.y0, s.w, s.y1 - s.y0);
@@ -257,16 +281,16 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     c2.fillRect(s.x - s.w / 2, yy, s.w, s.y1 - yy);
     c2.fillStyle = '#e8eef1';
     c2.fillRect(s.x - s.w / 2 - 4, yy - 5, s.w + 8, 10);
-    const lb = s.k === 'main' ? 'HLAVNÁ' : G.headsail === 'spi' ? 'SPI' : 'KOSAT.';
+    const lb = s.k === 'main' ? 'HLAVNÁ' : B.headsail === 'spi' ? 'SPI' : 'KOSAT.';
     txt(lb, s.x, s.y0 - 26, 11, '#e8eef1', 'center', 700);
     txt(Math.round(v * 100) + '%', s.x, s.y0 - 12, 10, '#b8c4ca');
   }
   const s0 = UI.sliders[0];
-  txt('povoľ ↑', s0.x - s0.w * 0.6, s0.y0 + 8, 10, 'rgba(255,255,255,.55)', 'right');
-  txt('pritiahni ↓', s0.x - s0.w * 0.6, s0.y1 - 8, 10, 'rgba(255,255,255,.55)', 'right');
+  if (B.def.sails) txt('povoľ ↑', s0.x - s0.w * 0.6, s0.y0 + 8, 10, 'rgba(255,255,255,.55)', 'right');
+  if (B.def.sails) txt('pritiahni ↓', s0.x - s0.w * 0.6, s0.y1 - 8, 10, 'rgba(255,255,255,.55)', 'right');
   // koleso kormidla (drží polohu) + rýchly prehľad motora a plachiet
   {
-    const { x, y, r } = UI.wheel, ang = G.rudTarget * WHEEL_TURN;
+    const { x, y, r } = UI.wheel, ang = B.rudTarget * WHEEL_TURN;
     c2.save();
     c2.translate(x, y);
     c2.beginPath(); c2.arc(0, 0, r * 1.08, 0, 7); c2.fillStyle = 'rgba(8,14,18,.55)'; c2.fill();
@@ -287,8 +311,9 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     const deg = Math.round((B.rud * 180) / Math.PI);
     txt(deg === 0 ? 'kormidlo 0°' : (deg < 0 ? '◀ ' : '') + Math.abs(deg) + '°' + (deg > 0 ? ' ▶' : ''), x, y - r * 1.08 - 10, 11, 'rgba(255,255,255,.8)');
     let info = '';
-    if (G.motor !== 0 || Math.abs(G.thr) > 0.02) info += G.motor > 0 ? 'motor ' + '▲'.repeat(G.motor) : G.motor < 0 ? 'motor ▼' : 'motor dobieha';
-    if (!G.sailsUp || G.sailUp < 1) info += (info ? ' · ' : '') + (G.sailsUp ? 'plachty hore…' : G.sailUp > 0 ? 'plachty dole…' : 'plachty stiahnuté');
+    if (B.anchored) info = 'na kotve';
+    else if (B.def.motor === 'aux' && (B.motor !== 0 || Math.abs(B.thr) > 0.02)) info += B.motor > 0 ? 'motor ' + '▲'.repeat(B.motor) : B.motor < 0 ? 'motor ▼' : 'motor dobieha';
+    if (B.def.sails && !B.anchored && (!B.sailsUp || B.sailUp < 1)) info += (info ? ' · ' : '') + (B.sailsUp ? 'plachty hore…' : B.sailUp > 0 ? 'plachty dole…' : 'plachty stiahnuté');
     if (info) txt(info, x, y - r * 1.08 - 26, 11, '#ffd23f', 'center', 700);
   }
   // regata
@@ -306,8 +331,30 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
       txt(Math.round(dd) + ' m', pp[0], pp[1] - 18, 12, '#ffd23f');
     }
   }
-  if (G.knock > 0 || G.aground > 0) txt(G.knock > 0 ? 'PREVRÁTENIE' : 'NA BREHU', W / 2, 92, 18, '#ff5a46', 'center', 800);
-  if (G.headsail === 'spi' && G.change === 0 && Math.abs(G.AW.a) < 1.1 && Math.floor(G.simT * 3) % 2)
+  if (B.knock > 0 || B.aground > 0) txt(B.knock > 0 ? 'PREVRÁTENIE' : 'NA BREHU', W / 2, 92, 18, '#ff5a46', 'center', 800);
+  if (B.headsail === 'spi' && B.change === 0 && Math.abs(B.AW.a) < 1.1 && Math.floor(G.simT * 3) % 2)
     txt('Spinaker kolabuje – odpadni z vetra', W / 2, y0 - 16, 14, '#ffb0a0', 'center', 700);
   minimap();
+}
+
+/** páka plynu: hore vpred, pásmo N = neutrál, celkom dole spätný chod */
+function thrSlider(s: { x: number; w: number; y0: number; y1: number }) {
+  const H = s.y1 - s.y0, Y = (v: number) => s.y1 - H * v, yy = Y(B.lever);
+  c2.fillStyle = 'rgba(0,0,0,.4)';
+  c2.fillRect(s.x - s.w / 2, s.y0, s.w, H);
+  c2.fillStyle = 'rgba(255,90,70,.3)';
+  c2.fillRect(s.x - s.w / 2, Y(0.1), s.w, Y(0) - Y(0.1));
+  c2.fillStyle = 'rgba(125,255,154,.2)';
+  c2.fillRect(s.x - s.w / 2, Y(0.28), s.w, Y(0.1) - Y(0.28));
+  c2.fillStyle = 'rgba(255,210,63,.3)';
+  if (B.lever > 0.28) c2.fillRect(s.x - s.w / 2, yy, s.w, Y(0.28) - yy);
+  txt('N', s.x, (Y(0.1) + Y(0.28)) / 2, 11, '#7dff9a', 'center', 800);
+  txt('R', s.x, (Y(0) + Y(0.1)) / 2, 11, '#ff8a78', 'center', 800);
+  c2.fillStyle = '#e8eef1';
+  c2.fillRect(s.x - s.w / 2 - 4, yy - 5, s.w + 8, 10);
+  txt('PLYN', s.x, s.y0 - 26, 11, '#e8eef1', 'center', 700);
+  const p = Math.round(Math.abs(B.thr) * 100);
+  txt(B.thr < -0.02 ? 'späť' : p + '%', s.x, s.y0 - 12, 10, '#b8c4ca');
+  txt('vpred ↑', s.x - s.w * 0.6, s.y0 + 8, 10, 'rgba(255,255,255,.55)', 'right');
+  txt('späť ↓', s.x - s.w * 0.6, s.y1 - 8, 10, 'rgba(255,255,255,.55)', 'right');
 }
