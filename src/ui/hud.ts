@@ -1,6 +1,7 @@
 import { clamp, wrapA } from '../core/math';
 import { B, G, KN } from '../game/state';
 import { BEAT, RUN, finIdx, fmtT, reg, sdOf, standings } from '../game/regatta';
+import { navInfo, navUpdate, type NavInfo } from '../game/nav';
 import { BOARD_S, STOP_S, tour, tourTargetPos } from '../game/tour';
 import { CAR, alarm, flash, job, jobTarget, radio } from '../game/career';
 import { WX, clockText } from '../game/weather';
@@ -58,6 +59,8 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
   c2.fillStyle = g;
   c2.fillRect(UI.px0 - 20, y0, UI.px1 - UI.px0 + 40, UI.panelH);
   const gap = (UI.px1 - UI.px0 - 4.3 * d) / 5;
+  navUpdate();
+  const ni = navInfo();
   const xs = [UI.px0 + gap + r, UI.px0 + gap * 2 + d + r, UI.px0 + gap * 3 + d * 2 + r, UI.px0 + gap * 4 + d * 3 + d * 0.65];
 
   // rýchlomer
@@ -82,8 +85,16 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     c2.moveTo(x, cy);
     c2.lineTo(x + Math.cos(a) * r * 0.8, cy + Math.sin(a) * r * 0.8);
     c2.stroke();
+    // druhá ručička: rýchlosť k cieľu (VMC), bez cieľa VMG proti / po vetre
+    const vk = (ni ? ni.vmc : Math.abs(G.vmg)) * KN, av = a0 + (clamp(vk, 0, vmax) / vmax) * sp;
+    c2.strokeStyle = '#4fd2ff';
+    c2.lineWidth = Math.max(2, r * 0.05);
+    c2.beginPath();
+    c2.moveTo(x + Math.cos(av) * r * 0.5, cy + Math.sin(av) * r * 0.5);
+    c2.lineTo(x + Math.cos(av) * r * 0.86, cy + Math.sin(av) * r * 0.86);
+    c2.stroke();
     txt(kn.toFixed(1), x, cy + r * 0.36, Math.max(11, r * 0.3), '#fff', 'center', 800);
-    txt('kn', x, cy + r * 0.62, Math.max(8, r * 0.14), '#9aa6ad');
+    txt((ni ? 'VMC ' : 'VMG ') + vk.toFixed(1), x, cy + r * 0.62, Math.max(8, r * 0.15), '#4fd2ff', 'center', 700);
   }
   // motorové lode: otáčkomer namiesto ukazovateľa vetra
   const motorMode = B.def.motor === 'aux' && !B.sailsUp;
@@ -128,42 +139,30 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
       c2.lineTo(ix + Math.cos(a - 2.6) * r * 0.14, iy + Math.sin(a - 2.6) * r * 0.14);
       c2.fill();
     };
-    const twa = wrapA((G.TW.dir * Math.PI) / 180 - B.hdg);
+    const twa = wrapA((G.TW.dir * Math.PI) / 180 - B.hdg), atwa = Math.abs(twa);
+    windDialNav(x, cy, r, twa, ni);
     arrow(twa, 'rgba(255,255,255,.55)', 0.3);
     arrow(B.AW.a, '#ffd23f', 0.42);
-    txt(Math.round((Math.abs(B.AW.a) * 180) / Math.PI) + '°', x, cy + r * 0.58, Math.max(9, r * 0.17), '#ffd23f', 'center', 700);
+    txt(Math.round((Math.abs(B.AW.a) * 180) / Math.PI) + '°', x, cy - r * 0.6, Math.max(8, r * 0.15), '#ffd23f', 'center', 700);
+    // cieľový uhol k vetru: ostri / odpadni
+    const tgt = ni && ni.tgtTwa ? ni.tgtTwa : !ni && atwa < 1.35 ? BEAT[B.type] ?? 0.8 : !ni && atwa > 2.1 && B.headsail === 'spi' ? RUN : 0;
+    if (tgt) {
+      const diff = Math.round(((atwa - tgt) * 180) / Math.PI);
+      const hint = Math.abs(diff) <= 3 ? 'uhol ✓' : diff > 0 ? 'ostri ' + diff + '°' : 'odpadni ' + -diff + '°';
+      txt(hint, x, cy + r * 0.5, Math.max(8, r * 0.15), Math.abs(diff) <= 3 ? '#7dff9a' : '#ffd23f', 'center', 800);
+    } else txt(Math.round((atwa * 180) / Math.PI) + '° ' + (twa >= 0 ? 'PB' : 'ĽB'), x, cy + r * 0.5, Math.max(8, r * 0.14), '#cfd6da', 'center', 700);
+    clinometer(x, cy, r);
     txt('vietor ' + (G.TW.spd * KN).toFixed(0) + ' kn', x, y0 + 8, Math.max(9, r * 0.15), '#cfe6f5');
     // miestny vietor: náraz / útlm / závetrie a smer
     const tag = G.shelter < 0.8 ? ['závetrie', '#9fb4c0'] : G.gust > 0.4 ? ['náraz ▲', '#7dff9a'] : G.gust < -0.4 ? ['útlm ▼', '#ffb0a0'] : null;
-    const wd = Math.round(((G.TW.dir % 360) + 360) % 360);
-    txt('z ' + String(wd).padStart(3, '0') + '°', x, cy + r * 0.78, Math.max(8, r * 0.13), '#9aa6ad');
     if (tag) txt(tag[0], x, y0 - 6, Math.max(9, r * 0.15), tag[1], 'center', 700);
   }
-  // kurz, náklon, VMG
+  // kompas s cieľom, layline a vetrom; hĺbkomer nad ním
   {
     const x = xs[2];
-    dialBg(x, cy, r);
-    const hd = (((B.hdg * 180) / Math.PI) % 360 + 360) % 360;
-    txt(String(Math.round(hd)).padStart(3, '0') + '°', x, cy - r * 0.32, Math.max(11, r * 0.27), '#fff', 'center', 800);
-    txt('kurz', x, cy - r * 0.62, Math.max(8, r * 0.13), '#9aa6ad');
-    // hĺbkomer (červený, keď je pod kýlom menej ako meter)
+    compass(x, cy, r, ni);
     const dp = B.depth, low = dp < B.def.draft + 1;
     txt('hĺbka ' + (dp < 10 ? dp.toFixed(1) : Math.round(dp)) + ' m', x, y0 + 8, Math.max(9, r * 0.15), low ? '#ff8a78' : '#cfe6f5', 'center', low ? 800 : 600);
-    const hdeg = ((B.heel + B.rollW) * 180) / Math.PI;
-    c2.strokeStyle = 'rgba(255,255,255,.35)';
-    c2.lineWidth = 2;
-    c2.beginPath();
-    c2.arc(x, cy + r * 0.05, r * 0.62, Math.PI * 0.15, Math.PI * 0.85);
-    c2.stroke();
-    const ha = Math.PI / 2 - (clamp(hdeg, -45, 45) * Math.PI) / 180;
-    c2.strokeStyle = Math.abs(hdeg) > 28 ? '#ff5a46' : '#7dff9a';
-    c2.lineWidth = 3;
-    c2.beginPath();
-    c2.moveTo(x, cy + r * 0.05);
-    c2.lineTo(x + Math.cos(ha) * r * 0.62, cy + r * 0.05 + Math.sin(ha) * r * 0.62);
-    c2.stroke();
-    txt('náklon ' + Math.abs(Math.round(hdeg)) + '°', x, cy + r * 0.45, Math.max(8, r * 0.14), Math.abs(hdeg) > 28 ? '#ff8a78' : '#cfd6da');
-    txt('VMG ' + (G.vmg < 0 ? '↓' : '↑') + Math.abs(G.vmg * KN).toFixed(1), x, cy + r * 0.7, Math.max(8, r * 0.14), '#9fd8ff');
   }
   // MP Orava: prevodovka, výkon, kormidlo
   if (B.type === 'orava' || motorMode) shipPanel(xs[3] - d * 0.65, cy, d * 1.3, Math.min(r * 0.62, 26));
@@ -304,7 +303,7 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
   }
   // regata
   if (reg.on && reg.me) regattaHud(project, W, H);
-  if (B.def.sails && ((reg.on && reg.me && !reg.me.fin) || B.type === 'tp52') && !UI.mapBig) racePanel();
+  if (ni && !UI.mapBig) navHud(project, ni);
   if (tour.on) tourHud(project, W);
   if (G.mode === 'career') careerHud(project, W);
   if (B.knock > 0 || B.capsized || B.aground > 0) txt(B.knock > 0 || B.capsized ? 'PREVRÁTENIE' : B.depth < B.def.draft + 0.3 ? 'NA PLYTČINE' : 'NA BREHU', W / 2, reg.on ? 72 : 92, 18, '#ff5a46', 'center', 800);
@@ -312,71 +311,6 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     txt((B.type === 'tp52' ? 'Genaker' : 'Spinaker') + ' kolabuje – odpadni z vetra', W / 2, y0 - 16, 14, '#ffb0a0', 'center', 700);
   minimap();
   clock();
-}
-
-/**
- * Regatový počítač (TP52 vždy, ostatné plachetnice počas regaty):
- * pred štartom odpočet, vzdialenosť a čas k čiare a či prídeš skoro/neskoro;
- * počas pretekov ďalšia bója (vzdialenosť, smer, VMG k bóji, odhad času), layline;
- * vždy skutočný vietor, uhol k vetru a cieľový uhol (ostri / odpadni).
- */
-function racePanel() {
-  const tb = document.getElementById('tb')!.getBoundingClientRect();
-  const x0 = 8, y0 = Math.max(52, tb.bottom + 8), w = 230, lh = 17;
-  const lines: [string, string, string?][] = [];
-  const twd = (G.TW.dir * Math.PI) / 180, twa = wrapA(twd - B.hdg), atwa = Math.abs(twa), deg = (a: number) => Math.round((a * 180) / Math.PI);
-  const sog = Math.hypot(B.u, B.v);
-  const me = reg.on ? reg.me : null;
-  let title = 'REGATOVÉ PRÍSTROJE';
-  if (me && reg.cd > 0) {
-    title = 'ŠTART ' + fmtT(Math.ceil(reg.cd));
-    const sd = sdOf(B), dl = Math.max(0, -sd);
-    // rýchlosť smerom k čiare
-    const vl = (Math.sin(B.hdg) * B.u) * reg.up[0] + (-Math.cos(B.hdg) * B.u) * reg.up[1];
-    lines.push(['k čiare', sd >= 0 ? 'NAD ČIAROU' : Math.round(dl) + ' m', sd >= 0 ? '#ff8a78' : undefined]);
-    if (sd < 0 && vl > 0.3) {
-      const ttl = dl / vl, burn = reg.cd - ttl;
-      lines.push(['čas k čiare', Math.round(ttl) + ' s']);
-      lines.push([burn > 0 ? 'prídeš skoro o' : 'prídeš neskoro o', Math.abs(Math.round(burn)) + ' s', burn > 3 ? '#ffd23f' : burn < -3 ? '#ff8a78' : '#7dff9a']);
-    } else lines.push(['čas k čiare', sd < 0 ? 'stojíš / ideš od čiary' : '–']);
-  } else if (me && !me.ocs) {
-    const m = reg.marks[me.idx], dx = m[0] - B.x, dz = m[1] - B.z, dd = Math.hypot(dx, dz);
-    const brg = Math.atan2(dx, -dz), vm = B.u * Math.cos(wrapA(brg - B.hdg));
-    title = (me.idx === finIdx() ? 'CIEĽ' : reg.names[me.idx].toUpperCase()) + ' · ' + fmtT(reg.t);
-    lines.push(['vzdialenosť', dd > 1000 ? (dd / 1000).toFixed(2) + ' km' : Math.round(dd) + ' m']);
-    const rb = deg(wrapA(brg - B.hdg));
-    lines.push(['smer k bóji', String((deg(brg) + 360) % 360).padStart(3, '0') + '° (' + (rb === 0 ? 'rovno' : rb > 0 ? rb + '° vpravo' : -rb + '° vľavo') + ')']);
-    lines.push(['VMG k bóji', (vm * KN).toFixed(1) + ' kn' + (vm > 0.3 ? ' · ' + fmtT(dd / vm) : ''), vm > 0.3 ? undefined : '#ffb0a0']);
-    // layline: na stúpavom úseku – dá sa bója dosiahnuť bez ďalšieho obratu?
-    const beat = BEAT[B.type] ?? 0.8, rel = wrapA(brg - twd), tack = Math.sign(wrapA(B.hdg - twd)) || 1;
-    if (Math.abs(rel) < beat + 0.12 && atwa < 1.2) {
-      if (rel * tack >= beat - 0.03) lines.push(['layline', 'bója na dosah ✓', '#7dff9a']);
-      else if (rel * tack < 0 && Math.abs(rel) >= beat - 0.05) lines.push(['layline', 'OBRAT TERAZ', '#ffd23f']);
-      else lines.push(['layline', 'ešte ' + Math.max(0, deg(beat - Math.abs(rel))) + '° do layline']);
-    }
-  } else if (me && me.ocs) title = 'PREDČASNÝ ŠTART';
-  // vietor a uhol: cieľový uhol podľa typu lode (ostro proti vetru / ostrý kurz po vetre so spinakrom)
-  lines.push(['skutočný vietor', (G.TW.spd * KN).toFixed(0) + ' kn z ' + String((Math.round(G.TW.dir) % 360 + 360) % 360).padStart(3, '0') + '°']);
-  const up = atwa < 1.35, tgt = up ? BEAT[B.type] ?? 0.8 : B.headsail === 'spi' ? RUN : null;
-  if (tgt !== null && (up || atwa > 2.1)) {
-    const diff = deg(atwa - tgt);
-    const hint = Math.abs(diff) <= 3 ? 'drž' : up ? (diff > 0 ? 'ostri ' + diff + '°' : 'odpadni ' + -diff + '°') : diff > 0 ? 'ostri ' + diff + '°' : 'odpadni ' + -diff + '°';
-    lines.push(['uhol k vetru', deg(atwa) + '° (cieľ ' + deg(tgt) + '°)']);
-    lines.push([up ? 'proti vetru' : 'po vetre', hint, Math.abs(diff) <= 3 ? '#7dff9a' : '#ffd23f']);
-  } else lines.push(['uhol k vetru', deg(atwa) + '° ' + (twa > 0 ? 'pravobok' : 'ľavobok')]);
-  lines.push(['rýchlosť / VMG', (sog * KN).toFixed(1) + ' / ' + (Math.abs(G.vmg) * KN).toFixed(1) + ' kn']);
-  const h = 26 + lines.length * lh + 6;
-  c2.fillStyle = 'rgba(8,14,18,.78)';
-  c2.fillRect(x0, y0, w, h);
-  c2.strokeStyle = '#4a545c';
-  c2.lineWidth = 1.5;
-  c2.strokeRect(x0, y0, w, h);
-  txt(title, x0 + 8, y0 + 13, 12, '#ffd23f', 'left', 800);
-  lines.forEach(([k, v, col], i) => {
-    const yy = y0 + 32 + i * lh;
-    txt(k, x0 + 8, yy, 10, '#9aa6ad', 'left', 600);
-    txt(v, x0 + w - 8, yy, 11, col ?? '#e8eef1', 'right', 700);
-  });
 }
 
 /** otáčkomer: stupnica ×100 ot/min, červené pásmo pri maxime, digitálne otáčky; nad ním vietor */
@@ -547,17 +481,6 @@ function tourHud(project: (p: number[]) => [number, number] | null, W: number): 
     : tour.phase === 'stop' ? 'Zastávka na ostrove… ' + Math.ceil(STOP_S - tour.t) + ' s'
     : (tour.phase === 'out' ? 'Do: ' : 'Späť do: ') + tg.name + ' · ' + (dd > 1000 ? (dd / 1000).toFixed(1) + ' km' : Math.round(dd) + ' m');
   txt('Výhliadková plavba · ' + fmtT(tour.total) + '  ·  ' + line, W / 2, 96, 16, '#fff', 'center', 700);
-  if (tour.phase === 'out' || tour.phase === 'back') {
-    const pp = project([tg.x, WL + 6, tg.z]);
-    if (pp && pp[1] < UI.H - UI.panelH) {
-      c2.strokeStyle = '#ffd23f';
-      c2.lineWidth = 2;
-      c2.beginPath();
-      c2.arc(pp[0], pp[1], 10, 0, 7);
-      c2.stroke();
-      txt(dd > 1000 ? (dd / 1000).toFixed(1) + ' km' : Math.round(dd) + ' m', pp[0], pp[1] - 18, 12, '#ffd23f');
-    }
-  }
 }
 /** hodiny a počasie v rohu mapy */
 function clock(): void {
@@ -590,29 +513,10 @@ function careerHud(project: (p: number[]) => [number, number] | null, W: number)
   const dd = Math.hypot(tg.x - B.x, tg.z - B.z), dist = dd > 1000 ? (dd / 1000).toFixed(1) + ' km' : Math.round(dd) + ' m';
   const tl = j.limit ? fmtT(Math.max(0, j.limit - j.t)) + (j.t > j.limit ? ' (neskoro)' : '') : fmtT(j.t);
   fitTxt(j.title + ' · ' + tl + '  ·  ' + (tg.buoy ? 'k bóji' : 'do: ' + tg.name) + ' ' + dist, 96, 16, j.limit && j.t > j.limit ? '#ffb0a0' : '#fff');
-  const pp = project([tg.x, WL + (tg.buoy ? 4 : 6), tg.z]);
-  if (pp && pp[1] < UI.H - UI.panelH) {
-    c2.strokeStyle = tg.buoy ? '#ff9a3a' : '#ffd23f';
-    c2.lineWidth = 2;
-    c2.beginPath();
-    c2.arc(pp[0], pp[1], 10, 0, 7);
-    c2.stroke();
-    txt(dist, pp[0], pp[1] - 18, 12, tg.buoy ? '#ff9a3a' : '#ffd23f');
-  }
 }
 function regattaHud(project: (p: number[]) => [number, number] | null, W: number, H: number): void {
   const me = reg.me!, st = standings(), pos = st.indexOf(me) + 1, n = st.length;
   const top = H - UI.panelH;
-  const mark = (p: [number, number], label: string, col: string) => {
-    const pp = project([p[0], WL + 4, p[1]]);
-    if (!pp || pp[1] > top) return;
-    c2.strokeStyle = col;
-    c2.lineWidth = 2;
-    c2.beginPath();
-    c2.arc(pp[0], pp[1], 10, 0, 7);
-    c2.stroke();
-    txt(label, pp[0], pp[1] - 18, 12, col);
-  };
   // štartová / cieľová čiara: prerušovaná čiara medzi bójami
   const lineOn = reg.cd > 0 || me.ocs || me.idx === finIdx();
   if (lineOn) {
@@ -635,7 +539,6 @@ function regattaHud(project: (p: number[]) => [number, number] | null, W: number
   } else if (!me.fin) {
     const m = reg.marks[me.idx], dd = Math.hypot(m[0] - B.x, m[1] - B.z);
     txt(fmtT(reg.t) + '  ·  ' + (me.ocs ? 'späť pod čiaru' : reg.names[me.idx] + ' ' + Math.round(dd) + ' m') + '  ·  ' + pos + '. z ' + n, W / 2, 96, 16, '#fff', 'center', 700);
-    if (!me.ocs && me.idx < finIdx()) mark(m, Math.round(dd) + ' m', '#ffd23f');
   }
   let y = 118;
   if (me.ocs && reg.cd <= 0) { txt('PREDČASNÝ ŠTART – vráť sa pod štartovú čiaru', W / 2, y, 15, '#ff5a46', 'center', 800); y += 20; }
@@ -662,4 +565,166 @@ function regattaHud(project: (p: number[]) => [number, number] | null, W: number
       txt(r.fin ? fmtT(r.fin) : 'na trati', x0 + w - 14, yy, 13, r.fin ? '#fff' : '#9aa6ad', 'right', 600);
     });
   }
+}
+
+// ---------- navigačné prístroje ----------
+const D2R = Math.PI / 180;
+const fmtD = (d: number) => (d > 1000 ? (d / 1000).toFixed(d > 9950 ? 0 : 1) + ' km' : Math.round(d) + ' m');
+/** malý trojuholník na obvode ciferníka (uhol a: 0 = hore, + v smere hodín), hrot dovnútra */
+function bug(x: number, y: number, rr: number, a: number, sz: number, fill: string, stroke = 'rgba(0,0,0,.6)') {
+  const e = a - Math.PI / 2, c = Math.cos(e), s = Math.sin(e), px = -s, py = c;
+  const tx = x + c * (rr - sz), ty = y + s * (rr - sz), bx = x + c * rr, by = y + s * rr;
+  c2.beginPath();
+  c2.moveTo(tx, ty);
+  c2.lineTo(bx + px * sz * 0.62, by + py * sz * 0.62);
+  c2.lineTo(bx - px * sz * 0.62, by - py * sz * 0.62);
+  c2.closePath();
+  c2.fillStyle = fill;
+  c2.fill();
+  c2.strokeStyle = stroke;
+  c2.lineWidth = 1;
+  c2.stroke();
+}
+/** kosoštvorec cieľa na obvode */
+function diamond(x: number, y: number, rr: number, a: number, sz: number, col: string) {
+  const e = a - Math.PI / 2, cx = x + Math.cos(e) * rr, cy = y + Math.sin(e) * rr;
+  c2.beginPath();
+  c2.moveTo(cx, cy - sz); c2.lineTo(cx + sz * 0.75, cy); c2.lineTo(cx, cy + sz); c2.lineTo(cx - sz * 0.75, cy); c2.closePath();
+  c2.fillStyle = col;
+  c2.fill();
+  c2.strokeStyle = '#000';
+  c2.lineWidth = 1.2;
+  c2.stroke();
+}
+/** ukazovateľ vetra: cieľové uhly (značky), oblúk opravy kurzu, smer k cieľu voči prove */
+function windDialNav(x: number, cy: number, r: number, twa: number, ni: NavInfo | null) {
+  const atwa = Math.abs(twa), side = twa >= 0 ? 1 : -1, sz = Math.max(5, r * 0.13);
+  const showUp = ni ? ni.leg === 'beat' : atwa < 1.35, showDn = ni ? ni.leg === 'run' : atwa > 2.1 && B.headsail === 'spi';
+  const beat = BEAT[B.type] ?? 0.8;
+  for (const [on, ang] of [[showUp, beat], [showDn, RUN]] as const) {
+    if (!on) continue;
+    for (const sd of [1, -1]) bug(x, cy, r * 0.98, sd * ang, sz, sd === side ? '#7dff9a' : 'rgba(255,255,255,.55)');
+    // oblúk od aktuálneho uhla k cieľovému na tejto strane
+    const t0 = side * atwa, t1 = side * ang, ok = Math.abs(atwa - ang) < 3 * D2R;
+    c2.strokeStyle = ok ? 'rgba(125,255,154,.9)' : 'rgba(255,210,63,.85)';
+    c2.lineWidth = Math.max(3, r * 0.08);
+    c2.beginPath();
+    c2.arc(x, cy, r * 0.7, Math.min(t0, t1) - Math.PI / 2, Math.max(t0, t1) - Math.PI / 2 + (ok ? 0.04 : 0));
+    c2.stroke();
+  }
+  if (ni) diamond(x, cy, r * 0.86, ni.rel, Math.max(5, r * 0.13), '#ffd23f');
+}
+/** náklonomer: oblúk dole s guľôčkou */
+function clinometer(x: number, cy: number, r: number) {
+  const hdeg = ((B.heel + B.rollW) * 180) / Math.PI, rr = r * 0.72, cy2 = cy - r * 0.05;
+  c2.strokeStyle = 'rgba(255,255,255,.28)';
+  c2.lineWidth = Math.max(4, r * 0.1);
+  c2.beginPath();
+  c2.arc(x, cy2, rr, Math.PI * 0.32, Math.PI * 0.68);
+  c2.stroke();
+  const bad = Math.abs(hdeg) > 28, a = Math.PI / 2 - (clamp(hdeg, -40, 40) * Math.PI) / 180 * 0.45;
+  c2.fillStyle = bad ? '#ff5a46' : Math.abs(hdeg) > 18 ? '#ffd23f' : '#7dff9a';
+  c2.beginPath();
+  c2.arc(x + Math.cos(a) * rr, cy2 + Math.sin(a) * rr, Math.max(3, r * 0.07), 0, 7);
+  c2.fill();
+}
+/** kompas s otočnou ružicou: kurz hore, vietor (modrá), cieľ (žltý), kurzy na oboch bokoch (zelená/červená) */
+function compass(x: number, cy: number, r: number, ni: NavInfo | null) {
+  dialBg(x, cy, r);
+  const hd = B.hdg, scr = (b: number) => wrapA(b - hd); // smer na ružici voči hornej značke
+  // ružica
+  c2.strokeStyle = 'rgba(255,255,255,.55)';
+  for (let i = 0; i < 36; i++) {
+    const a = scr(i * 10 * D2R) - Math.PI / 2, big = i % 3 === 0;
+    c2.lineWidth = big ? 1.6 : 1;
+    c2.beginPath();
+    c2.moveTo(x + Math.cos(a) * r * 0.93, cy + Math.sin(a) * r * 0.93);
+    c2.lineTo(x + Math.cos(a) * r * (big ? 0.8 : 0.87), cy + Math.sin(a) * r * (big ? 0.8 : 0.87));
+    c2.stroke();
+  }
+  ['S', 'V', 'J', 'Z'].forEach((n, i) => {
+    const a = scr(i * 90 * D2R) - Math.PI / 2;
+    txt(n, x + Math.cos(a) * r * 0.68, cy + Math.sin(a) * r * 0.68, Math.max(8, r * 0.16), i === 0 ? '#ff8a78' : '#cfd6da', 'center', 800);
+  });
+  // kurzy na oboch bokoch (kam budeš mieriť po obrate / prehodení)
+  if (ni && (ni.leg === 'beat' || ni.leg === 'run')) {
+    ni.hdgs.forEach((h, i) => {
+      const a = scr(h) - Math.PI / 2;
+      c2.strokeStyle = i === 0 ? '#3fbf55' : '#e0453a';
+      c2.lineWidth = Math.max(3, r * 0.08);
+      c2.beginPath();
+      c2.moveTo(x + Math.cos(a) * r * 0.95, cy + Math.sin(a) * r * 0.95);
+      c2.lineTo(x + Math.cos(a) * r * 0.76, cy + Math.sin(a) * r * 0.76);
+      c2.stroke();
+    });
+  }
+  // vietor: modrá šípka zvonku dovnútra (odkiaľ fúka)
+  bug(x, cy, r * 0.99, scr((G.TW.dir * Math.PI) / 180), Math.max(6, r * 0.16), '#4fa3ff', '#0b2440');
+  if (ni) diamond(x, cy, r * 0.86, scr(ni.brg), Math.max(5, r * 0.14), '#ffd23f');
+  // horná značka (kurz lode)
+  c2.fillStyle = '#fff';
+  c2.beginPath();
+  c2.moveTo(x, cy - r * 0.78); c2.lineTo(x - r * 0.08, cy - r * 1.0); c2.lineTo(x + r * 0.08, cy - r * 1.0); c2.closePath();
+  c2.fill();
+  // stred: kurz, vzdialenosť a čas, stav (layline / štart)
+  const deg = (((hd * 180) / Math.PI) % 360 + 360) % 360;
+  txt(String(Math.round(deg) % 360).padStart(3, '0') + '°', x, cy - r * 0.2, Math.max(10, r * 0.25), '#fff', 'center', 800);
+  if (!ni) { txt('kurz', x, cy + r * 0.12, Math.max(8, r * 0.13), '#9aa6ad'); return; }
+  const fs = Math.max(8, r * 0.15);
+  let st = '', col = '#cfd6da';
+  if (ni.start) {
+    const s0 = ni.start;
+    txt(Math.round(s0.left) + ' m' + (s0.ttl ? ' · ' + Math.round(s0.ttl) + ' s' : ''), x, cy + r * 0.1, fs, '#fff', 'center', 700);
+    if (s0.over) { st = 'NAD ČIAROU'; col = '#ff8a78'; }
+    else if (!s0.ttl) { st = 'štart ' + fmtT(Math.ceil(reg.cd)); col = '#ffd23f'; }
+    else if (Math.abs(s0.burn) <= 3) { st = 'včas ✓'; col = '#7dff9a'; }
+    else if (s0.burn > 0) { st = 'skoro ' + Math.round(s0.burn) + ' s'; col = '#ffd23f'; }
+    else { st = 'neskoro ' + Math.round(-s0.burn) + ' s'; col = '#ff8a78'; }
+  } else {
+    txt(fmtD(ni.dist) + (ni.eta > 0 && ni.eta < 5400 ? ' · ' + fmtT(ni.eta) : ''), x, cy + r * 0.1, fs, '#ffd23f', 'center', 700);
+    if (ni.leg === 'beat' || ni.leg === 'run') {
+      const turn = ni.leg === 'beat' ? 'OBRAT' : 'PREHOĎ';
+      if (ni.lay === 'fetch') { st = 'na dosah ✓'; col = '#7dff9a'; }
+      else if (ni.lay === 'turn') { st = turn + '!'; col = Math.floor(G.simT * 3) % 2 ? '#ffd23f' : '#fff'; }
+      else { st = ni.left ? turn.toLowerCase() + ' o ' + fmtD(ni.left) : turn.toLowerCase() + ' neskôr'; col = '#cfd6da'; }
+    } else {
+      const rb = Math.round((ni.rel * 180) / Math.PI);
+      st = Math.abs(rb) <= 3 ? 'rovno ✓' : rb > 0 ? rb + '° ▶' : '◀ ' + -rb + '°';
+      col = Math.abs(rb) <= 3 ? '#7dff9a' : '#ffd23f';
+    }
+  }
+  txt(st, x, cy + r * 0.36, fs, col, 'center', 800);
+}
+/** cieľ v 3D: krúžok s názvom a vzdialenosťou, layline na vode pri križovaní / plavbe po vetre */
+function navHud(project: (p: number[]) => [number, number] | null, ni: NavInfo) {
+  const top = UI.H - UI.panelH, t = ni.t;
+  if ((ni.leg === 'beat' || ni.leg === 'run') && t.kind !== 'line') {
+    const L = Math.min(Math.max(ni.dist * 1.4, 150), 1600);
+    ni.hdgs.forEach((h, i) => {
+      // layline: z cieľa proti kurzu, ktorým sa k nemu príde
+      const dx = -Math.sin(h), dz = Math.cos(h);
+      c2.strokeStyle = i === 0 ? 'rgba(63,191,85,.75)' : 'rgba(224,69,58,.75)';
+      c2.lineWidth = 2;
+      c2.setLineDash([10, 8]);
+      c2.beginPath();
+      let pen = false;
+      for (let k = 0; k <= 24; k++) {
+        const d = (k / 24) * L, pp = project([t.x + dx * d, WL + 0.3, t.z + dz * d]);
+        if (!pp || pp[1] > top) { pen = false; continue; }
+        if (pen) c2.lineTo(pp[0], pp[1]); else c2.moveTo(pp[0], pp[1]);
+        pen = true;
+      }
+      c2.stroke();
+      c2.setLineDash([]);
+    });
+  }
+  const pp = project([t.x, WL + (t.kind === 'port' ? 6 : 4), t.z]);
+  if (!pp || pp[1] > top) return;
+  const col = t.kind === 'buoy' ? '#ff9a3a' : '#ffd23f';
+  c2.strokeStyle = col;
+  c2.lineWidth = 2;
+  c2.beginPath();
+  c2.arc(pp[0], pp[1], 10, 0, 7);
+  c2.stroke();
+  txt((t.kind === 'manual' ? '⚑ ' : '') + t.name + ' · ' + fmtD(ni.dist), pp[0], pp[1] - 18, 12, col, 'center', 700);
 }

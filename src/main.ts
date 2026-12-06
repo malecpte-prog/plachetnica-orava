@@ -33,6 +33,7 @@ import { eggSink, eggUpdate } from './game/egg';
 import { WX, weatherUpdate } from './game/weather';
 import { buildRain } from './world/rain';
 import { CAR, careerLoad, careerTied, careerUpdate, job, radio, towLine } from './game/career';
+import { nav, setManual } from './game/nav';
 
 // Lineárne HDR svetlo, na obrazovku cez ACES a sRGB.
 THREE.ColorManagement.enabled = true;
@@ -273,7 +274,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, snd: soundDebug, eggSink, depthAt, maskAt, groundH };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH };
 
   openSetup(first);
   let last = performance.now(), pA = 0, pN = 0, wasP = false;
