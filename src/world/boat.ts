@@ -274,7 +274,7 @@ export function buildBuoys(scene: THREE.Object3D): () => void {
   yb.box(0.45, 3.4, 0, 0.9, 0.6, 0.03, hx('#ffd23f'));
   const buoyGeo = yb.geometry();
   const fm = flatMaterial();
-  const buoys = [0, 1, 2, 3].map(() => manualMesh(buoyGeo, fm));
+  const buoys = [0, 1, 2, 3, 4].map(() => manualMesh(buoyGeo, fm));
 
   scene.add(...buoys);
   return () => {

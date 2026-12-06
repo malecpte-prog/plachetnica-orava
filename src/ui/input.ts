@@ -1,7 +1,8 @@
 import { clamp } from '../core/math';
 import { B, G, WINDS, WNAME, dropAnchor, fleet, setActive, type Boat, idleLever } from '../game/state';
 import { DEFS, MENU, hasSpi, spiName, type BoatType } from '../game/boats';
-import { cancelRegatta, reg, regattaStart } from '../game/regatta';
+import { cancelRegatta, finishAll, fmtT, reg, regattaStart, setRaceOver, standings } from '../game/regatta';
+import { COURSES, courseById, courseKm, raceSel, saveRaceSel } from '../game/courses';
 import { audioInit, beep, chain, horn, setMuted } from './audio';
 import { $ } from './dom';
 import { canExit, exitApp, keepAwake } from '../platform/system';
@@ -89,7 +90,7 @@ export function chooseBoat(t: BoatType) {
   keepAwake();
   const b = fleet.find((x) => x.type === t);
   if (!b || G.state !== 'title') return;
-  if (G.mode === 'regatta' && !b.def.sails) { say('Regata je len pre plachetnice.', 2.5); return; }
+  if (G.mode === 'regatta') { raceSel.boat = t; saveRaceSel(); renderMenu(); return; }
   if (G.mode === 'career' && !canUse(b)) {
     say(t === 'orava' ? 'MP Orava – potrebuješ ' + LIC_NAME.kapitan + ' (lodenica v Zátoke pri Vtáčom ostrove).' : DEFS[t].name + ' ešte nie je tvoja – kúpiš ju v lodenici (Zátoka pri Vtáčom ostrove, „Úlohy“).', 4);
     return;
@@ -105,14 +106,98 @@ export function chooseBoat(t: BoatType) {
   G.state = 'sail';
   G.st = 0;
   $('menu').style.display = 'none';
-  if (G.mode === 'regatta') {
-    if (regattaStart())
-      say('Regata · ' + DEFS[t].name + ' · ' + reg.racers.length + ' lode\nŠtart o 30 s: drž sa pod štartovou čiarou (medzi dvoma bójami), prejdi ju až po signále.\n2 okruhy: návetrná bója proti vetru, záveterná, znova návetrná, cieľ = štartová čiara po vetre.\nPrednosť: ľavobok ustupuje pravoboku, návetrná loď záveternej. Kto spôsobí dotyk, otočí sa o 360°.', 12, true);
-  } else if (G.mode === 'career' && CAR.jobs === 0 && CAR.lessons === 0)
+  if (G.mode === 'career' && CAR.jobs === 0 && CAR.lessons === 0)
     say('Kariéra\nZačínaš s jednoplachetnicou a ' + CAR.money + ' €. Priviazaný v prístave otvoríš tlačidlom „Úlohy“ (U) ponuku práce.\nZačni jachtárskou školou v Zátoke pri Vtáčom ostrove – získaš preukaz a potom zarábaj dopravou, plavbami s hosťami a pretekmi.\nZa peniaze si v lodenici kúpiš ďalšie lode. Nárazy stoja peniaze (oprava).', 14, true);
   else say(HELP[t] ?? DEFS[t].name, 9, true);
   fsAuto = true;
   lastBtn = '';
+}
+/** loď z flotily, s ktorou hráč jachtí v režime Regata: po pretekoch sa vráti, kde stála */
+let raceBoat: { b: Boat; st: Partial<Boat> } | null = null;
+const KEEP = ['x', 'z', 'hdg', 'moor', 'anchored', 'sailsUp', 'mainOn', 'headOn', 'mainUp', 'headUp', 'sailUp', 'u', 'v', 'r', 'heel', 'hr', 'capsized', 'righting', 'gear', 'lever', 'headsail'] as const;
+function restoreRaceBoat() {
+  if (!raceBoat) return;
+  Object.assign(raceBoat.b, raceBoat.st);
+  raceBoat = null;
+  G.windDirBase = 270;
+}
+/** režim Regata: zvolená loď rovno na štarte zvolenej trate */
+function startRace() {
+  audioInit();
+  keepAwake();
+  closeResults();
+  const t = raceSel.boat as BoatType, c = courseById(raceSel.course);
+  const b = fleet.find((x) => x.type === t && DEFS[t].sails) ?? fleet.find((x) => x.type === 'yacht')!;
+  if (reg.on) cancelRegatta(true);
+  restoreRaceBoat();
+  raceBoat = { b, st: Object.fromEntries(KEEP.map((k) => [k, b[k]])) as Partial<Boat> };
+  playMode = 'regatta';
+  G.mode = 'regatta';
+  setActive(b);
+  if (!regattaStart(c)) { restoreRaceBoat(); return; }
+  G.paused = false;
+  G.state = 'sail';
+  G.st = 0;
+  audioVisibility(false);
+  $('menu').style.display = 'none';
+  const legs = reg.names.slice(0, -1).join(' → ');
+  say('Regata · ' + c.name + ' · ' + DEFS[b.type].name + ' · ' + reg.racers.length + ' lode\nŠtart o 30 s: drž sa pod štartovou čiarou (medzi dvoma bójami), prejdi ju až po signále.\nTrať: ' + legs + ' → cieľ (štartová čiara).\nPrednosť: ľavobok ustupuje pravoboku, návetrná loď záveternej. Kto spôsobí dotyk, otočí sa o 360°.', 12, true);
+  fsAuto = true;
+  lastBtn = '';
+  refreshButtons();
+}
+/** výsledková obrazovka po dojazde poslednej lode */
+function showResults() {
+  G.state = 'title';
+  G.paused = true;
+  audioVisibility(true);
+  UI.mapBig = false;
+  say('', 0);
+  let p = document.getElementById('raceRes');
+  if (!p) { p = document.createElement('div'); p.id = 'raceRes'; document.body.appendChild(p); }
+  const c = reg.course, st = standings(), win = st[0]?.fin || 0, me = reg.me!;
+  const pos = st.indexOf(me) + 1;
+  p.innerHTML = '';
+  const h = document.createElement('div');
+  h.className = 'rrHead';
+  h.innerHTML = '<b></b><span></span>';
+  h.querySelector('b')!.textContent = me.dnf ? 'Preteky nedokončené' : pos === 1 ? '🏆 Víťazstvo!' : pos + '. miesto';
+  h.querySelector('span')!.textContent = (c ? c.name + ' · ' : '') + B.def.name + (reg.best ? ' · rekord trate ' + fmtT(reg.best) + (reg.record ? ' (nový!)' : '') : '');
+  p.appendChild(h);
+  const tb = document.createElement('table');
+  tb.innerHTML = '<tr><th>#</th><th>Loď</th><th>Čas</th><th>Strata</th><th></th></tr>';
+  st.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    if (r.me) tr.className = 'me';
+    const note = r.dnf ? 'nedokončil' : [r.est ? 'odhad' : '', r.pen ? 'pokuta +60 s' : ''].filter(Boolean).join(' · ');
+    const cells = [String(i + 1), r.name, r.dnf ? '–' : (r.est ? '~' : '') + fmtT(r.fin), r.dnf || i === 0 ? '' : '+' + fmtT(r.fin - win), note];
+    for (const t of cells) { const td = document.createElement('td'); td.textContent = t; tr.appendChild(td); }
+    tb.appendChild(tr);
+  });
+  p.appendChild(tb);
+  const row = document.createElement('div');
+  row.className = 'rrRow';
+  row.appendChild(mbtn('↺ Reštart', 'rovnaká trať a loď', () => startRace(), 'resume'));
+  row.appendChild(mbtn('← Návrat', 'výber lode a trate', () => raceToSetup(), 'quality'));
+  p.appendChild(row);
+  p.style.display = '';
+  lastBtn = '';
+  refreshButtons();
+}
+function closeResults() { const p = document.getElementById('raceRes'); if (p) p.style.display = 'none'; }
+/** z pretekov späť na výber lode a trate */
+function raceToSetup() {
+  closeResults();
+  if (reg.on) cancelRegatta(true);
+  restoreRaceBoat();
+  playMode = null;
+  openSetup('regatta');
+}
+/** po dojazde hráča: súperov netreba čakať */
+function skipRace() {
+  if (!reg.on || !reg.done || reg.over) return;
+  finishAll(false);
+  showResults();
 }
 /** menu → výhliadková plavba: nastúpi na MP Orava (voľná plavba) a ak stojí v Prístave č. 1, plavba začne */
 function menuTour() {
@@ -126,6 +211,8 @@ function menuTour() {
 /** ukončí rozbehnutú plavbu: regata sa zruší, loď ostane zakotvená (alebo priviazaná) tam, kde je */
 function endGame() {
   if (reg.on) cancelRegatta(true);
+  closeResults();
+  if (playMode === 'regatta') { restoreRaceBoat(); G.paused = false; audioVisibility(false); return; }
   cancelTour(false);
   if (!B.anchored && !B.moor) dropAnchor(B);
   if (playMode === 'career') { job.cur = null; careerSave(true); }
@@ -223,8 +310,17 @@ function renderMenu() {
   if (view === 'pause') {
     setHead('Pauza · ' + MODE_NAME[G.mode], car ? careerStatus() : 'Esc = späť do hry');
     m.appendChild(mbtn('▶ Pokračovať', 'späť do hry (Esc)', () => resumeGame(), 'resume'));
-    m.appendChild(mbtn('Zmeniť loď', car ? 'tvoje lode' : G.mode === 'regatta' ? 'nová regata s inou loďou' : 'prejsť na inú loď', () => { view = 'boats'; renderMenu(); }));
-    if (G.mode === 'regatta') m.appendChild(mbtn('Nová regata', 'znova so súpermi pod štartovou čiarou', () => { const t = B.type; endGame(); G.paused = false; chooseBoat(t); }));
+    if (G.mode === 'regatta') {
+      setHead('Pauza · Regata', (reg.course ? reg.course.name + ' · ' : '') + B.def.name + ' · ' + fmtT(reg.t));
+      m.appendChild(mbtn('↺ Reštart', 'znova od štartu', () => startRace()));
+      m.appendChild(mbtn(reg.done ? 'Výsledky' : 'Vzdať preteky', reg.done ? 'súperov netreba čakať' : 'výsledky bez tvojho času', () => { if (reg.done) skipRace(); else { finishAll(true); showResults(); } }));
+      m.appendChild(mbtn('← Výber trate', 'iná loď alebo trať', () => raceToSetup()));
+      brk();
+      m.appendChild(qualityButton());
+      m.appendChild(mbtn('Hlavné menu', 'ukončí preteky', () => toMainMenu(), 'quality'));
+      return;
+    }
+    m.appendChild(mbtn('Zmeniť loď', car ? 'tvoje lode' : 'prejsť na inú loď', () => { view = 'boats'; renderMenu(); }));
     if (G.mode === 'free') m.appendChild(mbtn('Výhliadková plavba', 'MP Orava · Prístav č. 1 → Slanický ostrov a späť', () => menuTour(), 'tourm'));
     brk();
     if (!car) settings(m);
@@ -236,6 +332,7 @@ function renderMenu() {
     if (ex) m.appendChild(ex);
     return;
   }
+  if (G.mode === 'regatta') { raceSetup(m, setHead, brk); return; }
   setHead((view === 'boats' ? 'Zmeniť loď · ' : '') + MODE_NAME[G.mode], car ? (hasSave() ? careerStatus() : 'Nová kariéra: jednoplachetnica a ' + CAR.money + ' €') : MODE_INFO[G.mode]);
   if (view === 'boats') m.appendChild(mbtn('← Späť', 'do pauzy', () => { view = 'pause'; renderMenu(); }, 'quality'));
   boats(m);
@@ -256,6 +353,33 @@ function renderMenu() {
     m.appendChild(mbtn('← Hlavné menu', 'iný režim', () => toMainMenu(), 'quality'));
   }
 }
+/** menu regaty: loď, trať, počasie, štart */
+function raceSetup(m: HTMLElement, setHead: (t: string, i: string) => void, brk: () => void) {
+  const c = courseById(raceSel.course);
+  setHead('Regata', 'Trať ' + c.name + ': ' + c.info + ' · ' + courseKm(c).toFixed(1) + ' km · štart rovno pod štartovou čiarou');
+  const sec = (t: string) => { const d = document.createElement('div'); d.className = 'msec'; d.textContent = t; m.appendChild(d); };
+  sec('Loď');
+  for (const t of MENU.filter((x) => DEFS[x].sails)) {
+    const d = DEFS[t];
+    const el = mbtn(d.name, d.ready ? d.info : 'pripravujeme', () => chooseBoat(t), d.ready ? '' : 'off');
+    if (raceSel.boat === t) el.classList.add('cur');
+    m.appendChild(el);
+  }
+  brk();
+  sec('Trať');
+  for (const k of COURSES) {
+    let best = 0;
+    try { best = +(localStorage.getItem('orava.regBest.' + k.id + '.' + raceSel.boat) || 0); } catch { /* bez úložiska */ }
+    const el = mbtn(k.name, k.info + ' · ' + courseKm(k).toFixed(1) + ' km' + (best ? ' · rekord ' + fmtT(best) : ''), () => { raceSel.course = k.id; saveRaceSel(); renderMenu(); }, 'course');
+    if (k.id === c.id) el.classList.add('cur');
+    m.appendChild(el);
+  }
+  brk();
+  settings(m);
+  brk();
+  m.appendChild(mbtn('▶ Štart', c.name + ' · ' + DEFS[raceSel.boat as BoatType].name, () => startRace(), 'resume'));
+  m.appendChild(mbtn('← Hlavné menu', 'iný režim', () => toMainMenu(), 'quality'));
+}
 /** menu režimu (výber lode a nastavenia) – po voľbe v hlavnom menu */
 export function openSetup(mode: 'career' | 'free' | 'regatta') {
   hideMainMenu();
@@ -272,6 +396,7 @@ export function openSetup(mode: 'career' | 'free' | 'regatta') {
 }
 /** späť do hlavného menu: rozbehnutá plavba sa ukončí */
 function toMainMenu() {
+  closeResults();
   if (playMode) endGame();
   playMode = null;
   G.paused = false;
@@ -342,7 +467,7 @@ function openJobs() {
 
 /** najbližšia iná loď (na kotve) v dosahu prestúpenia */
 function swapTarget(): Boat | null {
-  if (!(B.anchored || B.moor?.tied) || Math.abs(B.u) > 0.8 || tour.on) return null;
+  if (G.mode === 'regatta' || !(B.anchored || B.moor?.tied) || Math.abs(B.u) > 0.8 || tour.on) return null;
   let best: Boat | null = null, bd = 45;
   for (const b of fleet) {
     if (b === B || b.hidden || b.npc || !(b.anchored || b.moor) || !canUse(b)) continue;
@@ -354,7 +479,7 @@ function swapTarget(): Boat | null {
   return best;
 }
 export function toggleAnchor() {
-  if (G.state === 'title') return;
+  if (G.state === 'title' || G.mode === 'regatta') return;
   if (B.moor) { say('Loď je pri móle – najprv „Odraziť“ (H).', 2.5); return; }
   if (B.anchored) {
     B.anchored = false;
@@ -374,6 +499,7 @@ export function toggleAnchor() {
 /** stav tlačidla mola: 'on' = dá sa priraziť, 'off' = dá sa odraziť, '' = skryté (zisťuje sa 4× za sekundu) */
 let moorT = -1, moorS = '';
 function moorState(): string {
+  if (G.mode === 'regatta') return '';
   if (B.moor) return 'off';
   if (G.simT - moorT < 0.25 && G.simT >= moorT) return moorS;
   moorT = G.simT;
@@ -382,7 +508,7 @@ function moorState(): string {
 }
 /** Priraziť: loď sa pomaly pritiahne bokom k mólu a priviaže. Odraziť: odviaže sa a odstrčí od mola. */
 export function toggleMoor() {
-  if (G.state === 'title') return;
+  if (G.state === 'title' || G.mode === 'regatta') return;
   if (B.moor) {
     const hold = tourHoldsBoat();
     if (hold) { say(hold, 2.5); return; }
@@ -432,7 +558,7 @@ export function refreshButtons() {
   const d = B.def, swap = G.state !== 'title' && !!swapTarget();
   const mo = G.state !== 'title' ? moorState() : '';
   const jh = jobsHere();
-  const key = [d.type, B.anchored, swap, mo, canStartTour(), tour.on, B.sailsUp, B.mainOn, B.headOn, B.headsail, G.state, reg.on, B.capsized, B.righting, jh, !!job.cur, radio.t > 0].join();
+  const key = [d.type, B.anchored, swap, mo, canStartTour(), tour.on, B.sailsUp, B.mainOn, B.headOn, B.headsail, G.state, reg.on, B.capsized, B.righting, jh, !!job.cur, radio.t > 0, reg.done, reg.over].join();
   if (key === lastBtn) return;
   lastBtn = key;
   layout(); // ovládače sa menia podľa režimu (plachty / motor)
@@ -442,7 +568,8 @@ export function refreshButtons() {
   show('right', play && B.capsized && !B.righting);
   $('sail').textContent = 'Kosatka ⇄ ' + (d.type === 'tp52' ? 'Genaker' : 'Spinaker');
   show('trim', play && d.sails);
-  show('down', play && d.sails);
+  const race = G.mode === 'regatta';
+  show('down', play && d.sails && !race);
   const multi = play && d.sails && d.type !== 'dinghy' && B.sailsUp;
   show('mainSail', multi);
   show('headSail', multi);
@@ -451,13 +578,14 @@ export function refreshButtons() {
   show('motor', false);
   show('horn', play && (d.type === 'orava' || d.type === 'runabout'));
   show('menuBtn', play);
-  show('anchor', play && !B.moor);
+  show('anchor', play && !B.moor && !race);
+  show('skipRace', play && race && reg.on && reg.done && !reg.over);
   show('swap', swap);
   show('moor', !!mo);
   $('moor').textContent = mo === 'off' ? 'Odraziť' : 'Priraziť';
   $('moor').classList.toggle('hot', mo === 'on');
-  show('tour', play && canStartTour() && G.mode !== 'career');
-  show('wind', G.mode !== 'career');
+  show('tour', play && canStartTour() && G.mode === 'free');
+  show('wind', G.mode === 'free');
   show('jobs', play && (jh >= 0 || !!job.cur));
   show('radio', play && G.mode === 'career' && radio.t > 0 && !job.cur);
   $('jobs').classList.toggle('hot', jh >= 0);
@@ -511,6 +639,7 @@ export function cycleCam() {
 }
 export function toggleSails() {
   if (!B.def.sails) return;
+  if (G.mode === 'regatta' && B.sailsUp) { say('Na pretekoch plachty ostávajú hore (jednu môžeš stiahnuť).', 2.5); return; }
   if (B.anchored && !B.sailsUp) { say('Najprv zdvihni kotvu.', 2); return; }
   const aux = B.def.motor === 'aux';
   // plachty sa vyťahujú len s motorom v neutráli; potom motor stojí a ovládajú sa šoty
@@ -674,6 +803,7 @@ export function initInput(ov: HTMLCanvasElement): void {
       if (e.code === 'Digit4') chooseBoat('cabin');
       if (e.code === 'Digit5') chooseBoat('tp52');
       if (e.code === 'Digit6') chooseBoat('orava');
+      if (e.code === 'Escape' && document.getElementById('raceRes')?.style.display === '') { raceToSetup(); return; }
       if (e.code === 'Escape') { if (G.paused) { if (view === 'boats') { view = 'pause'; renderMenu(); } else resumeGame(); } else if ($('menu').style.display !== 'none') toMainMenu(); }
       return;
     }
@@ -682,7 +812,7 @@ export function initInput(ov: HTMLCanvasElement): void {
     if (e.code === 'KeyV') rightBoat();
     if (e.code === 'KeyP') swapBoat();
     if (e.code === 'KeyH') toggleMoor();
-    if (e.code === 'KeyJ' && G.mode !== 'career') startTour();
+    if (e.code === 'KeyJ' && G.mode === 'free') startTour();
     if (e.code === 'KeyU') openJobs();
     if (e.code === 'KeyR') { acceptRadio(); lastBtn = ''; }
     if (e.code === 'Space') { e.preventDefault(); sailChange(); }
@@ -722,6 +852,8 @@ export function initInput(ov: HTMLCanvasElement): void {
   btn('cam', () => cycleCam());
   btn('wind', () => cycleWind());
   btn('menuBtn', () => backToMenu());
+  btn('skipRace', () => skipRace());
+  setRaceOver(() => setTimeout(() => { if (reg.on && reg.over && G.mode === 'regatta') showResults(); }, 2500));
 }
 
 /** klávesnica počas plavby: A/D (←/→) točia kolesom (drží polohu), X na stred, W/S hlavná, ↑/↓ predná plachta */

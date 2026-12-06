@@ -1,6 +1,6 @@
 import { clamp, wrapA } from '../core/math';
 import { B, G, KN } from '../game/state';
-import { BEAT, RUN, fmtT, reg, sdOf, standings } from '../game/regatta';
+import { BEAT, RUN, finIdx, fmtT, reg, sdOf, standings } from '../game/regatta';
 import { BOARD_S, STOP_S, tour, tourTargetPos } from '../game/tour';
 import { CAR, alarm, flash, job, jobTarget, radio } from '../game/career';
 import { WX, clockText } from '../game/weather';
@@ -342,7 +342,7 @@ function racePanel() {
   } else if (me && !me.ocs) {
     const m = reg.marks[me.idx], dx = m[0] - B.x, dz = m[1] - B.z, dd = Math.hypot(dx, dz);
     const brg = Math.atan2(dx, -dz), vm = B.u * Math.cos(wrapA(brg - B.hdg));
-    title = (me.idx === 3 ? 'CIEĽ' : reg.names[me.idx].toUpperCase()) + ' · ' + fmtT(reg.t);
+    title = (me.idx === finIdx() ? 'CIEĽ' : reg.names[me.idx].toUpperCase()) + ' · ' + fmtT(reg.t);
     lines.push(['vzdialenosť', dd > 1000 ? (dd / 1000).toFixed(2) + ' km' : Math.round(dd) + ' m']);
     const rb = deg(wrapA(brg - B.hdg));
     lines.push(['smer k bóji', String((deg(brg) + 360) % 360).padStart(3, '0') + '° (' + (rb === 0 ? 'rovno' : rb > 0 ? rb + '° vpravo' : -rb + '° vľavo') + ')']);
@@ -614,12 +614,12 @@ function regattaHud(project: (p: number[]) => [number, number] | null, W: number
     txt(label, pp[0], pp[1] - 18, 12, col);
   };
   // štartová / cieľová čiara: prerušovaná čiara medzi bójami
-  const lineOn = reg.cd > 0 || me.ocs || me.idx === 3;
+  const lineOn = reg.cd > 0 || me.ocs || me.idx === finIdx();
   if (lineOn) {
     const a = project([reg.buoys[2][0], WL + 1, reg.buoys[2][1]]), b = project([reg.buoys[3][0], WL + 1, reg.buoys[3][1]]);
     if (a && b) {
       c2.setLineDash([8, 6]);
-      c2.strokeStyle = me.idx === 3 ? '#7dff9a' : '#ffd23f';
+      c2.strokeStyle = me.idx === finIdx() ? '#7dff9a' : '#ffd23f';
       c2.lineWidth = 2;
       c2.beginPath();
       c2.moveTo(a[0], a[1]);
@@ -635,7 +635,7 @@ function regattaHud(project: (p: number[]) => [number, number] | null, W: number
   } else if (!me.fin) {
     const m = reg.marks[me.idx], dd = Math.hypot(m[0] - B.x, m[1] - B.z);
     txt(fmtT(reg.t) + '  ·  ' + (me.ocs ? 'späť pod čiaru' : reg.names[me.idx] + ' ' + Math.round(dd) + ' m') + '  ·  ' + pos + '. z ' + n, W / 2, 96, 16, '#fff', 'center', 700);
-    if (!me.ocs && me.idx < 3) mark(m, Math.round(dd) + ' m', '#ffd23f');
+    if (!me.ocs && me.idx < finIdx()) mark(m, Math.round(dd) + ' m', '#ffd23f');
   }
   let y = 118;
   if (me.ocs && reg.cd <= 0) { txt('PREDČASNÝ ŠTART – vráť sa pod štartovú čiaru', W / 2, y, 15, '#ff5a46', 'center', 800); y += 20; }
@@ -651,7 +651,7 @@ function regattaHud(project: (p: number[]) => [number, number] | null, W: number
     txt(p + '. ' + r.name + (r.pen ? ' ⟲' : '') + (r.ocs && reg.cd <= 0 ? ' (predčasne)' : ''), pp[0], pp[1], 11, r.pen || r.ocs ? '#ffb0a0' : '#e8eef1', 'center', 700);
   }
   // výsledky po dojazde
-  if (reg.done && reg.doneT > 3) {
+  if (reg.done && reg.doneT > 3 && G.mode !== 'regatta') {
     const w = 250, h = 34 + n * 20, x0 = W / 2 - w / 2, y0 = 130;
     c2.fillStyle = 'rgba(10,20,28,.78)';
     c2.fillRect(x0, y0, w, h);

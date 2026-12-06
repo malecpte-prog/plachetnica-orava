@@ -6,6 +6,7 @@ import type { BoatType } from './boats';
 import { B, G, makeBoat, type Boat } from './state';
 import { windAt, type WindPt } from './wind';
 import { careerRaceDone } from './career';
+import { markSeq, type Course, type MarkKind } from './courses';
 
 /*
  * Regata so súpermi: štartová čiara kolmo na vietor, odpočet, 2 okruhy návetrná – záveterná bója,
@@ -21,6 +22,8 @@ export interface Racer {
   idx: number; // ďalší cieľ: 0 návetrná, 1 záveterná, 2 návetrná, 3 cieľ
   ocs: boolean; // predčasný štart
   fin: number; // čas v cieli (0 = ešte nie)
+  dnf?: boolean; // nedokončil (vzdal)
+  est: boolean; // čas v cieli je odhad (preteky ukončené skôr, než dojazdil)
   pen: boolean; // nesplnená pokuta (otočka 360°)
   penAcc: number; // koľko sa už otočil [rad]
   hdgPrev: number;
@@ -37,16 +40,27 @@ const NAMES = ['Babia hora', 'Pilsko', 'Roháč', 'Choč', 'Rybárka'];
 export const reg = {
   on: false,
   done: false, // hráč už je v cieli
-  marks: [] as [number, number][], // ciele po poradí (pre mapu): návetrná, záveterná, návetrná, stred cieľa
-  names: ['návetrná bója', 'záveterná bója', 'návetrná bója', 'cieľ – prejdi čiaru'],
-  buoys: [] as [number, number][], // návetrná, záveterná, koniec čiary (pin), koniec čiary (výbor)
+  marks: [] as [number, number][], // ciele po poradí (pre mapu): bóje trate, posledný = stred cieľa
+  names: [] as string[],
+  buoys: [] as [number, number][], // návetrná, záveterná, koniec čiary (pin), koniec čiary (výbor), [bočná]
+  course: null as Course | null, // pevná trať (režim Regata); null = trať pri hráčovi (klubové preteky v kariére)
+  over: false, // všetci v cieli (režim Regata → výsledková obrazovka)
   idx: 0, t: 0, cd: 0, best: 0, len: 0,
   Lc: [0, 0] as [number, number], up: [0, -1], px: [1, 0], half: 50,
   racers: [] as Racer[],
   me: null as Racer | null,
   doneT: 0,
+  record: false, // hráč zajazdil rekord trate
 };
 try { reg.best = +(localStorage.getItem('oravaRegBest') || 0) || 0; } catch { /* bez úložiska */ }
+
+/** index cieľa (prejazd čiary) v reg.marks */
+export const finIdx = () => reg.marks.length - 1;
+let onOver: (() => void) | null = null;
+/** režim Regata: zavolá sa, keď dôjde posledná loď */
+export function setRaceOver(fn: () => void): void { onOver = fn; }
+const bestKey = () => (reg.course ? 'orava.regBest.' + reg.course.id + '.' + (reg.me?.b.type ?? '') : 'oravaRegBest');
+const loadBest = () => { try { reg.best = +(localStorage.getItem(bestKey()) || 0) || 0; } catch { reg.best = 0; } };
 
 export const fmtT = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
@@ -108,22 +122,31 @@ function findCourse(half: number, setup: number): [number, number, number] | nul
 }
 
 /** postaví hráča a súperov pod štartovú čiaru a spustí odpočet */
-export function regattaStart(): boolean {
+export function regattaStart(course: Course | null = null): boolean {
   const n = MOBILE ? 3 : 4, all = n + 1, L = loa(B);
   const half = Math.round(25 + all * L * 0.8), setup = Math.round(50 + L * 3);
-  const c = findCourse(half, setup);
+  let c: [number, number, number] | null;
+  if (course) {
+    G.windDirBase = course.wind;
+    c = [course.x, course.z, course.len];
+  } else c = findCourse(half, setup);
   if (!c) { say('Na regatu sa nenašlo dosť miesta.', 4); return false; }
   const [sx, sz, Ld] = c;
+  reg.course = course;
   const th = (G.windDirBase * Math.PI) / 180;
   reg.up = [Math.sin(th), -Math.cos(th)];
   reg.px = [-reg.up[1], reg.up[0]];
   reg.Lc = [sx, sz];
   reg.half = half;
   reg.len = Ld;
-  const Wm = at(Ld, 0), Lm = at(-80, 0);
-  reg.marks = [Wm, Lm, Wm, reg.Lc];
+  const Wm = at(Ld, 0), Lm = at(-80, 0), Rm = at(Ld * 0.5, -Ld * 0.55);
+  const seq: MarkKind[] = course ? markSeq(course) : ['W', 'L', 'W'];
+  const MK = { W: Wm, L: Lm, R: Rm }, NM = { W: 'návetrná bója', L: 'záveterná bója', R: 'bočná bója' };
+  reg.marks = [...seq.map((k) => MK[k]), reg.Lc];
+  reg.names = [...seq.map((k) => NM[k]), 'cieľ – prejdi čiaru'];
   reg.buoys = [Wm, Lm, at(0, -half), at(0, half)];
-  Object.assign(reg, { on: true, done: false, idx: 0, t: 0, cd: COUNT, doneT: 0 });
+  if (seq.includes('R')) reg.buoys.push(Rm);
+  Object.assign(reg, { on: true, done: false, over: false, record: false, idx: 0, t: 0, cd: COUNT, doneT: 0 });
 
   // miesta na čiare; hráč niekde v strede
   const slots: number[] = [];
@@ -137,9 +160,10 @@ export function regattaStart(): boolean {
       x, z, hdg: th - 0.5, u: 0.6, v: 0, r: 0, heel: 0, hr: 0, rud: 0, rudTarget: 0,
       anchored: false, sailsUp: true, sailUp: 1, mainOn: true, headOn: true, mainUp: 1, headUp: 1, main: 1, head: b.type === 'dinghy' ? 0.3 : 1, headsail: 'jib', change: 0, hoist: 1,
       motor: 0, thr: 0, knock: 0, capsized: false, righting: false, aground: 0, side: -1,
+      moor: null, towed: false, hidden: false, gear: 0, lever: 0,
     });
     const r: Racer = {
-      b, name, me, idx: 0, ocs: false, fin: 0, pen: false, penAcc: 0, hdgPrev: b.hdg, sdPrev: sdOf(b), tack: -1, tackT: 0, stuck: 0, slot,
+      b, name, me, idx: 0, ocs: false, fin: 0, est: false, pen: false, penAcc: 0, hdgPrev: b.hdg, sdPrev: sdOf(b), tack: -1, tackT: 0, stuck: 0, slot,
       sk: { trim: (Math.random() - 0.5) * 0.16, steer: Math.random(), lay: 0.45 + Math.random() * 0.5, go: -1.5 + Math.random() * 5, ph: Math.random() * 9 },
     };
     reg.racers.push(r);
@@ -147,6 +171,7 @@ export function regattaStart(): boolean {
   };
   reg.me = place(B, mine, 'Ty', true);
   slots.forEach((s, i) => place(rival(B.type, i), s, names[i], false));
+  loadBest();
   return true;
 }
 
@@ -160,6 +185,7 @@ export function cancelRegatta(quiet = false): void {
 /** poradie: v cieli podľa času, inak podľa počtu obídených bójí a vzdialenosti k ďalšej */
 export function standings(): Racer[] {
   const score = (r: Racer) => {
+    if (r.dnf) return -1e12;
     if (r.fin) return 1e9 - r.fin;
     const m = reg.marks[r.idx];
     return r.idx * 1e5 - Math.hypot(r.b.x - m[0], r.b.z - m[1]) - (r.ocs ? 5e4 : 0);
@@ -323,7 +349,7 @@ export function regUpdate(dt: number): void {
         r.ocs = false;
         if (r.me) say('Si späť pod čiarou – teraz štartuj.', 2.5);
       }
-    } else if (r.idx < 3) {
+    } else if (r.idx < finIdx()) {
       const m = reg.marks[r.idx];
       if (Math.hypot(b.x - m[0], b.z - m[1]) < Math.max(25, loa(b) * 2.5)) {
         r.idx++;
@@ -337,6 +363,7 @@ export function regUpdate(dt: number): void {
   }
   reg.idx = me.idx;
   if (reg.done) reg.doneT += dt;
+  if (G.mode === 'regatta' && !reg.over && reg.racers.every((r) => r.fin || r.dnf)) { reg.over = true; onOver?.(); }
   // kariéra: po klubových pretekoch sa trať po chvíli zbalí
   if (G.mode === 'career' && reg.done && reg.doneT > 25) cancelRegatta(true);
 }
@@ -349,9 +376,29 @@ function finishMe(r: Racer): void {
   let nb = '';
   if (!reg.best || r.fin < reg.best) {
     reg.best = r.fin;
+    reg.record = true;
     nb = '\nNový rekord trate!';
-    try { localStorage.setItem('oravaRegBest', String(r.fin)); } catch { /* bez úložiska */ }
+    try { localStorage.setItem(bestKey(), String(r.fin)); } catch { /* bez úložiska */ }
   }
   beep(pos === 1 ? 1500 : 1000, 0.5, 0.15);
-  say('Cieľ! ' + pos + '. miesto z ' + n + '  ·  čas ' + fmtT(r.fin) + (r.pen ? ' (vrátane pokuty 60 s)' : '') + nb + (G.mode === 'career' ? careerRaceDone(pos, n) : '\nNovú regatu spustíš tlačidlom „Menu“.'), 10);
+  say('Cieľ! ' + pos + '. miesto z ' + n + '  ·  čas ' + fmtT(r.fin) + (r.pen ? ' (vrátane pokuty 60 s)' : '') + nb + (G.mode === 'career' ? careerRaceDone(pos, n) : reg.over ? '' : '\nČakáme na dojazd súperov…'), G.mode === 'career' ? 10 : 6);
+}
+
+/** zostávajúca dĺžka trate pre loď [m] (po priamkach cez zvyšné bóje) */
+function remaining(r: Racer): number {
+  let d = 0, px = r.b.x, pz = r.b.z;
+  for (let i = r.idx; i < reg.marks.length; i++) { const m = reg.marks[i]; d += Math.hypot(m[0] - px, m[1] - pz); px = m[0]; pz = m[1]; }
+  return d;
+}
+/** ukončí preteky: kto ešte nie je v cieli, dostane odhadnutý čas (alebo hráč „nedokončil“) */
+export function finishAll(meDnf: boolean): void {
+  if (!reg.on) return;
+  const sp = (VUP[reg.me?.b.type ?? 'yacht'] ?? 2) * 1.15;
+  for (const r of reg.racers) {
+    if (r.fin) continue;
+    if (r.me && meDnf) { r.dnf = true; continue; }
+    r.fin = Math.max(reg.t + 1, reg.t + remaining(r) / sp + (r.pen ? 60 : 0) + (r.ocs ? 30 : 0));
+    r.est = true;
+  }
+  reg.over = true;
 }
