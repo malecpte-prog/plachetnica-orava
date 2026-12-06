@@ -39,7 +39,8 @@ APK a EXE sa zostavujú automaticky cez **GitHub Actions**.
 | Mapa | minimapa: + / −; ťuknutie otvorí veľkú mapu (pinch = zoom, ťahanie = posun, ✕ zavrie) | N, koliesko myši, ťahanie |
 | Kamera | tlačidlo, ťahanie po obrazovke | C, ťahanie myšou |
 | Zvuk | tlačidlo | M |
-| Celá obrazovka | tlačidlo „⛶ Celá“ | F11 |
+| Celá obrazovka | v aplikácii automaticky | F11 |
+| Ukončiť hru | Menu → „Ukončiť hru“ (aplikácia Android/Windows) | |
 
 ## Vietor
 

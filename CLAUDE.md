@@ -1,6 +1,8 @@
 # Plachetnica: Orava – poznámky pre vývoj
 
 - Používateľ nie je vývojár: testuje a rozhoduje. Komunikácia a texty v hre sú **po slovensky**.
+- `NAPADY.md` = zoznam pripomienok a nápadov používateľa. Nové zapisuj, hotové presúvaj do „Hotovo“ a pri plánovaní ďalšej fázy pripomeň body, ktoré sa k nej hodia.
+- Platforma: `src/platform/system.ts` (neuspávanie obrazovky, ukončenie: Android doplnok `OravaAppPlugin.java`, Windows príkaz `ukoncit` v `src-tauri/src/lib.rs`).
 - Hra: `src/` (Three.js + TypeScript, Vite). Android: `android/` (Capacitor 9, vyžaduje Node 24). Windows: `src-tauri/` (Tauri 2, NSIS).
 - Buildy APK/EXE robí `.github/workflows/build.yml`; lokálne overenie: `npm run build` a hra v Chromiu (Playwright).
 - Kód je prenesený z pôvodnej jednosúborovej HTML verzie; vlny: spektrum `src/ocean/spectrum.ts`, FFT na GPU `src/ocean/fft.ts`, materiál `src/ocean/ocean.ts`. Fyzika berie výšku hladiny z tých istých zložiek (`W.comps` v `src/game/waves.ts`) – loď sedí na vykreslených vlnách.
