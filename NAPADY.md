@@ -28,9 +28,9 @@ prejsť a pripomenúť tie, ktoré sa k fáze hodia. Hotové body sa presúvajú
 - Počasie a denná doba, nastavenia kvality, ukladanie rekordov.
 
 ## Hotovo
-- (0.1.17) MP Orava prerobená podľa fotografií (modré dno, nápis MP-ORAVA, salón s radom okien, horná paluba s lavicami a záchrannými kruhmi, kormidlovňa so stožiarom), slovenská vlajka so štátnym znakom, funkčný pohľad z kormidlovne.
-- (0.1.17) Menu počas hry = pauza s tlačidlom „▶ Pokračovať“ (Esc).
-- (0.1.17) Automatická aktualizácia z GitHub Releases (Android: stiahne APK a otvorí inštalátor; Windows: stiahne a spustí inštalátor).
+- (0.1.18) MP Orava prerobená podľa fotografií (modré dno, nápis MP-ORAVA, salón s radom okien, horná paluba s lavicami a záchrannými kruhmi, kormidlovňa so stožiarom), slovenská vlajka so štátnym znakom, funkčný pohľad z kormidlovne.
+- (0.1.18) Menu počas hry = pauza s tlačidlom „▶ Pokračovať“ (Esc).
+- (0.1.18) Automatická aktualizácia z GitHub Releases (Android: stiahne APK a otvorí inštalátor; Windows: stiahne a spustí inštalátor).
 - (0.1.16) Prístavy: Zátoka pri Vtáčom ostrove (dve móla + kotvisko pre TP52), Slanický ostrov (mólo s „T“), Prístav č. 1 (dve plávajúce móla).
 - (0.1.16) „Priraziť“ (H): loď sa pomaly pritiahne bokom k mólu a priviaže; „Odraziť“ ju odviaže a odstrčí od mola.
 - (0.1.16) Výletná loď MP Orava a výhliadková plavba Prístav č. 1 → Slanický ostrov → späť; zastávka skrátená na 45 s (namiesto 25 min), hodnotenie hviezdičkami.
