@@ -53,8 +53,8 @@ const MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 const COUNT = 30; // odpočet štartu [s]
 const loa = (b: Boat) => b.def.bow + b.def.stern;
 /** uhol voči vetru pri križovaní a najostrejší kurz po vetre (súperi majú len kosatku) */
-const BEAT: Record<string, number> = { yacht: 0.8, cabin: 0.84, tp52: 0.74, dinghy: 0.8 };
-const RUN = 2.55;
+export const BEAT: Record<string, number> = { yacht: 0.8, cabin: 0.84, tp52: 0.74, dinghy: 0.8 };
+export const RUN = 2.55;
 /** približná rýchlosť proti vetru pri 12 kn [m/s] – súperi podľa nej odhadujú čas k čiare */
 const VUP: Record<string, number> = { yacht: 2.2, cabin: 1.9, tp52: 3.2, dinghy: 2.0 };
 

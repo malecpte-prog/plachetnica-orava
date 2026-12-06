@@ -28,7 +28,8 @@ APK a EXE sa zostavujú automaticky cez **GitHub Actions**.
 | Vysedávanie (jednoplachetnica) | pravý posuvník VYSED. (hore viac von) | ↑ / ↓ |
 | Vzpriamiť prevrátenú jednoplachetnicu | tlačidlo „Vzpriamiť“ | V |
 | Stiahnuť / vytiahnuť plachty | tlačidlo „Plachty ↓/↑“ | L |
-| Motor | tlačidlo „Motor“: vyp → ▲ pomaly → ▲▲ vpred → ▼ späť | E plyn hore, Q plyn dole |
+| Motor plachetnice 8 m | páky SMER (V / N / S) a VÝKON vedľa šôt; prerádzať pri výkone pod 25 % | E / Q smer, + / − (PageUp / PageDown) výkon |
+| Siréna (MP Orava) / klaksón (čln) | tlačidlo „📯 Siréna“ | B |
 | Pauza / menu (režim a loď) | tlačidlo „☰ Menu“, späť „▶ Pokračovať“ | Esc |
 | Režim Voľná plavba / Regata | prepínač v menu | R v menu |
 | Výber lode | menu | Enter / 1 plachetnica 8 m, 2 motorový čln, 3 jednoplachetnica, 4 kajutová, 5 TP52, 6 MP Orava |

@@ -1,11 +1,11 @@
 import { clamp, wrapA } from '../core/math';
 import { B, G, KN } from '../game/state';
-import { fmtT, reg, sdOf, standings } from '../game/regatta';
+import { BEAT, RUN, fmtT, reg, sdOf, standings } from '../game/regatta';
 import { BOARD_S, STOP_S, tour, tourTargetPos } from '../game/tour';
 import { RPM } from '../game/physics';
 import { WL } from '../world/data';
 import { drawMap, initChart } from './chart';
-import { UI } from './layout';
+import { TILLER, UI, steerKind } from './layout';
 import { WHEEL_TURN } from './input';
 
 // Prístroje v kokpite, šoty, kormidlo, regata a minimapa – kreslené na 2D plátno nad 3D scénou.
@@ -77,7 +77,7 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     txt('kn', x, cy + r * 0.62, Math.max(8, r * 0.14), '#9aa6ad');
   }
   // motorové lode: otáčkomer namiesto ukazovateľa vetra
-  if (!B.def.sails) tacho(xs[1], cy, r, y0);
+  if (!B.def.sails || (B.def.motor === 'aux' && !B.sailsUp && B.sailUp < 0.05 && B.rpm > 50)) tacho(xs[1], cy, r, y0);
   // ukazovateľ vetra
   else {
     const x = xs[1];
@@ -216,7 +216,7 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
   }
   // posuvníky šôt
   for (const s of UI.sliders) {
-    if (s.k === 'thr') { if (B.type === 'orava') powerSlider(s); else thrSlider(s); continue; }
+    if (s.k === 'thr') { if (B.type === 'runabout') thrSlider(s); else powerSlider(s); continue; }
     if (s.k === 'gear') { gearSlider(s); continue; }
     const v = s.k === 'main' ? B.main : B.head, yy = s.y1 - (s.y1 - s.y0) * v;
     c2.fillStyle = 'rgba(0,0,0,.4)';
@@ -230,8 +230,8 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     txt(Math.round(v * 100) + '%', s.x, s.y0 - 12, 10, '#b8c4ca');
   }
   const s0 = UI.sliders[0];
-  if (B.def.sails) txt('povoľ ↑', s0.x - s0.w * 0.6, s0.y0 + 8, 10, 'rgba(255,255,255,.55)', 'right');
-  if (B.def.sails) txt('pritiahni ↓', s0.x - s0.w * 0.6, s0.y1 - 8, 10, 'rgba(255,255,255,.55)', 'right');
+  if (B.def.sails && B.def.motor !== 'aux') txt('povoľ ↑', s0.x - s0.w * 0.6, s0.y0 + 8, 10, 'rgba(255,255,255,.55)', 'right');
+  if (B.def.sails && B.def.motor !== 'aux') txt('pritiahni ↓', s0.x - s0.w * 0.6, s0.y1 - 8, 10, 'rgba(255,255,255,.55)', 'right');
   // koleso kormidla (drží polohu) + rýchly prehľad motora a plachiet
   {
     const { x, y, r } = UI.wheel, ang = B.rudTarget * WHEEL_TURN;
@@ -239,13 +239,13 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     c2.translate(x, y);
     c2.beginPath(); c2.arc(0, 0, r * 1.08, 0, 7); c2.fillStyle = 'rgba(8,14,18,.55)'; c2.fill();
     c2.lineCap = 'round';
-    const steer = B.type === 'dinghy' || B.type === 'cabin' ? 'tiller' : B.type === 'runabout' ? 'car' : 'wheel';
+    const steer = steerKind();
     if (steer === 'tiller') {
       // kormidelná páka: otočná os pri korme (dole), páka smeruje k prove; páka doľava = loď doprava
       c2.strokeStyle = 'rgba(255,255,255,.25)'; c2.lineWidth = 1;
       c2.beginPath(); c2.arc(0, r * 0.65, r * 1.35, -Math.PI / 2 - 0.75, -Math.PI / 2 + 0.75); c2.stroke();
       c2.translate(0, r * 0.65);
-      c2.rotate(-B.rudTarget * 0.6);
+      c2.rotate(-B.rudTarget * TILLER);
       c2.strokeStyle = '#8a6438'; c2.lineWidth = Math.max(5, r * 0.16);
       c2.beginPath(); c2.moveTo(0, 0); c2.lineTo(0, -r * 1.45); c2.stroke();
       c2.strokeStyle = '#ffd23f'; c2.lineWidth = Math.max(5, r * 0.18);
@@ -281,17 +281,87 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     let info = '';
     if (B.anchored) info = 'na kotve';
     else if (B.moor) info = B.moor.tied ? 'priviazaná pri móle' : 'priráža k mólu…';
-    else if (B.def.motor === 'aux' && (B.motor !== 0 || Math.abs(B.thr) > 0.02)) info += B.motor > 0 ? 'motor ' + '▲'.repeat(B.motor) : B.motor < 0 ? 'motor ▼' : 'motor dobieha';
+    else if (B.def.motor === 'aux' && B.rpm > 100) info += 'motor ' + (B.gear > 0 ? 'vpred' : B.gear < 0 ? 'späť' : 'neutrál') + ' · ' + Math.round(B.rpm / 10) * 10 + ' ot/min';
     if (B.def.sails && !B.anchored && (!B.sailsUp || B.sailUp < 1)) info += (info ? ' · ' : '') + (B.sailsUp ? 'plachty hore…' : B.sailUp > 0 ? 'plachty dole…' : 'plachty stiahnuté');
-    if (info) txt(info, x, y - r * 1.08 - 26, 11, '#ffd23f', 'center', 700);
+    if (info) {
+      c2.font = '700 11px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+      const hw = c2.measureText(info).width / 2;
+      txt(info, Math.max(x, hw + 6), y - r * 1.08 - 26, 11, '#ffd23f', 'center', 700);
+    }
   }
   // regata
   if (reg.on && reg.me) regattaHud(project, W, H);
+  if (B.def.sails && ((reg.on && reg.me && !reg.me.fin) || B.type === 'tp52') && !UI.mapBig) racePanel();
   if (tour.on) tourHud(project, W);
   if (B.knock > 0 || B.capsized || B.aground > 0) txt(B.knock > 0 || B.capsized ? 'PREVRÁTENIE' : B.depth < B.def.draft + 0.3 ? 'NA PLYTČINE' : 'NA BREHU', W / 2, reg.on ? 72 : 92, 18, '#ff5a46', 'center', 800);
   if (B.headsail === 'spi' && B.def.sails && B.change === 0 && Math.abs(B.AW.a) < 1.1 && Math.floor(G.simT * 3) % 2)
     txt((B.type === 'tp52' ? 'Genaker' : 'Spinaker') + ' kolabuje – odpadni z vetra', W / 2, y0 - 16, 14, '#ffb0a0', 'center', 700);
   minimap();
+}
+
+/**
+ * Regatový počítač (TP52 vždy, ostatné plachetnice počas regaty):
+ * pred štartom odpočet, vzdialenosť a čas k čiare a či prídeš skoro/neskoro;
+ * počas pretekov ďalšia bója (vzdialenosť, smer, VMG k bóji, odhad času), layline;
+ * vždy skutočný vietor, uhol k vetru a cieľový uhol (ostri / odpadni).
+ */
+function racePanel() {
+  const tb = document.getElementById('tb')!.getBoundingClientRect();
+  const x0 = 8, y0 = Math.max(52, tb.bottom + 8), w = 230, lh = 17;
+  const lines: [string, string, string?][] = [];
+  const twd = (G.TW.dir * Math.PI) / 180, twa = wrapA(twd - B.hdg), atwa = Math.abs(twa), deg = (a: number) => Math.round((a * 180) / Math.PI);
+  const sog = Math.hypot(B.u, B.v);
+  const me = reg.on ? reg.me : null;
+  let title = 'REGATOVÉ PRÍSTROJE';
+  if (me && reg.cd > 0) {
+    title = 'ŠTART ' + fmtT(Math.ceil(reg.cd));
+    const sd = sdOf(B), dl = Math.max(0, -sd);
+    // rýchlosť smerom k čiare
+    const vl = (Math.sin(B.hdg) * B.u) * reg.up[0] + (-Math.cos(B.hdg) * B.u) * reg.up[1];
+    lines.push(['k čiare', sd >= 0 ? 'NAD ČIAROU' : Math.round(dl) + ' m', sd >= 0 ? '#ff8a78' : undefined]);
+    if (sd < 0 && vl > 0.3) {
+      const ttl = dl / vl, burn = reg.cd - ttl;
+      lines.push(['čas k čiare', Math.round(ttl) + ' s']);
+      lines.push([burn > 0 ? 'prídeš skoro o' : 'prídeš neskoro o', Math.abs(Math.round(burn)) + ' s', burn > 3 ? '#ffd23f' : burn < -3 ? '#ff8a78' : '#7dff9a']);
+    } else lines.push(['čas k čiare', sd < 0 ? 'stojíš / ideš od čiary' : '–']);
+  } else if (me && !me.ocs) {
+    const m = reg.marks[me.idx], dx = m[0] - B.x, dz = m[1] - B.z, dd = Math.hypot(dx, dz);
+    const brg = Math.atan2(dx, -dz), vm = B.u * Math.cos(wrapA(brg - B.hdg));
+    title = (me.idx === 3 ? 'CIEĽ' : reg.names[me.idx].toUpperCase()) + ' · ' + fmtT(reg.t);
+    lines.push(['vzdialenosť', dd > 1000 ? (dd / 1000).toFixed(2) + ' km' : Math.round(dd) + ' m']);
+    const rb = deg(wrapA(brg - B.hdg));
+    lines.push(['smer k bóji', String((deg(brg) + 360) % 360).padStart(3, '0') + '° (' + (rb === 0 ? 'rovno' : rb > 0 ? rb + '° vpravo' : -rb + '° vľavo') + ')']);
+    lines.push(['VMG k bóji', (vm * KN).toFixed(1) + ' kn' + (vm > 0.3 ? ' · ' + fmtT(dd / vm) : ''), vm > 0.3 ? undefined : '#ffb0a0']);
+    // layline: na stúpavom úseku – dá sa bója dosiahnuť bez ďalšieho obratu?
+    const beat = BEAT[B.type] ?? 0.8, rel = wrapA(brg - twd), tack = Math.sign(wrapA(B.hdg - twd)) || 1;
+    if (Math.abs(rel) < beat + 0.12 && atwa < 1.2) {
+      if (rel * tack >= beat - 0.03) lines.push(['layline', 'bója na dosah ✓', '#7dff9a']);
+      else if (rel * tack < 0 && Math.abs(rel) >= beat - 0.05) lines.push(['layline', 'OBRAT TERAZ', '#ffd23f']);
+      else lines.push(['layline', 'ešte ' + Math.max(0, deg(beat - Math.abs(rel))) + '° do layline']);
+    }
+  } else if (me && me.ocs) title = 'PREDČASNÝ ŠTART';
+  // vietor a uhol: cieľový uhol podľa typu lode (ostro proti vetru / ostrý kurz po vetre so spinakrom)
+  lines.push(['skutočný vietor', (G.TW.spd * KN).toFixed(0) + ' kn z ' + String((Math.round(G.TW.dir) % 360 + 360) % 360).padStart(3, '0') + '°']);
+  const up = atwa < 1.35, tgt = up ? BEAT[B.type] ?? 0.8 : B.headsail === 'spi' ? RUN : null;
+  if (tgt !== null && (up || atwa > 2.1)) {
+    const diff = deg(atwa - tgt);
+    const hint = Math.abs(diff) <= 3 ? 'drž' : up ? (diff > 0 ? 'ostri ' + diff + '°' : 'odpadni ' + -diff + '°') : diff > 0 ? 'ostri ' + diff + '°' : 'odpadni ' + -diff + '°';
+    lines.push(['uhol k vetru', deg(atwa) + '° (cieľ ' + deg(tgt) + '°)']);
+    lines.push([up ? 'proti vetru' : 'po vetre', hint, Math.abs(diff) <= 3 ? '#7dff9a' : '#ffd23f']);
+  } else lines.push(['uhol k vetru', deg(atwa) + '° ' + (twa > 0 ? 'pravobok' : 'ľavobok')]);
+  lines.push(['rýchlosť / VMG', (sog * KN).toFixed(1) + ' / ' + (Math.abs(G.vmg) * KN).toFixed(1) + ' kn']);
+  const h = 26 + lines.length * lh + 6;
+  c2.fillStyle = 'rgba(8,14,18,.78)';
+  c2.fillRect(x0, y0, w, h);
+  c2.strokeStyle = '#4a545c';
+  c2.lineWidth = 1.5;
+  c2.strokeRect(x0, y0, w, h);
+  txt(title, x0 + 8, y0 + 13, 12, '#ffd23f', 'left', 800);
+  lines.forEach(([k, v, col], i) => {
+    const yy = y0 + 32 + i * lh;
+    txt(k, x0 + 8, yy, 10, '#9aa6ad', 'left', 600);
+    txt(v, x0 + w - 8, yy, 11, col ?? '#e8eef1', 'right', 700);
+  });
 }
 
 /** otáčkomer: stupnica ×100 ot/min, červené pásmo pri maxime, digitálne otáčky; nad ním vietor */
