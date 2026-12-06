@@ -33,6 +33,7 @@ APK a EXE sa zostavujú automaticky cez **GitHub Actions**.
 | Siréna (MP Orava) / klaksón (čln) | tlačidlo „📯 Siréna“ | B |
 | Hlavné menu | pri spustení hry: Kariéra, Voľná plavba, Regata, Šampionát; priehrada sa načíta po voľbe | |
 | Pauza | tlačidlo „☰ Menu“ (nastavenia aktívneho režimu, zmena lode, hlavné menu), späť „▶ Pokračovať“ | Esc |
+| Vlastný cieľ plavby (voľná plavba, kariéra bez úlohy) | veľká mapa → ťukni na vodu alebo prístav; ťuknutie na cieľ ho zruší | N = mapa |
 | Kariéra: úlohy a lodenica | tlačidlo „Úlohy“ (loď priviazaná v prístave; počas úlohy jej zrušenie) | U |
 | Kariéra: prijať volanie o pomoc | tlačidlo „📻 Prijať“ | R |
 | Počasie a denná doba | voľná plavba a regata: Menu → „Počasie“ (premenlivé, jasno, oblačno, hmla, búrka) a „Čas“ (plynie, ráno, poludnie, popoludnie, západ slnka); v kariére sa nenastavujú – počasie sa strieda samo a vietor je podľa počasia | |

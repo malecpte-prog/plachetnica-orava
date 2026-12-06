@@ -12,7 +12,7 @@ import { TILLER, UI, layout, mmRect, steerKind, type Slider } from './layout';
 import { say, titleMsg } from './messages';
 import { findBerth } from '../game/harbors';
 import { cancelTour, canStartTour, startTour, tour, tourDocking, tourHoldsBoat } from '../game/tour';
-import { mapButton, openBig, panBig, zoomBigAt, zoomSmall } from './chart';
+import { mapButton, mapTap, openBig, panBig, zoomBigAt, zoomSmall } from './chart';
 import { acceptRadio, radio, CAR, KAPITAN, LIC_NAME, PRICE, canUse, cancelJob, careerEnter, careerNew, careerSave, careerStatus, hasLic, hasSave, job, jobsHere, offers, owns, setCareerStarters, shop } from '../game/career';
 import { HARBORS, harborOf } from '../game/harbors';
 import { eggRestore } from '../game/egg';
@@ -700,6 +700,8 @@ export function initInput(ov: HTMLCanvasElement): void {
     else zoomSmall(e.deltaY < 0 ? 1 : -1);
   }, { passive: false });
   let camDrag = { x: 0, y: 0 };
+  /** ťuknutie do veľkej mapy (prst sa nepohol) = cieľ plavby */
+  let tap: { id: number; x: number; y: number; t: number } | null = null;
   const onBtn = (e: Event) => !!(e.target as HTMLElement).closest?.('.btn, #jobPanel');
 
   document.addEventListener('touchstart', (e) => {
@@ -712,6 +714,7 @@ export function initInput(ov: HTMLCanvasElement): void {
         if (mapButton(x, y)) continue;
         if (!UI.mapBig) { openBig(); continue; }
         mapT.set(t.identifier, { x, y });
+        tap = mapT.size === 1 ? { id: t.identifier, x, y, t: performance.now() } : null;
         continue;
       }
       if (UI.mapBig) { UI.mapBig = false; mapT.clear(); continue; }
@@ -730,7 +733,12 @@ export function initInput(ov: HTMLCanvasElement): void {
       const pts = () => [...mapT.values()];
       const mid = (p: { x: number; y: number }[]) => [p.reduce((a, q) => a + q.x, 0) / p.length, p.reduce((a, q) => a + q.y, 0) / p.length];
       const p0 = pts(), m0 = mid(p0), d0 = p0.length > 1 ? Math.hypot(p0[0].x - p0[1].x, p0[0].y - p0[1].y) : 0;
-      for (const t of Array.from(e.changedTouches)) if (mapT.has(t.identifier)) mapT.set(t.identifier, { x: t.clientX, y: t.clientY });
+      for (const t of Array.from(e.changedTouches)) {
+        if (!mapT.has(t.identifier)) continue;
+        mapT.set(t.identifier, { x: t.clientX, y: t.clientY });
+        if (tap && (tap.id !== t.identifier || Math.hypot(t.clientX - tap.x, t.clientY - tap.y) > 10)) tap = null;
+      }
+      if (mapT.size > 1) tap = null;
       const p1 = pts(), m1 = mid(p1);
       panBig(m1[0] - m0[0], m1[1] - m0[1]);
       if (p1.length > 1 && d0 > 10) {
@@ -753,6 +761,8 @@ export function initInput(ov: HTMLCanvasElement): void {
     if (fsAuto && !fsTried && !isFS()) { fsTried = true; goFS(false); }
     keepAwake();
     for (const t of Array.from(e.changedTouches)) {
+      if (tap && tap.id === t.identifier && e.type === 'touchend' && performance.now() - tap.t < 450 && UI.mapBig) mapTap(tap.x, tap.y);
+      if (tap && tap.id === t.identifier) tap = null;
       mapT.delete(t.identifier);
       if (t.identifier === UI.touchRud) UI.touchRud = null; // koleso ostáva tam, kde ho prst nechal
       if (t.identifier === UI.touchCam) UI.touchCam = null;
@@ -762,14 +772,14 @@ export function initInput(ov: HTMLCanvasElement): void {
   document.addEventListener('touchend', tEnd);
   document.addEventListener('touchcancel', tEnd);
 
-  let mdown: { s?: Slider; x?: number; y?: number; wheel?: boolean; map?: boolean } | null = null;
+  let mdown: { s?: Slider; x?: number; y?: number; x0?: number; y0?: number; wheel?: boolean; map?: boolean } | null = null;
   ov.addEventListener('mousedown', (e) => {
     startTap();
     const mm = mmRect();
     if (e.clientX > mm.x && e.clientY < mm.y + mm.h && e.clientX < mm.x + mm.w && e.clientY > mm.y) {
       if (mapButton(e.clientX, e.clientY)) return;
       if (!UI.mapBig) { openBig(); return; }
-      mdown = { map: true, x: e.clientX, y: e.clientY };
+      mdown = { map: true, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
       return;
     }
     if (UI.mapBig) { UI.mapBig = false; return; }
@@ -790,7 +800,11 @@ export function initInput(ov: HTMLCanvasElement): void {
       mdown.y = e.clientY;
     }
   });
-  addEventListener('mouseup', () => { if (mdown?.wheel) UI.touchRud = null; mdown = null; });
+  addEventListener('mouseup', (e) => {
+    if (mdown?.wheel) UI.touchRud = null;
+    if (mdown?.map && Math.hypot(e.clientX - mdown.x0!, e.clientY - mdown.y0!) < 6) mapTap(e.clientX, e.clientY);
+    mdown = null;
+  });
 
   addEventListener('keydown', (e) => {
     if (e.repeat) return;

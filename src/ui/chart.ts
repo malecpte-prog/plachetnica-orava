@@ -2,8 +2,8 @@ import { clamp, hash } from '../core/math';
 import { B, G, fleet } from '../game/state';
 import { reg } from '../game/regatta';
 import { HARBORS, PIERS } from '../game/harbors';
-import { tour, tourTargetPos } from '../game/tour';
-import { CAR, bonusHarbor, hasLic, job, jobTarget, radio } from '../game/career';
+import { CAR, bonusHarbor, hasLic, job, radio } from '../game/career';
+import { canManual, navTarget, setManual } from '../game/nav';
 import { windAt, type WindPt } from '../game/wind';
 import { DP, GX0, GZ0, MK, MS, MX, MZ, PLACES, depthAt, maskAt } from '../world/data';
 import { LX0, LX1, LZ0, LZ1, UI, mmRect } from './layout';
@@ -252,9 +252,8 @@ export function drawMap(c2: CanvasRenderingContext2D): void {
     c2.textAlign = 'left'; c2.textBaseline = 'middle';
   }
   // výhliadková plavba / úloha: cieľ (žltý kruh) a čiara od lode
-  const jt = jobTarget();
-  if (tour.on || jt) {
-    const tg = jt ?? tourTargetPos();
+  const tg = reg.on ? null : navTarget();
+  if (tg) {
     c2.strokeStyle = '#ffd23f';
     c2.lineWidth = 2;
     c2.setLineDash([5, 4]);
@@ -262,6 +261,18 @@ export function drawMap(c2: CanvasRenderingContext2D): void {
     c2.setLineDash([]);
     c2.lineWidth = 3;
     c2.beginPath(); c2.arc(sx(tg.x), sy(tg.z), big ? 12 : 8, 0, 7); c2.stroke();
+    if (tg.kind === 'manual') { c2.fillStyle = '#ffd23f'; c2.beginPath(); c2.arc(sx(tg.x), sy(tg.z), big ? 4 : 3, 0, 7); c2.fill(); }
+  }
+  if (big && G.state !== 'title' && canManual()) {
+    c2.font = '700 13px system-ui,sans-serif';
+    c2.textAlign = 'center';
+    c2.lineWidth = 3;
+    c2.strokeStyle = 'rgba(0,0,0,.7)';
+    const ht = tg ? 'ťukni na cieľ = zrušiť · inde = nový cieľ' : 'ťukni na vodu alebo prístav = cieľ plavby';
+    c2.strokeText(ht, R.x + R.w / 2, R.y + R.h - 36);
+    c2.fillStyle = '#ffe48a';
+    c2.fillText(ht, R.x + R.w / 2, R.y + R.h - 36);
+    c2.textAlign = 'left';
   }
   if (reg.on) {
     const me = reg.me, nx = me ? reg.marks[me.idx] : null;
@@ -390,4 +401,11 @@ export function drawMap(c2: CanvasRenderingContext2D): void {
     c2.textBaseline = 'top';
     c2.fillText('×' + ZOOMS[MAP.zi], R.x + 4, R.y + 4);
   }
+}
+
+/** ťuknutie (bez posunu) do veľkej mapy: vlastný cieľ plavby */
+export function mapTap(px: number, py: number): void {
+  if (!UI.mapBig || G.state === 'title') return;
+  const { R, x0, z0, w } = view(), k = R.w / w;
+  setManual(x0 + (px - R.x) / k, z0 + (py - R.y) / k, 16 / k);
 }
