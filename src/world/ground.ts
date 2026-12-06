@@ -101,10 +101,37 @@ export function maskTexture(): THREE.Texture {
   return (maskTex = t);
 }
 
+/** mriežka n×n buniek jednotkového štvorca + sukňa po obvode */
+function gridAttrs(N: number) {
+    const pos: number[] = [], sk: number[] = [], idx: number[] = [];
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { pos.push(i / N, 0, j / N); sk.push(0); }
+    for (let j = 0; j < N; j++)
+      for (let i = 0; i < N; i++) {
+        const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1;
+        idx.push(a, c, b, b, c, d);
+      }
+    const ring: number[] = [];
+    for (let i = 0; i < N; i++) ring.push(i);
+    for (let j = 0; j < N; j++) ring.push(j * (N + 1) + N);
+    for (let i = N; i > 0; i--) ring.push(N * (N + 1) + i);
+    for (let j = N; j > 0; j--) ring.push(j * (N + 1));
+    const s0 = pos.length / 3;
+    for (const r of ring) { pos.push(pos[r * 3], 0, pos[r * 3 + 2]); sk.push(1); }
+    for (let k = 0; k < ring.length; k++) {
+      const a = ring[k], b = ring[(k + 1) % ring.length], a2 = s0 + k, b2 = s0 + ((k + 1) % ring.length);
+      idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); // obojstranne
+    }
+    return {
+      pos: new THREE.Float32BufferAttribute(pos, 3),
+      skirt: new THREE.Float32BufferAttribute(sk, 1),
+      index: new THREE.Uint16BufferAttribute(idx, 1),
+    };
+}
+
 interface Node {
   key: string; level: number; x: number; z: number; size: number;
   hMin: number; hMax: number;
-  mesh?: THREE.Mesh; mat?: THREE.ShaderMaterial;
+  mesh?: THREE.Mesh; mat?: THREE.ShaderMaterial; coarse?: boolean;
   kids?: Node[];
 }
 
@@ -113,6 +140,10 @@ interface Tile { tex: THREE.Texture | null; loading: boolean; used: number; mats
 export class Ground {
   private roots: Node[] = [];
   private attrs: { pos: THREE.BufferAttribute; skirt: THREE.BufferAttribute; index: THREE.BufferAttribute };
+  /** hrubšia mriežka (polovica buniek) pre ďaleké uzly */
+  private attrsC: { pos: THREE.BufferAttribute; skirt: THREE.BufferAttribute; index: THREE.BufferAttribute };
+  /** ďalej ako coarse × veľkosť uzla sa kreslí hrubšia mriežka */
+  coarse = 2;
   private base: THREE.ShaderMaterial;
   private group = new THREE.Group();
   private tiles = new Map<string, Tile>();
@@ -182,31 +213,8 @@ export class Ground {
       },
     });
     // --- spoločná mriežka (jednotkový štvorec) so sukňou ---
-    const pos: number[] = [], sk: number[] = [], idx: number[] = [];
-    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { pos.push(i / N, 0, j / N); sk.push(0); }
-    for (let j = 0; j < N; j++)
-      for (let i = 0; i < N; i++) {
-        const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1;
-        idx.push(a, c, b, b, c, d);
-      }
-    // okraj: každý vrchol obvodu má dvojníka spusteného nadol
-    const ring: number[] = [];
-    for (let i = 0; i < N; i++) ring.push(i);
-    for (let j = 0; j < N; j++) ring.push(j * (N + 1) + N);
-    for (let i = N; i > 0; i--) ring.push(N * (N + 1) + i);
-    for (let j = N; j > 0; j--) ring.push(j * (N + 1));
-    const s0 = pos.length / 3;
-    for (const r of ring) { pos.push(pos[r * 3], 0, pos[r * 3 + 2]); sk.push(1); }
-    for (let k = 0; k < ring.length; k++) {
-      const a = ring[k], b = ring[(k + 1) % ring.length], a2 = s0 + k, b2 = s0 + ((k + 1) % ring.length);
-      idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); // obojstranne
-    }
-    this.attrs = {
-      pos: new THREE.Float32BufferAttribute(pos, 3),
-      skirt: new THREE.Float32BufferAttribute(sk, 1),
-      index: new THREE.Uint16BufferAttribute(idx, 1),
-    };
-    // --- koreňové uzly ---
+    this.attrs = gridAttrs(N);
+    this.attrsC = gridAttrs(N / 2);
     for (let z = 0; z < Hh; z += ROOT) for (let x = 0; x < W; x += ROOT) this.roots.push(this.node(0, GX0 + x, GZ0 + z));
     scene.add(this.group);
   }
@@ -229,12 +237,24 @@ export class Ground {
     return { key: level + '_' + x + '_' + z, level, x, z, size, hMin: 400 + lo / 20 - s * 1.5 - 4, hMax: 400 + hi / 20 + 4 };
   }
 
-  private meshOf(nd: Node): THREE.Mesh {
-    if (nd.mesh) return nd.mesh;
+  private meshOf(nd: Node, coarse: boolean): THREE.Mesh {
+    if (nd.mesh) {
+      if (nd.coarse !== coarse) {
+        const at = coarse ? this.attrsC : this.attrs, g = nd.mesh.geometry;
+        g.setAttribute('position', at.pos);
+        g.setAttribute('skirt', at.skirt);
+        g.setIndex(at.index);
+        nd.mat!.uniforms.uStep.value = nd.size / (coarse ? N / 2 : N);
+        nd.coarse = coarse;
+      }
+      return nd.mesh;
+    }
+    const at = coarse ? this.attrsC : this.attrs;
+    nd.coarse = coarse;
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', this.attrs.pos);
-    g.setAttribute('skirt', this.attrs.skirt);
-    g.setIndex(this.attrs.index);
+    g.setAttribute('position', at.pos);
+    g.setAttribute('skirt', at.skirt);
+    g.setIndex(at.index);
     // obal v lokálnych súradniciach (mierka uzla je v matici)
     const hc = (nd.hMin + nd.hMax) / 2, hh = (nd.hMax - nd.hMin) / 2;
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.5, hc / nd.size, 0.5), Math.hypot(0.5, 0.5, hh / nd.size));
@@ -247,7 +267,7 @@ export class Ground {
         ...this.base.uniforms,
         uDet: { value: this.base.uniforms.uOrtho.value },
         uDB: { value: new THREE.Vector4(0, 0, 1, 0) },
-        uStep: { value: nd.size / N },
+        uStep: { value: nd.size / (coarse ? N / 2 : N) },
       },
     });
     const m = new THREE.Mesh(g, mat);
@@ -310,7 +330,7 @@ export class Ground {
         for (const k of nd.kids) walk(k);
         return;
       }
-      const m = this.meshOf(nd);
+      const m = this.meshOf(nd, d > nd.size * this.coarse);
       m.visible = true;
       this.detail(nd, d);
       this.visible.push(nd);

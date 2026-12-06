@@ -36,6 +36,7 @@ export function makeBoat(type: BoatType, x: number, z: number, hdg: number) {
     lever: 0.2, // páka plynu motorového člna 0..1 (dole spätný chod, 0,2 neutrál)
     knock: 0, // prevrátenie na bok
     aground: 0,
+    depth: 10, // hĺbka pod loďou [m]
     anchored: false, ax: 0, az: 0, // kotva a miesto, kde leží na dne
     AW: { a: 0, s: 0 }, // zdanlivý vietor (uhol voči prove, rýchlosť)
     alphas: { m: 0, h: 0, mLuff: false, hLuff: false, hs: 1 },
@@ -68,6 +69,7 @@ export function dropAnchor(b: Boat): void {
 
 export const G = {
   state: 'title' as 'title' | 'sail',
+  mode: 'free' as 'free' | 'regatta', // voľná plavba / regata
   autoTrim: false,
   camMode: 0, camYaw: 0, camPitch: 0.22,
   windLvl: 1,

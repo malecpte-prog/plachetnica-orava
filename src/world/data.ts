@@ -22,6 +22,8 @@ export const HT = new Float32Array(NX * NZ);
 export const CL = new Uint8Array(NX * NZ);
 export const MK = new Uint8Array(MX * MZ);
 export const DK = new Uint8Array(MX * MZ);
+/** odhadnutá hĺbka vody × 5 (tools/terrain/bathy.py) */
+export const DP = new Uint8Array(MX * MZ);
 export let maskImage: HTMLImageElement;
 
 /** jemné výšky (DMR 5.0) */
@@ -71,6 +73,7 @@ export async function loadData(): Promise<void> {
   for (let i = 0; i < MX * MZ; i++) {
     MK[i] = MP[i * 4];
     DK[i] = MP[i * 4 + 1];
+    DP[i] = MP[i * 4 + 2];
   }
   maskImage = mpi;
 }
@@ -115,3 +118,11 @@ export const PLACES: [string, [number, number]][] = [
   ['Slanický ostrov', LM.church],
   ['Hrádza', [507, 3789]],
 ];
+
+/** hĺbka vody [m] (odhad dna – skutočná batymetria priehrady nie je verejná) */
+export function depthAt(x: number, z: number): number {
+  const fx = (x - GX0) / MS, fz = (z - GZ0) / MS;
+  if (fx < 0 || fz < 0 || fx >= MX - 1 || fz >= MZ - 1) return 0;
+  const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * MX + i;
+  return ((DP[k] * (1 - u) + DP[k + 1] * u) * (1 - v) + (DP[k + MX] * (1 - u) + DP[k + MX + 1] * u) * v) / 5;
+}

@@ -1,11 +1,12 @@
 import { clamp } from '../core/math';
 import { B, G, WINDS, WNAME, dropAnchor, fleet, setActive, type Boat } from '../game/state';
 import { DEFS, MENU, type BoatType } from '../game/boats';
-import { cancelRegatta, reg, startRegatta } from '../game/regatta';
+import { cancelRegatta, reg, regattaStart } from '../game/regatta';
 import { audioInit, beep, setMuted } from './audio';
 import { $ } from './dom';
 import { UI, mmRect, type Slider } from './layout';
-import { say } from './messages';
+import { say, titleMsg } from './messages';
+import { mapButton, openBig, panBig, zoomBigAt, zoomSmall } from './chart';
 
 /** koleso: celý rozsah kormidla zodpovedá 1,5 otáčky kolesa (±270°) */
 export const WHEEL_TURN = Math.PI * 1.5;
@@ -29,6 +30,8 @@ const nearWheel = (x: number, y: number) => Math.hypot(x - UI.wheel.x, y - UI.wh
 // Ovládanie: dotyk (ľavý palec kormidlo, pravý okraj šoty, ťahanie = kamera), myš a klávesnica.
 export const keys: Record<string, boolean> = {};
 let fsAuto = false, fsTried = false;
+let lastBtn = '';
+const mapT = new Map<number, { x: number; y: number }>();
 
 function sheetAt(x: number, y: number): Slider | null {
   for (const s of UI.sliders) if (x > s.x - s.w * 0.9 && x < s.x + s.w * 0.9 && y > s.y0 - 30 && y < s.y1 + 30) return s;
@@ -52,33 +55,71 @@ const HELP: Record<string, string> = {
   yacht: 'Plachetnica 8 m\nStojíš na kotve. „Kotva ↑“ (K) ju zdvihne, „Plachty ↑“ (L) vytiahne plachty, alebo choď na motor (E/Q).\nĽavý palec: koleso kormidla. Pravý okraj: šoty – hore povoľ, dole pritiahni.\nVietor fúka od západu.',
   runabout: 'Motorový čln\nStojíš na kotve. „Kotva ↑“ (K) ju zdvihne.\nĽavý palec: volant (drží polohu). Pravý okraj: páka plynu – hore vpred, celkom dole spätný chod, N = neutrál (W/S).\nAž pri vyššom plyne sa čln dostane do kĺzania.',
 };
-/** výber lode v úvodnom menu: hráč nastúpi na loď daného typu na kotvisku */
+/** výber lode v úvodnom menu: voľná plavba = nastúpi na loď na kotvisku, regata = loď na štarte */
 export function chooseBoat(t: BoatType) {
   audioInit();
   const b = fleet.find((x) => x.type === t);
   if (!b || G.state !== 'title') return;
+  if (G.mode === 'regatta' && !b.def.sails) { say('Regata je len pre plachetnice.', 2.5); return; }
   setActive(b);
   G.state = 'sail';
   G.st = 0;
   $('menu').style.display = 'none';
-  say(HELP[t] ?? DEFS[t].name, 9, true);
+  if (G.mode === 'regatta') {
+    regattaStart();
+    say('Regata · ' + DEFS[t].name + '\n2 okruhy: návetrná bója proti vetru a späť. Štart o 10 s.\nMinimapu zväčšíš ťuknutím, bóje sú na nej oranžové.', 7, true);
+  } else say(HELP[t] ?? DEFS[t].name, 9, true);
   fsAuto = true;
+  lastBtn = '';
+}
+/** späť do menu: regata sa zruší, loď ostane zakotvená tam, kde je */
+export function backToMenu() {
+  if (reg.on) cancelRegatta();
+  if (!B.anchored) dropAnchor(B);
+  G.state = 'title';
+  UI.mapBig = false;
+  $('menu').style.display = '';
+  titleMsg();
+  lastBtn = '';
+}
+const modeBtns: Record<string, HTMLButtonElement> = {};
+const boatBtns: [BoatType, HTMLButtonElement][] = [];
+function setMode(m: 'free' | 'regatta') {
+  G.mode = m;
+  for (const k in modeBtns) modeBtns[k].classList.toggle('hot', k === m);
+  for (const [t, el] of boatBtns) {
+    const d = DEFS[t], ok = d.ready && (m === 'free' || d.sails);
+    el.classList.toggle('off', !ok);
+    el.querySelector('span')!.textContent = !d.ready ? 'pripravujeme' : ok ? d.info : 'len vo voľnej plavbe';
+  }
 }
 function buildMenu() {
   const m = $('menu');
+  const row = document.createElement('div');
+  row.className = 'modes';
+  for (const [k, n] of [['free', 'Voľná plavba'], ['regatta', 'Regata']] as const) {
+    const el = document.createElement('button');
+    el.className = 'btn mode';
+    el.textContent = n;
+    el.addEventListener('click', (e) => { e.stopPropagation(); setMode(k); });
+    modeBtns[k] = el;
+    row.appendChild(el);
+  }
+  m.appendChild(row);
   for (const t of MENU) {
     const d = DEFS[t], el = document.createElement('button');
-    el.className = 'btn mb' + (d.ready ? '' : ' off');
+    el.className = 'btn mb';
     el.innerHTML = '<b></b><span></span>';
     el.querySelector('b')!.textContent = d.name;
-    el.querySelector('span')!.textContent = d.ready ? d.info : 'pripravujeme';
     el.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (d.ready) chooseBoat(t);
-      else say(d.name + ' – ' + d.info, 3);
+      if (!d.ready) say(d.name + ' – ' + d.info, 3);
+      else chooseBoat(t);
     });
+    boatBtns.push([t, el]);
     m.appendChild(el);
   }
+  setMode('free');
 }
 
 /** najbližšia iná loď (na kotve) v dosahu prestúpenia */
@@ -116,10 +157,9 @@ export function swapBoat() {
 }
 
 /** tlačidlá podľa typu lode a situácie */
-let lastBtn = '';
 export function refreshButtons() {
   const d = B.def, swap = G.state !== 'title' && !!swapTarget();
-  const key = [d.type, B.anchored, swap, B.sailsUp, B.motor, G.state].join();
+  const key = [d.type, B.anchored, swap, B.sailsUp, B.motor, G.state, reg.on].join();
   if (key === lastBtn) return;
   lastBtn = key;
   const play = G.state !== 'title';
@@ -128,7 +168,7 @@ export function refreshButtons() {
   show('trim', play && d.sails);
   show('down', play && d.sails);
   show('motor', play && d.motor === 'aux');
-  show('reg', play);
+  show('menuBtn', play);
   show('anchor', play);
   show('swap', swap);
   $('anchor').textContent = B.anchored ? 'Kotva ↑' : 'Kotva ↓';
@@ -211,6 +251,13 @@ export function sailChange() {
 
 export function initInput(ov: HTMLCanvasElement): void {
   buildMenu();
+  // koliesko myši nad mapou: zväčšenie
+  ov.addEventListener('wheel', (e) => {
+    if (!inMap(e.clientX, e.clientY, 0)) return;
+    e.preventDefault();
+    if (UI.mapBig) zoomBigAt(e.clientX, e.clientY, e.deltaY > 0 ? 1.25 : 0.8);
+    else zoomSmall(e.deltaY < 0 ? 1 : -1);
+  }, { passive: false });
   let camDrag = { x: 0, y: 0 };
   const onBtn = (e: Event) => !!(e.target as HTMLElement).closest?.('.btn');
 
@@ -220,8 +267,13 @@ export function initInput(ov: HTMLCanvasElement): void {
     startTap();
     for (const t of Array.from(e.changedTouches)) {
       const x = t.clientX, y = t.clientY;
-      if (inMap(x, y, 6)) { UI.mapBig = !UI.mapBig; continue; }
-      if (UI.mapBig) { UI.mapBig = false; continue; }
+      if (inMap(x, y, 6)) {
+        if (mapButton(x, y)) continue;
+        if (!UI.mapBig) { openBig(); continue; }
+        mapT.set(t.identifier, { x, y });
+        continue;
+      }
+      if (UI.mapBig) { UI.mapBig = false; mapT.clear(); continue; }
       const s = sheetAt(x, y);
       if (s && UI.touchSh[s.k] == null) { UI.touchSh[s.k] = t.identifier; setSheet(s, y); continue; }
       if ((nearWheel(x, y) || (x < UI.W * 0.45 && y > UI.H * 0.3)) && UI.touchRud === null) { UI.touchRud = t.identifier; wheelGrab(x, y); continue; }
@@ -231,6 +283,19 @@ export function initInput(ov: HTMLCanvasElement): void {
 
   document.addEventListener('touchmove', (e) => {
     e.preventDefault();
+    // veľká mapa: jeden prst posúva, dva prsty zväčšujú
+    if (mapT.size && UI.mapBig) {
+      const pts = () => [...mapT.values()];
+      const mid = (p: { x: number; y: number }[]) => [p.reduce((a, q) => a + q.x, 0) / p.length, p.reduce((a, q) => a + q.y, 0) / p.length];
+      const p0 = pts(), m0 = mid(p0), d0 = p0.length > 1 ? Math.hypot(p0[0].x - p0[1].x, p0[0].y - p0[1].y) : 0;
+      for (const t of Array.from(e.changedTouches)) if (mapT.has(t.identifier)) mapT.set(t.identifier, { x: t.clientX, y: t.clientY });
+      const p1 = pts(), m1 = mid(p1);
+      panBig(m1[0] - m0[0], m1[1] - m0[1]);
+      if (p1.length > 1 && d0 > 10) {
+        const d1 = Math.hypot(p1[0].x - p1[1].x, p1[0].y - p1[1].y);
+        if (d1 > 10) zoomBigAt(m1[0], m1[1], d0 / d1);
+      }
+    }
     for (const t of Array.from(e.changedTouches)) {
       if (t.identifier === UI.touchRud) wheelDrag(t.clientX, t.clientY);
       for (const s of UI.sliders) if (UI.touchSh[s.k] === t.identifier) setSheet(s, t.clientY);
@@ -245,6 +310,7 @@ export function initInput(ov: HTMLCanvasElement): void {
   const tEnd = (e: TouchEvent) => {
     if (fsAuto && !fsTried && !isFS()) { fsTried = true; goFS(false); }
     for (const t of Array.from(e.changedTouches)) {
+      mapT.delete(t.identifier);
       if (t.identifier === UI.touchRud) UI.touchRud = null; // koleso ostáva tam, kde ho prst nechal
       if (t.identifier === UI.touchCam) UI.touchCam = null;
       for (const k in UI.touchSh) if (UI.touchSh[k] === t.identifier) UI.touchSh[k] = null;
@@ -253,11 +319,16 @@ export function initInput(ov: HTMLCanvasElement): void {
   document.addEventListener('touchend', tEnd);
   document.addEventListener('touchcancel', tEnd);
 
-  let mdown: { s?: Slider; x?: number; y?: number; wheel?: boolean } | null = null;
+  let mdown: { s?: Slider; x?: number; y?: number; wheel?: boolean; map?: boolean } | null = null;
   ov.addEventListener('mousedown', (e) => {
     startTap();
     const mm = mmRect();
-    if (e.clientX > mm.x && e.clientY < mm.y + mm.h && e.clientX < mm.x + mm.w) { UI.mapBig = !UI.mapBig; return; }
+    if (e.clientX > mm.x && e.clientY < mm.y + mm.h && e.clientX < mm.x + mm.w && e.clientY > mm.y) {
+      if (mapButton(e.clientX, e.clientY)) return;
+      if (!UI.mapBig) { openBig(); return; }
+      mdown = { map: true, x: e.clientX, y: e.clientY };
+      return;
+    }
     if (UI.mapBig) { UI.mapBig = false; return; }
     const s = sheetAt(e.clientX, e.clientY);
     if (s) { mdown = { s }; setSheet(s, e.clientY); }
@@ -266,7 +337,8 @@ export function initInput(ov: HTMLCanvasElement): void {
   });
   addEventListener('mousemove', (e) => {
     if (!mdown) return;
-    if (mdown.s) setSheet(mdown.s, e.clientY);
+    if (mdown.map) { panBig(e.clientX - mdown.x!, e.clientY - mdown.y!); mdown.x = e.clientX; mdown.y = e.clientY; }
+    else if (mdown.s) setSheet(mdown.s, e.clientY);
     else if (mdown.wheel) wheelDrag(e.clientX, e.clientY);
     else {
       G.camYaw -= (e.clientX - mdown.x!) * 0.008;
@@ -284,8 +356,10 @@ export function initInput(ov: HTMLCanvasElement): void {
     if (G.state === 'title') {
       if (e.code === 'Enter' || e.code === 'Digit1') chooseBoat('yacht');
       if (e.code === 'Digit2') chooseBoat('runabout');
+      if (e.code === 'KeyR') setMode(G.mode === 'free' ? 'regatta' : 'free');
       return;
     }
+    if (e.code === 'Escape') { if (UI.mapBig) UI.mapBig = false; else backToMenu(); return; }
     if (e.code === 'KeyK') toggleAnchor();
     if (e.code === 'KeyP') swapBoat();
     if (e.code === 'Space') { e.preventDefault(); sailChange(); }
@@ -296,6 +370,7 @@ export function initInput(ov: HTMLCanvasElement): void {
     if (e.code === 'KeyX') B.rudTarget = 0;
     if (e.code === 'KeyC') cycleCam();
     if (e.code === 'KeyM') toggleSnd();
+    if (e.code === 'KeyN') { if (UI.mapBig) UI.mapBig = false; else openBig(); }
     if (e.code === 'F11') { e.preventDefault(); if (isFS()) document.exitFullscreen?.(); else goFS(true); }
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -315,7 +390,7 @@ export function initInput(ov: HTMLCanvasElement): void {
     G.windBase = WINDS[G.windLvl];
     $('wind').textContent = 'Vietor ' + WNAME[G.windLvl];
   });
-  btn('reg', () => { startTap(); if (reg.on) cancelRegatta(); else startRegatta(); });
+  btn('menuBtn', () => backToMenu());
 }
 
 /** klávesnica počas plavby: A/D (←/→) točia kolesom (drží polohu), X na stred, W/S hlavná, ↑/↓ predná plachta */

@@ -1,0 +1,282 @@
+import { clamp, hash } from '../core/math';
+import { B, G, fleet } from '../game/state';
+import { reg } from '../game/regatta';
+import { DP, GX0, GZ0, MK, MS, MX, MZ, PLACES, depthAt, maskAt } from '../world/data';
+import { LX0, LX1, LZ0, LZ1, UI, mmRect } from './layout';
+import { say } from './messages';
+import orthoUrl from '../assets/terrain/orto.webp';
+
+/*
+ * Mapa v štýle námornej mapy: súš z ortofota (zosvetlená), voda podľa hĺbky v pásmach
+ * (plytko tmavšia modrá, hlboko takmer biela), izobaty 2/5/10/20/30 m a čísla hĺbok.
+ * Minimapa má stupne priblíženia (+/−), veľká mapa sa zväčšuje dvoma prstami, kolieskom a posúva ťahaním.
+ */
+const chart = document.createElement('canvas');
+const BANDS = [2, 5, 10, 20, 30];
+const BAND_COL = [[120, 176, 218], [156, 202, 233], [192, 223, 243], [219, 236, 249], [234, 245, 252], [243, 249, 253]];
+const band = (d: number) => { let k = 0; while (k < BANDS.length && d >= BANDS[k]) k++; return k; };
+
+function paintChart(ortho: HTMLImageElement | null) {
+  chart.width = MX;
+  chart.height = MZ;
+  const g = chart.getContext('2d')!;
+  g.fillStyle = '#e6dcb4';
+  g.fillRect(0, 0, MX, MZ);
+  if (ortho) g.drawImage(ortho, 0, 0, MX, MZ);
+  const id = g.getImageData(0, 0, MX, MZ), px = id.data;
+  for (let j = 0; j < MZ; j++)
+    for (let i = 0; i < MX; i++) {
+      const k = j * MX + i, w = MK[k] / 255;
+      // súš: zosvetliť a trochu do béžova (mapa, nie fotka)
+      let r = px[k * 4] * 0.55 + 112, gg = px[k * 4 + 1] * 0.55 + 104, b = px[k * 4 + 2] * 0.5 + 80;
+      if (w > 0.02) {
+        const d = DP[k] / 5, bc = BAND_COL[band(d)];
+        const t = clamp((w - 0.3) / 0.4, 0, 1);
+        r = r * (1 - t) + bc[0] * t; gg = gg * (1 - t) + bc[1] * t; b = b * (1 - t) + bc[2] * t;
+        // izobata: susedný bod v inom pásme
+        if (w > 0.6) {
+          const bn = band(d);
+          const nb = (q: number) => MK[q] > 150 && band(DP[q] / 5) !== bn;
+          if ((i < MX - 1 && nb(k + 1)) || (j < MZ - 1 && nb(k + MX))) { r = 70; gg = 120; b = 170; }
+        }
+        // pobrežná čiara
+        if (w > 0.5 && ((i < MX - 1 && MK[k + 1] < 128) || (j < MZ - 1 && MK[k + MX] < 128) || (i > 0 && MK[k - 1] < 128) || (j > 0 && MK[k - MX] < 128))) { r = 60; gg = 60; b = 55; }
+      }
+      px[k * 4] = r; px[k * 4 + 1] = gg; px[k * 4 + 2] = b; px[k * 4 + 3] = 255;
+    }
+  g.putImageData(id, 0, 0);
+}
+
+export function initChart(): void {
+  paintChart(null);
+  const im = new Image();
+  im.onload = () => paintChart(im);
+  im.src = orthoUrl;
+}
+
+// --- výrez mapy ---
+const ZOOMS = [1, 2, 4, 8, 16];
+const FULL_W = LX1 - LX0;
+export const MAP = { zi: 0, big: { cx: 0, cz: 0, w: FULL_W } };
+
+/** výrez: stred a šírka vo svete pre minimapu alebo veľkú mapu */
+function view() {
+  const R = mmRect();
+  if (UI.mapBig) {
+    const v = MAP.big, h = (v.w * R.h) / R.w;
+    return { R, x0: v.cx - v.w / 2, z0: v.cz - h / 2, w: v.w, h };
+  }
+  const z = ZOOMS[MAP.zi], w = FULL_W / z, h = (w * R.h) / R.w;
+  let cx = (LX0 + LX1) / 2, cz = (LZ0 + LZ1) / 2;
+  if (z > 1) {
+    cx = clamp(B.x, LX0 + w / 2, LX1 - w / 2);
+    cz = clamp(B.z, LZ0 + h / 2, LZ1 - h / 2);
+  }
+  return { R, x0: cx - w / 2, z0: cz - h / 2, w, h };
+}
+
+/** otvoriť veľkú mapu s rovnakým výrezom ako minimapa */
+export function openBig(): void {
+  const v = view();
+  UI.mapBig = true;
+  say('');
+  MAP.big = { cx: v.x0 + v.w / 2, cz: v.z0 + v.h / 2, w: Math.min(FULL_W, v.w * 1.2) };
+}
+function clampBig() {
+  const v = MAP.big;
+  v.w = clamp(v.w, 250, FULL_W * 1.15);
+  v.cx = clamp(v.cx, LX0, LX1);
+  v.cz = clamp(v.cz, LZ0, LZ1);
+}
+/** zväčšenie okolo bodu obrazovky (f < 1 priblíži) */
+export function zoomBigAt(px: number, py: number, f: number): void {
+  const { R, x0, z0, w } = view(), k = R.w / w;
+  const wx = x0 + (px - R.x) / k, wz = z0 + (py - R.y) / k;
+  const v = MAP.big;
+  v.w *= f;
+  const k2 = R.w / clamp(v.w, 250, FULL_W * 1.15), h2 = R.h / k2;
+  v.cx = wx - (px - R.x) / k2 + R.w / k2 / 2;
+  v.cz = wz - (py - R.y) / k2 + h2 / 2;
+  clampBig();
+}
+export function panBig(dx: number, dy: number): void {
+  const { R, w } = view(), k = R.w / w;
+  MAP.big.cx -= dx / k;
+  MAP.big.cz -= dy / k;
+  clampBig();
+}
+
+/** tlačidlá na mape: [id, x, y, veľkosť] */
+export function mapButtons(): [string, number, number, number][] {
+  const R = mmRect(), s = UI.mapBig ? 40 : 26, m = 4;
+  if (UI.mapBig) return [['x', R.x + R.w - s - m, R.y + m, s], ['+', R.x + R.w - s - m, R.y + s + m * 3, s], ['-', R.x + R.w - s - m, R.y + 2 * s + m * 4, s], ['b', R.x + R.w - s - m, R.y + 3 * s + m * 5, s]];
+  return [['+', R.x + m, R.y + R.h - s - m, s], ['-', R.x + s + m * 2, R.y + R.h - s - m, s]];
+}
+/** ťuknutie na tlačidlo mapy; true = vybavené */
+export function mapButton(x: number, y: number): boolean {
+  for (const [id, bx, by, s] of mapButtons()) {
+    if (x < bx - 4 || x > bx + s + 4 || y < by - 4 || y > by + s + 4) continue;
+    const R = mmRect();
+    if (id === 'x') UI.mapBig = false;
+    else if (id === 'b') MAP.big = { cx: B.x, cz: B.z, w: MAP.big.w };
+    else if (UI.mapBig) zoomBigAt(R.x + R.w / 2, R.y + R.h / 2, id === '+' ? 0.5 : 2);
+    else MAP.zi = clamp(MAP.zi + (id === '+' ? 1 : -1), 0, ZOOMS.length - 1);
+    return true;
+  }
+  return false;
+}
+export function zoomSmall(d: number): void { MAP.zi = clamp(MAP.zi + d, 0, ZOOMS.length - 1); }
+
+// --- kreslenie ---
+export function drawMap(c2: CanvasRenderingContext2D): void {
+  const { R, x0, z0, w, h } = view(), k = R.w / w, big = UI.mapBig;
+  const sx = (x: number) => R.x + (x - x0) * k, sy = (z: number) => R.y + (z - z0) * k;
+  c2.save();
+  c2.beginPath();
+  c2.rect(R.x, R.y, R.w, R.h);
+  c2.clip();
+  c2.fillStyle = '#e6dcb4';
+  c2.fillRect(R.x, R.y, R.w, R.h);
+  // podklad: orezať zdroj na rozsah obrázka (niektoré prehliadače nekreslia mimo)
+  {
+    let ix0 = (x0 - GX0) / MS + 0.5, iz0 = (z0 - GZ0) / MS + 0.5, ix1 = ix0 + w / MS, iz1 = iz0 + h / MS;
+    const cx0 = Math.max(0, ix0), cz0 = Math.max(0, iz0), cx1 = Math.min(MX, ix1), cz1 = Math.min(MZ, iz1);
+    if (cx1 > cx0 && cz1 > cz0) {
+      const pk = k * MS;
+      c2.imageSmoothingEnabled = pk < 7;
+      c2.globalAlpha = big ? 1 : 0.93;
+      c2.drawImage(chart, cx0, cz0, cx1 - cx0, cz1 - cz0, R.x + (cx0 - ix0) * pk, R.y + (cz0 - iz0) * pk, (cx1 - cx0) * pk, (cz1 - cz0) * pk);
+      c2.globalAlpha = 1;
+      c2.imageSmoothingEnabled = true;
+    }
+    ix0 = ix1 = iz0 = iz1 = 0;
+  }
+  // čísla hĺbok (ako na námornej mape): mriežka pevná vo svete, aby pri posúvaní neskákali
+  const sp = [40, 60, 100, 150, 200, 300, 500, 1000].find((s) => s * k >= (big ? 62 : 48));
+  if (sp) {
+    c2.textAlign = 'center';
+    c2.textBaseline = 'middle';
+    const fs = big ? 12 : 9;
+    for (let gz = Math.floor(z0 / sp); gz <= Math.ceil((z0 + h) / sp); gz++)
+      for (let gx = Math.floor(x0 / sp); gx <= Math.ceil((x0 + w) / sp); gx++) {
+        const x = (gx + 0.2 + hash(gx, gz) * 0.6) * sp, z = (gz + 0.2 + hash(gz, gx + 7) * 0.6) * sp;
+        if (maskAt(x, z) < 0.95) continue;
+        const d = depthAt(x, z);
+        if (d < 0.3) continue;
+        const px = sx(x), py = sy(z);
+        c2.fillStyle = d < 2 ? '#7a1f1f' : '#1d3b6a';
+        if (d < 10) {
+          const a = Math.floor(d), b = Math.floor((d - a) * 10);
+          c2.font = 'italic 600 ' + fs + 'px system-ui,sans-serif';
+          c2.fillText(String(a), px - fs * 0.15, py);
+          c2.font = 'italic 600 ' + Math.round(fs * 0.7) + 'px system-ui,sans-serif';
+          c2.fillText(String(b), px + fs * 0.4, py + fs * 0.3);
+        } else {
+          c2.font = 'italic 600 ' + fs + 'px system-ui,sans-serif';
+          c2.fillText(String(Math.round(d)), px, py);
+        }
+      }
+  }
+  // miesta
+  const fs = big ? 13 : 9;
+  for (const [n, p] of PLACES) {
+    const x = sx(p[0]), y = sy(p[1]);
+    if (x < R.x - 50 || x > R.x + R.w + 50 || y < R.y - 20 || y > R.y + R.h + 20) continue;
+    c2.fillStyle = '#fff';
+    c2.fillRect(x - 2, y - 2, 4, 4);
+    c2.font = '600 ' + fs + 'px system-ui,sans-serif';
+    c2.textAlign = 'center';
+    c2.textBaseline = 'bottom';
+    c2.lineWidth = 3;
+    c2.strokeStyle = 'rgba(0,0,0,.7)';
+    c2.strokeText(n, x, y - 4);
+    c2.fillStyle = '#fff';
+    c2.fillText(n, x, y - 4);
+  }
+  if (reg.on)
+    reg.marks.forEach((m, i) => {
+      c2.fillStyle = i === reg.idx ? '#ffd23f' : '#ff7a1a';
+      c2.strokeStyle = '#000';
+      c2.lineWidth = 1;
+      c2.beginPath();
+      c2.arc(sx(m[0]), sy(m[1]), big ? 5 : 3.5, 0, 7);
+      c2.fill();
+      c2.stroke();
+    });
+  // ostatné lode (žlté), vlastná loď (biela šípka)
+  const bs = Math.max(big ? 9 : 6, Math.min(16, 8 * k));
+  const boat = (x: number, z: number, hdg: number, s: number, col: string) => {
+    c2.save();
+    c2.translate(sx(x), sy(z));
+    c2.rotate(hdg);
+    c2.fillStyle = col;
+    c2.strokeStyle = '#000';
+    c2.lineWidth = 1.5;
+    c2.beginPath();
+    c2.moveTo(0, -s);
+    c2.lineTo(s * 0.55, s * 0.7);
+    c2.lineTo(-s * 0.55, s * 0.7);
+    c2.closePath();
+    c2.fill();
+    c2.stroke();
+    c2.restore();
+  };
+  for (const b of fleet) if (b !== B) boat(b.x, b.z, b.hdg, bs * 0.65, '#ffd23f');
+  boat(B.x, B.z, B.hdg, bs, '#ffffff');
+  // mierka
+  if (big || MAP.zi > 0) {
+    const L = [50, 100, 200, 500, 1000, 2000, 5000].find((l) => l * k > (big ? 70 : 40)) ?? 5000;
+    const bx = R.x + 8, by = R.y + R.h - (big ? 14 : 38);
+    c2.strokeStyle = '#111';
+    c2.lineWidth = 2;
+    c2.beginPath(); c2.moveTo(bx, by - 4); c2.lineTo(bx, by); c2.lineTo(bx + L * k, by); c2.lineTo(bx + L * k, by - 4); c2.stroke();
+    c2.font = '600 ' + (big ? 11 : 9) + 'px system-ui,sans-serif';
+    c2.fillStyle = '#111';
+    c2.textAlign = 'left';
+    c2.textBaseline = 'bottom';
+    c2.fillText(L >= 1000 ? L / 1000 + ' km' : L + ' m', bx + 3, by - 3);
+  }
+  // šípka vetra
+  const wa = (G.TW.dir * Math.PI) / 180, wx = R.x + R.w - 16, wy = R.y + R.h - 16;
+  c2.save();
+  c2.translate(wx, wy);
+  c2.rotate(wa + Math.PI);
+  c2.strokeStyle = '#1d3b6a';
+  c2.lineWidth = 2;
+  c2.beginPath();
+  c2.moveTo(0, -10); c2.lineTo(0, 10);
+  c2.moveTo(-4, 4); c2.lineTo(0, 10); c2.lineTo(4, 4);
+  c2.stroke();
+  c2.restore();
+  // tlačidlá
+  for (const [id, bx, by, s] of mapButtons()) {
+    c2.fillStyle = 'rgba(8,14,18,.75)';
+    c2.fillRect(bx, by, s, s);
+    c2.strokeStyle = 'rgba(255,255,255,.6)';
+    c2.lineWidth = 1;
+    c2.strokeRect(bx + 0.5, by + 0.5, s - 1, s - 1);
+    c2.fillStyle = '#fff';
+    c2.textAlign = 'center';
+    c2.textBaseline = 'middle';
+    c2.font = '700 ' + Math.round(s * (id === 'b' ? 0.42 : 0.6)) + 'px system-ui,sans-serif';
+    c2.fillText(id === 'x' ? '✕' : id === '-' ? '−' : id === 'b' ? '⌖' : '+', bx + s / 2, by + s / 2 + 1);
+  }
+  if (big) {
+    c2.font = '500 11px system-ui,sans-serif';
+    c2.fillStyle = 'rgba(20,30,40,.85)';
+    c2.textAlign = 'right';
+    c2.textBaseline = 'bottom';
+    c2.fillText('hĺbky v metroch (odhad dna) · dva prsty / koliesko = zväčšenie, ťahaj = posun', R.x + R.w - 50, R.y + R.h - 4);
+  }
+  c2.restore();
+  c2.strokeStyle = 'rgba(255,255,255,.75)';
+  c2.lineWidth = 1.5;
+  c2.strokeRect(R.x, R.y, R.w, R.h);
+  if (!big && MAP.zi > 0) {
+    c2.font = '700 10px system-ui,sans-serif';
+    c2.fillStyle = '#fff';
+    c2.textAlign = 'left';
+    c2.textBaseline = 'top';
+    c2.fillText('×' + ZOOMS[MAP.zi], R.x + 4, R.y + 4);
+  }
+}
