@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { shared } from '../core/materials';
+import { WX } from '../game/weather';
 
 export interface Sky { mesh: THREE.Mesh; update(cam: number[], t: number): void; }
 
@@ -19,6 +20,7 @@ void main(){
 const FS = /* glsl */ `
 varying vec3 vDir;
 uniform vec3 uL; uniform vec3 uSun; uniform vec3 uFog; uniform float uT;
+uniform vec3 uZen; uniform vec3 uSkyAmb; uniform float uCover; uniform float uDark;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p){
   vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
@@ -33,7 +35,7 @@ float fbm(vec2 p){
 void main(){
   vec3 d = normalize(vDir);
   float h = max(d.y, 0.0);
-  vec3 zen = vec3(0.075, 0.22, 0.78);
+  vec3 zen = uZen;
   vec3 col = mix(uFog, zen, pow(h, 0.45));
   float mu = max(dot(d, uL), 0.0);
   col += uSun * (0.06 * pow(mu, 6.0) + 0.25 * pow(mu, 64.0));
@@ -42,11 +44,11 @@ void main(){
   if (d.y > 0.0) {
     vec2 p = d.xz / (d.y + 0.06) * 1.4 + vec2(uT * 0.004, uT * 0.0015);
     float n = fbm(p);
-    float c = smoothstep(0.52, 0.78, n);
+    float c = smoothstep(0.62 - uCover * 0.5, 0.82 - uCover * 0.42, n);
     float shade = clamp((n - fbm(p + uL.xz * 0.12)) * 5.0 + 0.6, 0.25, 1.0);
-    vec3 cc = (uSun * (0.38 * shade + 0.12 * pow(mu, 8.0)) + vec3(0.35, 0.42, 0.55)) * 1.05;
+    vec3 cc = (uSun * (0.38 * shade + 0.12 * pow(mu, 8.0)) + uSkyAmb * 0.82) * 1.05 * (1.0 - 0.6 * uDark * (1.0 - shade * 0.5));
     c *= smoothstep(0.0, 0.18, d.y);
-    col = mix(col, cc, c * 0.92);
+    col = mix(col, cc, c * mix(0.92, 1.0, uCover));
     col = mix(col, uFog, (1.0 - smoothstep(0.0, 0.12, d.y)) * 0.6);
   } else {
     col = uFog;
@@ -60,7 +62,7 @@ export function buildSky(scene: THREE.Scene): Sky {
   const mat = new THREE.ShaderMaterial({
     vertexShader: VS,
     fragmentShader: FS,
-    uniforms: { uL: shared.uL, uSun: shared.uSun, uFog: shared.uFog, uT: { value: 0 } },
+    uniforms: { uL: shared.uL, uSun: shared.uSun, uFog: shared.uFog, uT: { value: 0 }, uZen: { value: WX.zen }, uSkyAmb: shared.uSkyAmb, uCover: { value: 0 }, uDark: { value: 0 } },
     side: THREE.DoubleSide, // odraz kreslíme zrkadlenou kamerou
     depthWrite: false,
   });
@@ -72,6 +74,8 @@ export function buildSky(scene: THREE.Scene): Sky {
     mesh: sky,
     update(_cam, t) {
       mat.uniforms.uT.value = t;
+      mat.uniforms.uCover.value = WX.cover;
+      mat.uniforms.uDark.value = WX.dark;
     },
   };
 }

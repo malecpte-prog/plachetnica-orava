@@ -29,7 +29,9 @@ import { Trees } from './world/trees';
 import { Ground } from './world/ground';
 import { buildFoamMap } from './world/foamMap';
 import { eggSink, eggUpdate } from './game/egg';
-import { CAR, careerLoad, careerTied, careerUpdate, job } from './game/career';
+import { WX, weatherUpdate } from './game/weather';
+import { buildRain } from './world/rain';
+import { CAR, careerLoad, careerTied, careerUpdate, job, radio, towLine } from './game/career';
 
 // Lineárne HDR svetlo, na obrazovku cez ACES a sRGB.
 THREE.ColorManagement.enabled = true;
@@ -87,10 +89,18 @@ async function main() {
     b.sailUp = b.mainUp = b.headUp = 0;
     b.secret = !!k.secret;
     b.hidden = !!k.hidden;
+    b.npc = !!k.npc;
     fleet.push(b);
     views.push(buildBoatView(scene, b));
   });
   const buoys = buildBuoys(scene);
+  const rain = buildRain(scene, MOBILE);
+  const clear = new THREE.Color();
+  // vlečné lano (záchrana v kariére)
+  const towGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9 * 3), 3));
+  const tow = new THREE.Line(towGeo, new THREE.LineBasicMaterial({ color: new THREE.Color(0.9, 0.75, 0.3) }));
+  tow.frustumCulled = false;
+  scene.add(tow);
   buildPiers(scene);
   setOnTied(tourTied);
   setOnTied(careerTied);
@@ -131,6 +141,7 @@ async function main() {
     G.st += dt;
     G.simT += dt;
     msgUpdate(dt);
+    weatherUpdate(dt);
     // vietor: otáčanie, nárazy a závetrie; G.TW = vietor pri hráčovej lodi (prístroje, zvuk, pena)
     windUpdate(dt);
     const wp = windAt(B.x, B.z, wpt);
@@ -164,7 +175,7 @@ async function main() {
       if (b === B && play) {
         keyControls(dt);
         physics(B, dt);
-      } else if (!b.hidden) idlePhysics(b, dt);
+      } else if (!b.hidden && !b.npc) idlePhysics(b, dt);
     }
     if (play) { fleetCollide(dt); eggUpdate(dt); }
     // súperi v regate
@@ -234,6 +245,18 @@ async function main() {
     shadow.setRadius([16, 27, 32][big]);
     shadow.render(renderer, scene, [bp[0], bp[1] + [4, 8, 6][big], bp[2]]);
     pipe.reflect = G.reflect;
+    const tl = towLine();
+    tow.visible = !!tl;
+    if (tl) {
+      const a = towGeo.attributes.position as THREE.BufferAttribute, [p0, p1] = tl, L = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]);
+      for (let i = 0; i < 9; i++) {
+        const t = i / 8;
+        a.setXYZ(i, p0[0] + (p1[0] - p0[0]) * t, WL + 0.6 - Math.sin(t * Math.PI) * Math.min(0.8, L * 0.05), p0[2] + (p1[2] - p0[2]) * t);
+      }
+      a.needsUpdate = true;
+    }
+    rain(cam, frameDt, [W.dir[0] * G.TW.spd, W.dir[1] * G.TW.spd]);
+    renderer.setClearColor(clear.setRGB(LIGHT.fog.x, LIGHT.fog.y, LIGHT.fog.z, THREE.LinearSRGBColorSpace), 1);
     sky.update(cam, W.time);
     pipe.render(
       scene,
@@ -245,7 +268,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, snd: soundDebug, eggSink, depthAt, maskAt, groundH };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, snd: soundDebug, eggSink, depthAt, maskAt, groundH };
 
   titleMsg();
   let last = performance.now(), pA = 0, pN = 0, wasP = false;

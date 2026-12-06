@@ -6,7 +6,7 @@ import { DEFS, type BoatDef, type BoatType } from './boats';
 
 /** prvé kotvisko: záliv západne od Vtáčieho ostrova, kúsok od brehu */
 /** rozloženie lodí na začiatku: pri móle (pier = index mola, s = poloha pozdĺž mola 0..1), inak na kotve v (x, z) */
-export const KOTVISKO: { type: BoatType; x: number; z: number; pier?: number; s?: number; side?: number; secret?: boolean; hidden?: boolean }[] = [
+export const KOTVISKO: { type: BoatType; x: number; z: number; pier?: number; s?: number; side?: number; secret?: boolean; hidden?: boolean; npc?: boolean }[] = [
   { type: 'yacht', x: -3250, z: -250, pier: 0, s: 0.72, side: -1 },
   { type: 'runabout', x: -3285, z: -322, pier: 1, s: 0.45, side: -1 },
   { type: 'dinghy', x: -3285, z: -312, pier: 1, s: 0.8, side: 1 },
@@ -16,6 +16,9 @@ export const KOTVISKO: { type: BoatType; x: number; z: number; pier?: number; s?
   // skryté: nie sú v menu ani na mape
   { type: 'santamaria', x: 5780, z: -4350, secret: true },
   { type: 'veslica', x: 5800, z: -4330, secret: true, hidden: true },
+  // lode v núdzi pre záchranné úlohy kariéry (skryté, kým nepríde volanie)
+  { type: 'dinghy', x: 0, z: 0, secret: true, hidden: true, npc: true },
+  { type: 'runabout', x: 0, z: 0, secret: true, hidden: true, npc: true },
 ];
 
 /** loď pri móle: cieľová poloha (bok k mólu), body na móle pre laná, priviazaná / ešte sa pritláča */
@@ -70,6 +73,9 @@ export function makeBoat(type: BoatType, x: number, z: number, hdg: number) {
     hidden: false, // loď nie je na vode (potopená, ešte neobjavená…)
     sink: 0, // potápanie 0..1
     oarPh: 0, // veslica: fáza záberu vesiel
+    npc: false, // loď v núdzi (záchrana v kariére) – nedá sa na ňu prestúpiť
+    towed: false, // ťahá ju hráč na lane
+    sailK: 1, motorK: 1, // vylepšenia (kariéra): sila plachiet a motora
   };
 }
 export type Boat = ReturnType<typeof makeBoat>;
@@ -116,6 +122,7 @@ export const G = {
   windDirBase: 270,
   TW: { dir: 270, spd: 6 }, // skutočný vietor (odkiaľ fúka [°], m/s)
   vmg: 0,
+  gustK: 0.3, // sila nárazov (búrka viac)
   qK: 1, // kvalita (vzdialenosť stromov a domov)
   reflect: true, // odrazy na hladine
 };
