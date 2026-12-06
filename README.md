@@ -35,8 +35,9 @@ APK a EXE sa zostavujú automaticky cez **GitHub Actions**.
 | Kotva | tlačidlo „Kotva ↓/↑“ (len pod 2 kn; spustí plachty, vypne motor) | K |
 | Prestúpiť na inú loď | tlačidlo „Prestúpiť“ (na kotve alebo pri móle, do ~45 m od inej stojacej lode) | P |
 | Priraziť / odraziť od mola | tlačidlo „Priraziť“ (pri móle, pod 1 uzol) / „Odraziť“ | H |
-| Výhliadková plavba (MP Orava) | tlačidlo „Výhliadková plavba“ (loď priviazaná v Prístave č. 1) | J |
-| Plyn motorového člna a MP Orava | pravý posuvník PLYN: hore vpred, N neutrál, R spätný chod | W / S alebo ↑ / ↓ |
+| Výhliadková plavba (MP Orava) | voľba „Výhliadková plavba“ v menu, alebo tlačidlo na lište (loď priviazaná v Prístave č. 1) | J |
+| Plyn motorového člna | pravý posuvník PLYN: hore vpred, N neutrál, R spätný chod | W / S alebo ↑ / ↓ |
+| MP Orava: výkon a smer | pravý okraj: páka SMER (prevodovka V / N / S, prerádzať pri výkone pod 25 %) a páka VÝKON 0–100 % | E / Q smer, W / S výkon |
 | Automatický trim | tlačidlo „Trim“ | T |
 | Mapa | minimapa: + / −; ťuknutie otvorí veľkú mapu (pinch = zoom, ťahanie = posun, ✕ zavrie) | N, koliesko myši, ťahanie |
 | Kamera | tlačidlo, ťahanie po obrazovke | C, ťahanie myšou |
@@ -77,7 +78,7 @@ Móla podľa ortofota: **Zátoka pri Vtáčom ostrove** (dlhé drevené mólo a 
 
 - **Priraziť (H):** priplávaj bokom k mólu pod 1 uzol – posádka hodí laná a loď sa pomaly pritiahne a priviaže. Náraz do mola sa počíta.
 - **Odraziť (H):** laná dole a posádka loď odstrčí od mola.
-- **MP Orava:** výletná loď 26 m (ovláda sa pákou plynu ako motorový čln, ale je ťažká a vietor ju tlačí do boku). V Prístave č. 1 tlačidlo **Výhliadková plavba** (J): nástup cestujúcich 15 s → Slanický ostrov → zastávka 45 s → späť. Hodnotí sa čas, nárazy a jemnosť prirazenia (1–3 ★).
+- **MP Orava:** výletná loď 26 m (jeden motor: páka výkonu a páka smeru – prevodovka; otáčkomer; je ťažká a vietor ju tlačí do boku). Voľba **Výhliadková plavba** v menu (alebo tlačidlo v Prístave č. 1, kláves J): nástup cestujúcich 15 s → Slanický ostrov → zastávka 45 s → späť. Hodnotí sa čas, nárazy a jemnosť prirazenia (1–3 ★).
 
 ## Štruktúra projektu
 

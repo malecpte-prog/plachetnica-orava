@@ -2,7 +2,7 @@ import { clamp } from '../core/math';
 import { B } from '../game/state';
 
 // Rozloženie obrazovky a stav dotykov (zdieľané medzi vstupom a prístrojmi)
-export interface Slider { k: 'main' | 'head' | 'thr'; x: number; w: number; y0: number; y1: number; }
+export interface Slider { k: 'main' | 'head' | 'thr' | 'gear'; x: number; w: number; y0: number; y1: number; }
 export const UI = {
   W: 0, H: 0, dprO: 1,
   panelH: 100,
@@ -40,7 +40,13 @@ export function layout(): void {
         { k: 'main', x: W - sw * 2.2, w: sw, y0: 0, y1: 0 },
         { k: 'head', x: W - sw * 0.9, w: sw, y0: 0, y1: 0 },
       ]
-    : [{ k: 'thr', x: W - sw * 1.3, w: sw * 1.15, y0: 0, y1: 0 }];
+    : B.type === 'orava'
+      ? [
+          // MP Orava: páka prevodovky (vpred / neutrál / späť) a páka výkonu
+          { k: 'gear', x: W - sw * 2.2, w: sw, y0: 0, y1: 0 },
+          { k: 'thr', x: W - sw * 0.9, w: sw, y0: 0, y1: 0 },
+        ]
+      : [{ k: 'thr', x: W - sw * 1.3, w: sw * 1.15, y0: 0, y1: 0 }];
   const mm = mmRect();
   for (const s of UI.sliders) { s.y0 = mm.y + mm.h + 44; s.y1 = H - 26; }
   const wr = clamp(Math.min(W * 0.075, UI.panelH * 0.42), 34, 72);

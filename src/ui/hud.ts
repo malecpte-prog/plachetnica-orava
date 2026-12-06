@@ -2,6 +2,7 @@ import { clamp, wrapA } from '../core/math';
 import { B, G, KN } from '../game/state';
 import { fmtT, reg, sdOf, standings } from '../game/regatta';
 import { BOARD_S, STOP_S, tour, tourTargetPos } from '../game/tour';
+import { RPM } from '../game/physics';
 import { WL } from '../world/data';
 import { drawMap, initChart } from './chart';
 import { UI } from './layout';
@@ -75,8 +76,10 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     txt(kn.toFixed(1), x, cy + r * 0.36, Math.max(11, r * 0.3), '#fff', 'center', 800);
     txt('kn', x, cy + r * 0.62, Math.max(8, r * 0.14), '#9aa6ad');
   }
+  // motorové lode: otáčkomer namiesto ukazovateľa vetra
+  if (!B.def.sails) tacho(xs[1], cy, r, y0);
   // ukazovateľ vetra
-  {
+  else {
     const x = xs[1];
     dialBg(x, cy, r);
     c2.lineWidth = r * 0.1;
@@ -152,8 +155,10 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     txt('náklon ' + Math.abs(Math.round(hdeg)) + '°', x, cy + r * 0.45, Math.max(8, r * 0.14), Math.abs(hdeg) > 28 ? '#ff8a78' : '#cfd6da');
     txt('VMG ' + (G.vmg < 0 ? '↓' : '↑') + Math.abs(G.vmg * KN).toFixed(1), x, cy + r * 0.7, Math.max(8, r * 0.14), '#9fd8ff');
   }
+  // MP Orava: prevodovka, výkon, kormidlo
+  if (B.type === 'orava') shipPanel(xs[3] - d * 0.65, cy, d * 1.3, Math.min(r * 0.62, 26));
   // motorový čln: plyn, smer chodu, kĺzanie
-  if (!B.def.sails) {
+  else if (!B.def.sails) {
     const x0 = xs[3] - d * 0.65, w = d * 1.3, rowH = Math.min(r * 0.62, 26);
     c2.fillStyle = 'rgba(8,14,18,.85)';
     c2.fillRect(x0, cy - rowH * 1.6, w, rowH * 3.2);
@@ -168,8 +173,8 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     c2.fillRect(bx, yy, bw, rowH * 0.32);
     c2.fillStyle = B.thr < 0 ? '#ff8a78' : '#ffd23f';
     c2.fillRect(bx, yy, bw * Math.abs(B.thr), rowH * 0.32);
-    const kn = B.u * KN, pl = B.type === 'orava' ? (kn > 7 ? 'PLNÁ RÝCHLOSŤ' : kn > 2 ? 'PLAVBA' : 'MANÉVROVANIE') : kn > 16 ? 'KĹŽE PO HLADINE' : kn > 8 ? 'PRECHOD DO KĹZANIA' : 'VÝTLAK';
-    txt(pl, bx, yy + rowH * 1.05, Math.max(8, rowH * 0.36), B.type === 'orava' ? '#cfd6da' : kn > 16 ? '#7dff9a' : kn > 8 ? '#ffd23f' : '#cfd6da', 'left', 700);
+    const kn = B.u * KN, pl = kn > 16 ? 'KĹŽE PO HLADINE' : kn > 8 ? 'PRECHOD DO KĹZANIA' : 'VÝTLAK';
+    txt(pl, bx, yy + rowH * 1.05, Math.max(8, rowH * 0.36), kn > 16 ? '#7dff9a' : kn > 8 ? '#ffd23f' : '#cfd6da', 'left', 700);
     txt('provou ' + Math.round((B.trim * 180) / Math.PI) + '°', bx + bw, yy + rowH * 1.05, Math.max(8, rowH * 0.32), '#9aa6ad', 'right', 600);
   }
   // indikátory trimu
@@ -211,7 +216,8 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
   }
   // posuvníky šôt
   for (const s of UI.sliders) {
-    if (s.k === 'thr') { thrSlider(s); continue; }
+    if (s.k === 'thr') { if (B.type === 'orava') powerSlider(s); else thrSlider(s); continue; }
+    if (s.k === 'gear') { gearSlider(s); continue; }
     const v = s.k === 'main' ? B.main : B.head, yy = s.y1 - (s.y1 - s.y0) * v;
     c2.fillStyle = 'rgba(0,0,0,.4)';
     c2.fillRect(s.x - s.w / 2, s.y0, s.w, s.y1 - s.y0);
@@ -232,18 +238,42 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     c2.save();
     c2.translate(x, y);
     c2.beginPath(); c2.arc(0, 0, r * 1.08, 0, 7); c2.fillStyle = 'rgba(8,14,18,.55)'; c2.fill();
-    c2.rotate(ang);
     c2.lineCap = 'round';
-    // lúče s držadlami
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2 - Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
-      c2.strokeStyle = k === 0 ? '#ffd23f' : '#c9a36b';
-      c2.lineWidth = Math.max(3, r * 0.09);
-      c2.beginPath(); c2.moveTo(ca * r * 0.16, sa * r * 0.16); c2.lineTo(ca * r * 1.0, sa * r * 1.0); c2.stroke();
+    const steer = B.type === 'dinghy' || B.type === 'cabin' ? 'tiller' : B.type === 'runabout' ? 'car' : 'wheel';
+    if (steer === 'tiller') {
+      // kormidelná páka: otočná os pri korme (dole), páka smeruje k prove; páka doľava = loď doprava
+      c2.strokeStyle = 'rgba(255,255,255,.25)'; c2.lineWidth = 1;
+      c2.beginPath(); c2.arc(0, r * 0.65, r * 1.35, -Math.PI / 2 - 0.75, -Math.PI / 2 + 0.75); c2.stroke();
+      c2.translate(0, r * 0.65);
+      c2.rotate(-B.rudTarget * 0.6);
+      c2.strokeStyle = '#8a6438'; c2.lineWidth = Math.max(5, r * 0.16);
+      c2.beginPath(); c2.moveTo(0, 0); c2.lineTo(0, -r * 1.45); c2.stroke();
+      c2.strokeStyle = '#ffd23f'; c2.lineWidth = Math.max(5, r * 0.18);
+      c2.beginPath(); c2.moveTo(0, -r * 1.2); c2.lineTo(0, -r * 1.48); c2.stroke();
+      c2.fillStyle = '#c9ccd0'; c2.beginPath(); c2.arc(0, 0, r * 0.14, 0, 7); c2.fill();
+    } else if (steer === 'car') {
+      // volant motorového člna: tri ramená, hrubý veniec
+      c2.rotate(ang);
+      c2.strokeStyle = '#2a2e33'; c2.lineWidth = Math.max(6, r * 0.2);
+      c2.beginPath(); c2.arc(0, 0, r * 0.82, 0, 7); c2.stroke();
+      c2.strokeStyle = '#ffd23f'; c2.lineWidth = Math.max(6, r * 0.2);
+      c2.beginPath(); c2.arc(0, 0, r * 0.82, -Math.PI / 2 - 0.12, -Math.PI / 2 + 0.12); c2.stroke();
+      c2.strokeStyle = '#4a5058'; c2.lineWidth = Math.max(4, r * 0.13);
+      for (const a of [Math.PI, 0, Math.PI / 2]) { c2.beginPath(); c2.moveTo(0, 0); c2.lineTo(Math.cos(a) * r * 0.78, Math.sin(a) * r * 0.78); c2.stroke(); }
+      c2.fillStyle = '#1c1f22'; c2.beginPath(); c2.arc(0, 0, r * 0.24, 0, 7); c2.fill();
+    } else {
+      c2.rotate(ang);
+      // lúče s držadlami
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 - Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
+        c2.strokeStyle = k === 0 ? '#ffd23f' : '#c9a36b';
+        c2.lineWidth = Math.max(3, r * 0.09);
+        c2.beginPath(); c2.moveTo(ca * r * 0.16, sa * r * 0.16); c2.lineTo(ca * r * 1.0, sa * r * 1.0); c2.stroke();
+      }
+      c2.strokeStyle = '#8a6438'; c2.lineWidth = Math.max(4, r * 0.15);
+      c2.beginPath(); c2.arc(0, 0, r * 0.78, 0, 7); c2.stroke();
+      c2.fillStyle = '#5b4228'; c2.beginPath(); c2.arc(0, 0, r * 0.18, 0, 7); c2.fill();
     }
-    c2.strokeStyle = '#8a6438'; c2.lineWidth = Math.max(4, r * 0.15);
-    c2.beginPath(); c2.arc(0, 0, r * 0.78, 0, 7); c2.stroke();
-    c2.fillStyle = '#5b4228'; c2.beginPath(); c2.arc(0, 0, r * 0.18, 0, 7); c2.fill();
     c2.restore();
     // ručička polohy kormidla
     const deg = Math.round((B.rud * 180) / Math.PI);
@@ -262,6 +292,107 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
   if (B.headsail === 'spi' && B.def.sails && B.change === 0 && Math.abs(B.AW.a) < 1.1 && Math.floor(G.simT * 3) % 2)
     txt((B.type === 'tp52' ? 'Genaker' : 'Spinaker') + ' kolabuje – odpadni z vetra', W / 2, y0 - 16, 14, '#ffb0a0', 'center', 700);
   minimap();
+}
+
+/** otáčkomer: stupnica ×100 ot/min, červené pásmo pri maxime, digitálne otáčky; nad ním vietor */
+function tacho(x: number, cy: number, r: number, y0: number) {
+  const k = B.type === 'orava' ? RPM.orava : B.def.motor === 'main' ? RPM.runabout : RPM.aux, mx = Math.ceil((k[0] + k[1]) / 500) * 500;
+  dialBg(x, cy, r);
+  const a0 = Math.PI * 0.75, sp = Math.PI * 1.5, step = mx > 3000 ? 1000 : 500;
+  c2.strokeStyle = '#c0392b';
+  c2.lineWidth = r * 0.1;
+  c2.beginPath(); c2.arc(x, cy, r * 0.82, a0 + sp * ((k[0] + k[1]) * 0.92 / mx), a0 + sp); c2.stroke();
+  c2.strokeStyle = '#d8dde0';
+  for (let v = 0; v <= mx; v += step / 2) {
+    const a = a0 + (v / mx) * sp, bg = v % step === 0;
+    c2.lineWidth = bg ? 2 : 1;
+    c2.beginPath();
+    c2.moveTo(x + Math.cos(a) * r * 0.86, cy + Math.sin(a) * r * 0.86);
+    c2.lineTo(x + Math.cos(a) * r * (bg ? 0.7 : 0.78), cy + Math.sin(a) * r * (bg ? 0.7 : 0.78));
+    c2.stroke();
+    if (bg) txt(String(v / 100), x + Math.cos(a) * r * 0.56, cy + Math.sin(a) * r * 0.56 - (Math.sin(a) > 0.5 ? r * 0.06 : 0), Math.max(7, r * 0.13), '#cfd6da');
+  }
+  const a = a0 + (clamp(B.rpm, 0, mx) / mx) * sp;
+  c2.strokeStyle = '#ff8a3a';
+  c2.lineWidth = Math.max(2, r * 0.06);
+  c2.beginPath(); c2.moveTo(x, cy); c2.lineTo(x + Math.cos(a) * r * 0.8, cy + Math.sin(a) * r * 0.8); c2.stroke();
+  txt(B.rpm < 50 ? 'STOJÍ' : String(Math.round(B.rpm / 10) * 10), x, cy + r * 0.34, Math.max(10, r * 0.2), B.rpm < 50 ? '#9aa6ad' : '#fff', 'center', 800);
+  txt('ot/min ×100', x, cy + r * 0.62, Math.max(7, r * 0.12), '#9aa6ad');
+  const wd = Math.round(((G.TW.dir % 360) + 360) % 360);
+  txt('vietor ' + (G.TW.spd * KN).toFixed(0) + ' kn z ' + String(wd).padStart(3, '0') + '°', x, y0 + 8, Math.max(9, r * 0.15), '#cfe6f5');
+}
+
+/** MP Orava: prevodovka (VPRED / N / SPÄŤ), výkon, uhol kormidla */
+function shipPanel(x0: number, cy: number, w: number, rowH: number) {
+  c2.fillStyle = 'rgba(8,14,18,.85)';
+  c2.fillRect(x0, cy - rowH * 1.6, w, rowH * 3.2);
+  c2.strokeStyle = '#4a545c';
+  c2.lineWidth = 2;
+  c2.strokeRect(x0, cy - rowH * 1.6, w, rowH * 3.2);
+  const bx = x0 + 8, bw = w - 16, fs = Math.max(8, rowH * 0.36);
+  // prevodovka: tri polia, zvolené svieti
+  const yg = cy - rowH * 1.15;
+  txt('PREVODOVKA', bx, yg, fs, '#cfd6da', 'left', 700);
+  const st = B.anchored ? 'KOTVA' : B.moor?.tied ? 'MÓLO' : '';
+  if (st) txt(st, bx + bw, yg, fs * 0.95, '#ffd23f', 'right', 700);
+  const cells: [number, string, string][] = [[1, 'VPRED', '#7dff9a'], [0, 'N', '#ffd23f'], [-1, 'SPÄŤ', '#ff8a78']];
+  const cw = bw / 3, ry = yg + rowH * 0.32;
+  cells.forEach(([g, n, col], i) => {
+    const on = B.gear === g, cx = bx + cw * i;
+    c2.fillStyle = on ? col : '#22292e';
+    c2.globalAlpha = on ? 0.9 : 1;
+    c2.fillRect(cx + 2, ry, cw - 4, rowH * 0.62);
+    c2.globalAlpha = 1;
+    txt(n, cx + cw / 2, ry + rowH * 0.31, fs, on ? '#0b1114' : '#9aa6ad', 'center', 800);
+  });
+  // výkon
+  const yp = cy + rowH * 0.45;
+  txt('VÝKON', bx, yp - rowH * 0.36, fs, '#cfd6da', 'left', 700);
+  txt(Math.round(B.lever * 100) + ' %', bx + bw, yp - rowH * 0.36, fs, '#ffd23f', 'right', 700);
+  c2.fillStyle = '#22292e';
+  c2.fillRect(bx, yp, bw, rowH * 0.3);
+  c2.fillStyle = '#ffd23f';
+  c2.fillRect(bx, yp, bw * B.lever, rowH * 0.3);
+  // kormidlo: −35° … +35°
+  const yr = cy + rowH * 1.25, deg = (B.rud * 180) / Math.PI;
+  c2.fillStyle = '#22292e';
+  c2.fillRect(bx, yr - rowH * 0.12, bw, rowH * 0.24);
+  c2.fillStyle = '#9fd8ff';
+  const p = clamp(0.5 + deg / 70, 0, 1);
+  c2.fillRect(bx + bw * Math.min(0.5, p), yr - rowH * 0.12, bw * Math.abs(p - 0.5), rowH * 0.24);
+  c2.fillStyle = '#fff';
+  c2.fillRect(bx + bw / 2 - 1, yr - rowH * 0.2, 2, rowH * 0.4);
+}
+
+/** MP Orava: páka výkonu 0–100 % */
+function powerSlider(s: { x: number; w: number; y0: number; y1: number }) {
+  const H = s.y1 - s.y0, yy = s.y1 - H * B.lever;
+  c2.fillStyle = 'rgba(0,0,0,.4)';
+  c2.fillRect(s.x - s.w / 2, s.y0, s.w, H);
+  c2.fillStyle = 'rgba(255,210,63,.3)';
+  c2.fillRect(s.x - s.w / 2, yy, s.w, s.y1 - yy);
+  c2.fillStyle = '#e8eef1';
+  c2.fillRect(s.x - s.w / 2 - 4, yy - 5, s.w + 8, 10);
+  txt('VÝKON', s.x, s.y0 - 26, 11, '#e8eef1', 'center', 700);
+  txt(Math.round(B.lever * 100) + '%', s.x, s.y0 - 12, 10, '#b8c4ca');
+}
+/** MP Orava: páka prevodovky – tri polohy */
+function gearSlider(s: { x: number; w: number; y0: number; y1: number }) {
+  const H = s.y1 - s.y0;
+  c2.fillStyle = 'rgba(0,0,0,.4)';
+  c2.fillRect(s.x - s.w / 2, s.y0, s.w, H);
+  const pos: [number, string, string][] = [[1, 'V', '#7dff9a'], [0, 'N', '#ffd23f'], [-1, 'S', '#ff8a78']];
+  pos.forEach(([g, n, col], i) => {
+    const yc = s.y0 + H * (i + 0.5) / 3, on = B.gear === g;
+    if (on) { c2.fillStyle = col; c2.globalAlpha = 0.3; c2.fillRect(s.x - s.w / 2, s.y0 + (H * i) / 3, s.w, H / 3); c2.globalAlpha = 1; }
+    txt(n, s.x, yc, on ? 16 : 13, on ? col : 'rgba(255,255,255,.5)', 'center', 800);
+  });
+  const yy = s.y0 + H * ([1, 0, -1].indexOf(B.gear) + 0.5) / 3;
+  c2.strokeStyle = '#e8eef1';
+  c2.lineWidth = 3;
+  c2.strokeRect(s.x - s.w / 2 - 3, yy - H / 6 + 3, s.w + 6, H / 3 - 6);
+  txt('SMER', s.x, s.y0 - 26, 11, '#e8eef1', 'center', 700);
+  txt(B.gear > 0 ? 'vpred' : B.gear < 0 ? 'späť' : 'neutrál', s.x, s.y0 - 12, 10, '#b8c4ca');
 }
 
 /** páka plynu: hore vpred, pásmo N = neutrál, celkom dole spätný chod */

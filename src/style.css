@@ -19,6 +19,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .btn.mb.resume b{font-size:18px}
 .btn.mb.quality{border-color:rgba(255,255,255,.35)}
 .btn.mb.update{border-color:#7dd3ff;background:rgba(8,30,50,.9)}
+.btn.mb.tourm{border-color:#9fd8ff;background:rgba(8,28,44,.9)}
 #menu .ver{flex-basis:100%;text-align:center;font:500 11px system-ui,sans-serif;color:rgba(255,255,255,.55)}
 .btn.mb.exit{border-color:#ff8a78;min-width:0;justify-content:center}
 @media (max-height:450px){#menu{gap:5px}.btn.mode{min-height:30px;padding:5px 12px}.btn.mb{min-width:0;max-width:none;flex:1 1 0;padding:6px 8px;font-size:12px}.btn.mb span{display:none}#msg.box{top:16%}}

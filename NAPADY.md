@@ -7,16 +7,13 @@ prejsť a pripomenúť tie, ktoré sa k fáze hodia. Hotové body sa presúvajú
 - **Most pri Námestove chýba** – vymodelovať čo najrealistickejšie (podľa ortofota, výšky z DMP, fotografií).
 - **Krajší model stromov** (smreky, borovice, listnáče) a **krajší model kormidelníka** (jednoplachetnica).
 
-- **Android: výhliadková plavba sa nedá spustiť klávesom J** – na telefóne slúži tlačidlo „Výhliadková plavba“ (hore, len keď MP Orava stojí priviazaná v Prístave č. 1).
-  Treba ho zviditeľniť: výhliadková plavba aj ako voľba priamo v menu (misia), v nápovede tlačidlo namiesto klávesu.
-
 ### Ovládanie a prístroje podľa lode (návrh používateľa)
 Každá loď má vlastné ovládanie a prístroje podľa pohonu, plachiet a vybavenia:
 - **Plachetnica 8 m:** koleso kormidla, šoty hlavnej a kosatky/spinakra, pomocný motor (páka); prístroje rýchlosť, vietor, hĺbka, kompas, náklon.
-- **Kajutová 6 m a jednoplachetnica:** kormidelná páka (tiller) namiesto kolesa; jednoplachetnica navyše vysedávanie a mečová doska.
+- **Kajutová 6 m a jednoplachetnica:** ~~kormidelná páka (tiller)~~ hotové; jednoplachetnica navyše mečová doska.
 - **TP52:** koleso, šoty, genaker, regatové prístroje (VMG, rýchlosť proti poláre, čas a vzdialenosť k štartovej čiare, smer k bóji).
-- **Motorový čln:** volant, plynová páka so spiatočkou, otáčkomer, trim motora (kĺzanie), palivo.
-- **MP Orava:** kormidlovňa – dve plynové páky (dva motory, dá sa točiť na mieste), ukazovateľ uhla kormidla, otáčkomery, radar/mapa, tlačidlo sirény.
+- **Motorový čln:** ~~volant, otáčkomer~~ hotové; ešte trim motora (kĺzanie), palivo.
+- **MP Orava:** jeden motor (zachovať). ~~páka výkonu + páka smeru (prevodovka), otáčkomer, uhol kormidla~~ hotové; ešte radar/mapa v kormidlovni, tlačidlo sirény.
 Riešenie: rozloženie ovládania a prístrojov ako konfigurácia pre každý typ lode (HUD + dotykové ovládanie + klávesy).
 
 ### Pirátska loď – easter egg (návrh používateľa)
@@ -49,6 +46,7 @@ Riešenie: rozloženie ovládania a prístrojov ako konfigurácia pre každý ty
 - Počasie a denná doba, nastavenia kvality, ukladanie rekordov.
 
 ## Hotovo
+- (0.1.22) Prístroje podľa lode: otáčkomer pre motorové lode (MP Orava, motorový čln), MP Orava má páku VÝKONU a páku SMERU (prevodovka VPRED / N / SPÄŤ, prerádza sa len pri malom výkone) a panel s prevodovkou, výkonom a uhlom kormidla; kormidelná páka na jednoplachetnici a kajutovej, volant na motorovom člne. Výhliadková plavba ako voľba v menu (Android bez klávesu J).
 - (0.1.20) Nový zvuk zo skutočných nahrávok (Freesound CC0): šplechot o trup, vlna pri prove, laná a plachty, vietor slabý/silný, hrkotanie lanovia, trepotanie, motory (čln, diesel, MP Orava), vŕzganie lana pri móle, kotevná reťaz, siréna, klaksón na štarte regaty.
 - (0.1.20) Kvalita obrazu v menu (Ostrosť / Vyvážená / Plynulosť), rozlíšenie už neklesá pod rozlíšenie obrazovky (Vyvážená), vyhladzovanie hrán FXAA na telefóne.
 - (0.1.18) MP Orava prerobená podľa fotografií (modré dno, nápis MP-ORAVA, salón s radom okien, horná paluba s lavicami a záchrannými kruhmi, kormidlovňa so stožiarom), slovenská vlajka so štátnym znakom, funkčný pohľad z kormidlovne.

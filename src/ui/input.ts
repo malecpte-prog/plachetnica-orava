@@ -1,5 +1,5 @@
 import { clamp } from '../core/math';
-import { B, G, WINDS, WNAME, dropAnchor, fleet, setActive, type Boat } from '../game/state';
+import { B, G, WINDS, WNAME, dropAnchor, fleet, setActive, type Boat, idleLever } from '../game/state';
 import { DEFS, MENU, hasSpi, spiName, type BoatType } from '../game/boats';
 import { cancelRegatta, reg, regattaStart } from '../game/regatta';
 import { audioInit, beep, chain, horn, setMuted } from './audio';
@@ -46,6 +46,7 @@ function setSheet(s: Slider, y: number) {
   const v = clamp((s.y1 - y) / (s.y1 - s.y0), 0, 1);
   if (s.k === 'main') B.main = v;
   else if (s.k === 'head') B.head = v;
+  else if (s.k === 'gear') { const g = v > 0.67 ? 1 : v < 0.33 ? -1 : 0; if (g !== B.gear) setGear(g); return; }
   else { B.lever = v; return; }
   if (G.autoTrim) {
     G.autoTrim = false;
@@ -61,7 +62,7 @@ const HELP: Record<string, string> = {
   runabout: 'Motorový čln\nStojíš pri móle. „Odraziť“ (H) odviaže čln.\nĽavý palec: volant (drží polohu). Pravý okraj: páka plynu – hore vpred, celkom dole spätný chod, N = neutrál (W/S).\nAž pri vyššom plyne sa čln dostane do kĺzania.',
   dinghy: 'Okruhová jednoplachetnica\n„Odraziť“ (H) od mola a vytiahni plachtu (L).\nPravý okraj: HLAVNÁ šota a VYSEDÁVANIE – čím vyššie, tým viac sa kormidelník vykloní cez bok.\nUdržuj loď rovno: pri náraze vetra povoľ šotu alebo viac vysedávaj. Prevrátenú loď postavíš tlačidlom „Vzpriamiť“ (V).',
   cabin: 'Malá kajutová plachetnica 6 m\n„Odraziť“ (H) od mola a vytiahni plachty (L). Motor nemá – z prístavu vyplávaš pod plachtami.\nĽavý palec: koleso kormidla. Pravý okraj: šoty hlavnej a kosatky.',
-  orava: 'MP Orava – výletná loď 26 m\nStojí priviazaná v Prístave č. 1. „Výhliadková plavba“ (J) spustí okruh na Slanický ostrov a späť.\n„Odraziť“ (H) odviaže loď. Pravý okraj: páka plynu (W/S), ľavý palec: kormidlo. Loď je ťažká – rozbieha sa a zastavuje pomaly, vietor ju tlačí do boku.\nPristávanie: pod 1 uzol bokom k mólu a „Priraziť“ (H).',
+  orava: 'MP Orava – výletná loď 26 m, jeden motor\nStojí priviazaná v Prístave č. 1. Tlačidlo „Výhliadková plavba“ (v menu aj na lište) spustí okruh na Slanický ostrov a späť.\n„Odraziť“ (H) odviaže loď. Pravý okraj: páka SMERU (prevodovka VPRED / N / SPÄŤ, E/Q) a páka VÝKONU (W/S). Prerádzaj len pri malom výkone. Ľavý palec: kormidlo.\nLoď je ťažká – rozbieha sa a zastavuje pomaly. Pristávanie: pod 1 uzol bokom k mólu a „Priraziť“ (H).',
   tp52: 'TP52 – pretekárska plachetnica 15,85 m\nZdvihni kotvu (K) a vytiahni plachty (L). Motor nemá.\nKosatka ⇄ genaker (medzerník) – genaker len s vetrom zboku a zozadu. Je rýchla, ale otáča sa pomalšie.\nPonor 3,3 m – pozor na plytčiny pri brehu.',
 };
 /** výber lode v úvodnom menu: voľná plavba = nastúpi na loď na kotvisku, regata = loď na štarte */
@@ -87,6 +88,16 @@ export function chooseBoat(t: BoatType) {
   } else say(HELP[t] ?? DEFS[t].name, 9, true);
   fsAuto = true;
   lastBtn = '';
+}
+/** menu → výhliadková plavba: nastúpi na MP Orava (voľná plavba) a ak stojí v Prístave č. 1, plavba začne */
+function menuTour() {
+  if (G.state !== 'title') return;
+  setMode('free');
+  if (!(G.paused && B.type === 'orava')) chooseBoat('orava');
+  else resumeGame();
+  if (tour.on) return;
+  if (canStartTour()) startTour();
+  else say('Výhliadková plavba začína v Prístave č. 1.\nDopláv tam s MP Orava, priraz k mólu (H) a stlač tlačidlo „Výhliadková plavba“.', 7, true);
 }
 /** ukončí rozbehnutú plavbu: regata sa zruší, loď ostane zakotvená (alebo priviazaná) tam, kde je */
 function endGame() {
@@ -163,6 +174,12 @@ function buildMenu() {
     boatBtns.push([t, el]);
     m.appendChild(el);
   }
+  // výhliadková plavba ako samostatná voľba (na telefóne nie je klávesnica)
+  const tb = document.createElement('button');
+  tb.className = 'btn mb tourm';
+  tb.innerHTML = '<b>Výhliadková plavba</b><span>MP Orava · Prístav č. 1 → Slanický ostrov a späť</span>';
+  tb.addEventListener('click', (e) => { e.stopPropagation(); menuTour(); });
+  m.appendChild(tb);
   if (canExit()) {
     const ex = document.createElement('button');
     ex.className = 'btn mb exit';
@@ -260,7 +277,7 @@ export function toggleMoor() {
     B.moor = null;
     B.u = 0;
     B.v = Math.abs(p) * Math.sign((ox / ol) * sd[0] + (oz / ol) * sd[1]);
-    B.lever = 0.2;
+    B.lever = idleLever(B);
     if (B.type === 'orava') horn(); else beep(450, 0.1, 0.08);
     say('Laná sú dole, posádka odstrčila loď od mola.' + (B.def.sails ? ' Vytiahni plachty (L) alebo motor (E).' : ' Pridaj plyn.'), 3);
   } else {
@@ -379,6 +396,15 @@ export function setMotor(m: number) {
   B.motor = clamp(m, -1, 2);
   $('motor').textContent = MOTOR_TXT[B.motor];
   $('motor').classList.toggle('hot', B.motor !== 0);
+}
+/** MP Orava: páka prevodovky; preradiť sa dá len pri nízkom výkone (inak by trpela prevodovka) */
+export function setGear(g: number) {
+  g = clamp(g, -1, 1);
+  if (g === B.gear) return;
+  if (B.lever > 0.25) { say('Najprv uber výkon (pod 25 %), potom preraď.', 2.5); beep(220, 0.15, 0.08); return; }
+  B.gear = g;
+  beep(g === 0 ? 260 : 330, 0.07, 0.08);
+  say('Prevodovka: ' + (g > 0 ? 'VPRED' : g < 0 ? 'SPÄŤ' : 'NEUTRÁL'), 1.5);
 }
 /** tlačidlo: vyp → pomaly → vpred → späť → vyp */
 export function cycleMotor() {
@@ -519,8 +545,8 @@ export function initInput(ov: HTMLCanvasElement): void {
     if (e.code === 'Space') { e.preventDefault(); sailChange(); }
     if (e.code === 'KeyT') toggleTrim();
     if (e.code === 'KeyL') toggleSails();
-    if (e.code === 'KeyE') setMotor(B.motor + 1);
-    if (e.code === 'KeyQ') setMotor(B.motor - 1);
+    if (e.code === 'KeyE') { if (B.type === 'orava') setGear(B.gear + 1); else setMotor(B.motor + 1); }
+    if (e.code === 'KeyQ') { if (B.type === 'orava') setGear(B.gear - 1); else setMotor(B.motor - 1); }
     if (e.code === 'KeyX') B.rudTarget = 0;
     if (e.code === 'KeyC') cycleCam();
     if (e.code === 'KeyM') toggleSnd();
