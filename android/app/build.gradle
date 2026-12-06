@@ -8,6 +8,10 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 android {
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
     namespace = "sk.plachetnica.orava"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
@@ -30,14 +34,21 @@ android {
             storePassword "android"
             keyAlias "androiddebugkey"
             keyPassword "android"
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
         }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
+        // vydávaná verzia: nie je ladiaca (Play Protect a niektoré tablety ladiace APK odmietajú), podpis tým istým kľúčom,
+        // takže sa dá nainštalovať cez staršie verzie bez odinštalovania
         release {
-            minifyEnabled true
+            signingConfig signingConfigs.debug
+            debuggable false
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

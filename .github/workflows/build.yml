@@ -59,13 +59,13 @@ jobs:
           APP_VERSION: ${{ needs.version.outputs.name }}
         run: npm run build && npx cap sync android
       # Android SDK je na runneri ubuntu-latest predinštalované (ANDROID_HOME); chýbajúcu platformu si Gradle stiahne sám.
-      - name: Gradle assembleDebug
+      - name: Gradle assembleRelease
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon -PappVersionCode=${{ needs.version.outputs.code }} -PappVersionName=${{ needs.version.outputs.name }}
+        run: ./gradlew assembleRelease --no-daemon -PappVersionCode=${{ needs.version.outputs.code }} -PappVersionName=${{ needs.version.outputs.name }}
       - name: Premenovanie APK
         run: |
           mkdir -p out
-          cp android/app/build/outputs/apk/debug/app-debug.apk "out/Plachetnica-Orava-${{ needs.version.outputs.name }}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "out/Plachetnica-Orava-${{ needs.version.outputs.name }}.apk"
       - uses: actions/upload-artifact@v5
         with:
           name: Plachetnica-Orava-Android-${{ needs.version.outputs.name }}
