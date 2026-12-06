@@ -2,12 +2,14 @@ import { G } from '../game/state';
 import { canExit, exitApp } from '../platform/system';
 import { APP_VERSION, checkUpdate, installUpdate } from '../platform/update';
 import { say } from './messages';
+import { openGuide } from './guide';
+import { champ, seriesName } from '../game/champ';
 
 /*
  * Hlavné menu: zobrazí sa hneď po spustení (svet sa ešte nenačítava) a po voľbe „Hlavné menu“ v pauze.
  * Voľba režimu → pri prvom spustení sa načíta priehrada, potom menu daného režimu (výber lode a nastavenia).
  */
-export type Mode = 'career' | 'free' | 'regatta';
+export type Mode = 'career' | 'free' | 'regatta' | 'champ';
 
 const QN: Record<string, string> = { sharp: 'Ostrosť', balanced: 'Vyvážená', smooth: 'Plynulosť' };
 const QI: Record<string, string> = { sharp: 'plné rozlíšenie, môže sa sekať', balanced: 'ostré, šetrí odraz a dohľad', smooth: 'pri sekaní zníži rozlíšenie' };
@@ -45,34 +47,44 @@ function careerLine(): string {
   } catch { return 'peniaze, úlohy, vlastné lode'; }
 }
 
+function champLine(): string {
+  const st = champ.st;
+  if (st && !st.done) return 'pokračovať · ' + seriesName(st) + ' · regata ' + (st.results.length + 1) + '/' + st.races.length;
+  return 'séria regát s bodmi · 3 alebo 5 tratí';
+}
+
 let root: HTMLDivElement | null = null, onPick: ((m: Mode) => void) | null = null, busy = false;
 function build(): HTMLDivElement {
   const d = document.createElement('div');
   d.id = 'mainMenu';
   d.innerHTML = '<div class="mmBox"><h1>Plachetnica: Orava</h1><p class="mmSub">Oravská priehrada · skutočný terén, budovy a stromy z leteckého skenovania</p><div class="mmModes"></div><div class="mmLoad"></div><div class="mmRow"></div><div class="ver"></div></div>';
   const modes = d.querySelector('.mmModes')!;
-  const items: [Mode | 'champ', string, () => string][] = [
+  const items: [Mode, string, () => string][] = [
     ['career', 'Kariéra', careerLine],
     ['free', 'Voľná plavba', () => 'všetky lode, výhliadková plavba, vlastné počasie'],
     ['regatta', 'Regata', () => 'preteky so súpermi okolo bójí'],
-    ['champ', 'Šampionát', () => 'pripravujeme – séria regát s bodovaním'],
+    ['champ', 'Šampionát', champLine],
   ];
   for (const [k, n, info] of items) {
     const b = document.createElement('button');
-    b.className = 'btn mb mmMode' + (k === 'champ' ? ' off' : '');
+    b.className = 'btn mb mmMode';
     b.dataset.mode = k;
     b.innerHTML = '<b></b><span></span>';
     b.querySelector('b')!.textContent = n;
     b.querySelector('span')!.textContent = info();
     b.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (k === 'champ') { say('Šampionát – pripravujeme\nSéria regát na rôznych tratiach s bodovaním a priebežným poradím; neskôr aj na ďalších jazerách.', 5, true); return; }
       if (busy || !onPick) return;
       onPick(k);
     });
     modes.appendChild(b);
   }
   const row = d.querySelector('.mmRow')!;
+  const gb = document.createElement('button');
+  gb.className = 'btn mb quality';
+  gb.innerHTML = '<b>📖 Návod</b><span>prístroje, plachtenie, preteky, kariéra</span>';
+  gb.addEventListener('click', (e) => { e.stopPropagation(); openGuide(); });
+  row.appendChild(gb);
   row.appendChild(qualityButton());
   const ex = exitButton();
   if (ex) row.appendChild(ex);
@@ -106,6 +118,8 @@ export function showMainMenu(pick: (m: Mode) => void): void {
   (root.querySelector('.mmLoad') as HTMLElement).textContent = '';
   const c = root.querySelector('[data-mode="career"] span');
   if (c) c.textContent = careerLine();
+  const ch = root.querySelector('[data-mode="champ"] span');
+  if (ch) ch.textContent = champLine();
   root.style.display = '';
   say('', 0);
 }

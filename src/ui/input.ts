@@ -3,6 +3,8 @@ import { B, G, WINDS, WNAME, dropAnchor, fleet, setActive, type Boat, idleLever 
 import { DEFS, MENU, hasSpi, spiName, type BoatType } from '../game/boats';
 import { cancelRegatta, finishAll, fmtT, reg, regattaStart, setRaceOver, standings } from '../game/regatta';
 import { COURSES, courseById, courseKm, raceSel, saveRaceSel } from '../game/courses';
+import { NAMES, rivalCount } from '../game/regatta';
+import { SERIES, WIND_NAME, champ, champActive, champCourse, champIdx, champNew, champRecord, champSave, champTable, seriesName } from '../game/champ';
 import { audioInit, beep, chain, horn, setMuted } from './audio';
 import { $ } from './dom';
 import { canExit, exitApp, keepAwake } from '../platform/system';
@@ -18,6 +20,8 @@ import { HARBORS, harborOf } from '../game/harbors';
 import { eggRestore } from '../game/egg';
 import { TIMES, WX, WXSET_NAME, setTime, setWx, type WxSet } from '../game/weather';
 import { exitButton, hideMainMenu, qualityButton, showMainMenu } from './mainMenu';
+import { closeGuide, guideOpen, openGuide } from './guide';
+import { LAY_NAME, cycleLay, navOpt } from '../game/nav';
 
 /** koleso: celý rozsah kormidla zodpovedá 1,5 otáčky kolesa (±270°) */
 export const WHEEL_TURN = Math.PI * 1.5;
@@ -120,13 +124,17 @@ function restoreRaceBoat() {
   Object.assign(raceBoat.b, raceBoat.st);
   raceBoat = null;
   G.windDirBase = 270;
+  if (prevWind >= 0) { G.windLvl = prevWind; G.windBase = WINDS[prevWind]; prevWind = -1; }
 }
+/** šampionát: režim regaty s pevnou sériou tratí */
+let champOn = false, champRec = false, prevWind = -1, champArm = false;
 /** režim Regata: zvolená loď rovno na štarte zvolenej trate */
 function startRace() {
   audioInit();
   keepAwake();
   closeResults();
-  const t = raceSel.boat as BoatType, c = courseById(raceSel.course);
+  const cst = champOn && champActive() ? champ.st! : null;
+  const t = (cst ? cst.boat : raceSel.boat) as BoatType, c = cst ? champCourse() : courseById(raceSel.course);
   const b = fleet.find((x) => x.type === t && DEFS[t].sails) ?? fleet.find((x) => x.type === 'yacht')!;
   if (reg.on) cancelRegatta(true);
   restoreRaceBoat();
@@ -134,14 +142,20 @@ function startRace() {
   playMode = 'regatta';
   G.mode = 'regatta';
   setActive(b);
-  if (!regattaStart(c)) { restoreRaceBoat(); return; }
+  if (cst) {
+    if (prevWind < 0) prevWind = G.windLvl;
+    G.windLvl = cst.winds[champIdx()];
+    G.windBase = WINDS[G.windLvl];
+  }
+  champRec = false;
+  if (!regattaStart(c, cst ? cst.names : null)) { restoreRaceBoat(); return; }
   G.paused = false;
   G.state = 'sail';
   G.st = 0;
   audioVisibility(false);
   $('menu').style.display = 'none';
   const legs = reg.names.slice(0, -1).join(' → ');
-  say('Regata · ' + c.name + ' · ' + DEFS[b.type].name + ' · ' + reg.racers.length + ' lode\nŠtart o 30 s: drž sa pod štartovou čiarou (medzi dvoma bójami), prejdi ju až po signále.\nTrať: ' + legs + ' → cieľ (štartová čiara).\nPrednosť: ľavobok ustupuje pravoboku, návetrná loď záveternej. Kto spôsobí dotyk, otočí sa o 360°.', 12, true);
+  say((cst ? seriesName(cst) + ' · regata ' + (champIdx() + 1) + '/' + cst.races.length + ' · ' + WIND_NAME[G.windLvl] + '\n' : '') + 'Regata · ' + c.name + ' · ' + DEFS[b.type].name + ' · ' + reg.racers.length + ' lode\nŠtart o 30 s: drž sa pod štartovou čiarou (medzi dvoma bójami), prejdi ju až po signále.\nTrať: ' + legs + ' → cieľ (štartová čiara).\nPrednosť: ľavobok ustupuje pravoboku, návetrná loď záveternej. Kto spôsobí dotyk, otočí sa o 360°.', 12, true);
   fsAuto = true;
   lastBtn = '';
   refreshButtons();
@@ -158,12 +172,19 @@ function showResults() {
   const c = reg.course, st = standings(), win = st[0]?.fin || 0, me = reg.me!;
   const pos = st.indexOf(me) + 1;
   p.innerHTML = '';
+  p.className = champOn && champ.st ? 'wide' : '';
+  const cols = document.createElement('div');
+  cols.className = 'rrCols';
+  const col1 = document.createElement('div');
+  col1.className = 'rrCol';
+  cols.appendChild(col1);
+  p.appendChild(cols);
   const h = document.createElement('div');
   h.className = 'rrHead';
   h.innerHTML = '<b></b><span></span>';
   h.querySelector('b')!.textContent = me.dnf ? 'Preteky nedokončené' : pos === 1 ? '🏆 Víťazstvo!' : pos + '. miesto';
   h.querySelector('span')!.textContent = (c ? c.name + ' · ' : '') + B.def.name + (reg.best ? ' · rekord trate ' + fmtT(reg.best) + (reg.record ? ' (nový!)' : '') : '');
-  p.appendChild(h);
+  col1.appendChild(h);
   const tb = document.createElement('table');
   tb.innerHTML = '<tr><th>#</th><th>Loď</th><th>Čas</th><th>Strata</th><th></th></tr>';
   st.forEach((r, i) => {
@@ -174,15 +195,54 @@ function showResults() {
     for (const t of cells) { const td = document.createElement('td'); td.textContent = t; tr.appendChild(td); }
     tb.appendChild(tr);
   });
-  p.appendChild(tb);
+  col1.appendChild(tb);
   const row = document.createElement('div');
   row.className = 'rrRow';
-  row.appendChild(mbtn('↺ Reštart', 'rovnaká trať a loď', () => startRace(), 'resume'));
-  row.appendChild(mbtn('← Návrat', 'výber lode a trate', () => raceToSetup(), 'quality'));
+  if (champOn && champ.st) {
+    if (!champRec && champActive()) { champRecord(st.map((r) => ({ name: r.name, time: r.fin, dnf: !!r.dnf }))); champRec = true; }
+    const cs = champ.st, tab = champTable(cs), mine = tab.findIndex((r) => r.name === 'Ty') + 1;
+    const ch = document.createElement('div');
+    ch.className = 'rrHead';
+    ch.innerHTML = '<b></b><span></span>';
+    ch.querySelector('b')!.textContent = cs.done ? (mine === 1 ? '🏆 Šampión – ' + seriesName(cs) + '!' : 'Celkovo ' + mine + '. miesto') : 'Priebežné poradie';
+    ch.querySelector('span')!.textContent = seriesName(cs) + ' · po ' + cs.results.length + '. z ' + cs.races.length + ' regát · najmenej bodov vyhráva';
+    const col2 = document.createElement('div');
+    col2.className = 'rrCol';
+    col2.appendChild(ch);
+    col2.appendChild(champTableEl(cs));
+    cols.appendChild(col2);
+    if (!cs.done) {
+      const nc = courseById(cs.races[cs.results.length]);
+      row.appendChild(mbtn('Ďalšia regata ▶', (cs.results.length + 1) + '/' + cs.races.length + ' · ' + nc.name + ' · ' + WIND_NAME[cs.winds[cs.results.length]], () => startRace(), 'resume'));
+      row.appendChild(mbtn('← Šampionát', 'pokračovať neskôr', () => raceToSetup(), 'quality'));
+    } else {
+      row.appendChild(mbtn('Nový šampionát', 'výber lode a série', () => raceToSetup(), 'resume'));
+      row.appendChild(mbtn('Hlavné menu', 'iný režim', () => toMainMenu(), 'quality'));
+    }
+  } else {
+    row.appendChild(mbtn('↺ Reštart', 'rovnaká trať a loď', () => startRace(), 'resume'));
+    row.appendChild(mbtn('← Návrat', 'výber lode a trate', () => raceToSetup(), 'quality'));
+  }
   p.appendChild(row);
   p.style.display = '';
   lastBtn = '';
   refreshButtons();
+}
+/** tabuľka bodov šampionátu */
+function champTableEl(cs: NonNullable<typeof champ.st>): HTMLTableElement {
+  const tb = document.createElement('table');
+  const hdr = document.createElement('tr');
+  for (const h of ['#', 'Loď', ...cs.races.map((_, i) => 'R' + (i + 1)), 'Body']) { const th = document.createElement('th'); th.textContent = h; hdr.appendChild(th); }
+  tb.appendChild(hdr);
+  champTable(cs).forEach((r, i) => {
+    const tr = document.createElement('tr');
+    if (r.name === 'Ty') tr.className = 'me';
+    const cells = [String(i + 1), r.name, ...cs.races.map((_, k) => (k < r.per.length ? String(r.per[k]) : '·')), String(r.pts)];
+    for (const c of cells) { const td = document.createElement('td'); td.textContent = c; tr.appendChild(td); }
+    tb.appendChild(tr);
+  });
+  tb.className = 'champ';
+  return tb;
 }
 function closeResults() { const p = document.getElementById('raceRes'); if (p) p.style.display = 'none'; }
 /** z pretekov späť na výber lode a trate */
@@ -191,7 +251,7 @@ function raceToSetup() {
   if (reg.on) cancelRegatta(true);
   restoreRaceBoat();
   playMode = null;
-  openSetup('regatta');
+  openSetup(champOn ? 'champ' : 'regatta');
 }
 /** po dojazde hráča: súperov netreba čakať */
 function skipRace() {
@@ -273,12 +333,17 @@ function cycleWind() {
   $('wind').textContent = 'Vietor ' + WNAME[G.windLvl];
 }
 /** nastavenia voľnej plavby a regaty: počasie, čas, vietor (uložia sa) */
-function settings(m: HTMLElement) {
+function settings(m: HTMLElement, wind = true) {
   const WXS: WxSet[] = ['auto', 'clear', 'cloudy', 'fog', 'storm'];
   const ti = () => Math.max(0, TIMES.findIndex((t) => t[0] === WX.timeSet));
   m.appendChild(mbtn('Počasie: ' + WXSET_NAME[WX.set], WX.set === 'auto' ? 'strieda sa, búrku ohlási rádio' : 'stále rovnaké', () => { setWx(WXS[(WXS.indexOf(WX.set) + 1) % WXS.length]); renderMenu(); }, 'quality'));
   m.appendChild(mbtn('Čas: ' + TIMES[ti()][1], WX.timeSet < 0 ? 'deň plynie (hodina = 2 min)' : 'slnko stojí', () => { setTime(TIMES[(ti() + 1) % TIMES.length][0]); renderMenu(); }, 'quality'));
-  m.appendChild(mbtn('Vietor: ' + WNAME[G.windLvl], 'základná sila vetra (búrka a hmla ju menia)', () => { cycleWind(); renderMenu(); }, 'quality'));
+  if (wind) m.appendChild(mbtn('Vietor: ' + WNAME[G.windLvl], 'základná sila vetra (búrka a hmla ju menia)', () => { cycleWind(); renderMenu(); }, 'quality'));
+}
+/** pauza: návod a zobrazenie layline */
+function helpBtns(m: HTMLElement, ch: string) {
+  m.appendChild(mbtn('📖 Návod', 'prístroje, plachtenie, preteky, kariéra', () => openGuide(ch), 'quality'));
+  m.appendChild(mbtn('Layline: ' + LAY_NAME[navOpt.lay], 'čiary pre obrat k cieľu', () => { cycleLay(); renderMenu(); }, 'quality'));
 }
 /** tlačidlá lodí podľa režimu */
 function boats(m: HTMLElement) {
@@ -311,11 +376,12 @@ function renderMenu() {
     setHead('Pauza · ' + MODE_NAME[G.mode], car ? careerStatus() : 'Esc = späť do hry');
     m.appendChild(mbtn('▶ Pokračovať', 'späť do hry (Esc)', () => resumeGame(), 'resume'));
     if (G.mode === 'regatta') {
-      setHead('Pauza · Regata', (reg.course ? reg.course.name + ' · ' : '') + B.def.name + ' · ' + fmtT(reg.t));
-      m.appendChild(mbtn('↺ Reštart', 'znova od štartu', () => startRace()));
+      setHead('Pauza · ' + (champOn && champ.st ? seriesName(champ.st) + ' ' + (champIdx() + 1) + '/' + champ.st.races.length : 'Regata'), (reg.course ? reg.course.name + ' · ' : '') + B.def.name + ' · ' + fmtT(reg.t));
+      if (!champOn) m.appendChild(mbtn('↺ Reštart', 'znova od štartu', () => startRace()));
       m.appendChild(mbtn(reg.done ? 'Výsledky' : 'Vzdať preteky', reg.done ? 'súperov netreba čakať' : 'výsledky bez tvojho času', () => { if (reg.done) skipRace(); else { finishAll(true); showResults(); } }));
-      m.appendChild(mbtn('← Výber trate', 'iná loď alebo trať', () => raceToSetup()));
+      m.appendChild(champOn ? mbtn('← Šampionát', 'táto regata sa nezapočíta – jazdí sa znova', () => raceToSetup()) : mbtn('← Výber trate', 'iná loď alebo trať', () => raceToSetup()));
       brk();
+      helpBtns(m, 'preteky');
       m.appendChild(qualityButton());
       m.appendChild(mbtn('Hlavné menu', 'ukončí preteky', () => toMainMenu(), 'quality'));
       return;
@@ -326,13 +392,14 @@ function renderMenu() {
     if (!car) settings(m);
     else { const d = document.createElement('div'); d.className = 'mnote'; d.textContent = 'V kariére sa počasie, čas a vietor menia samy (búrku ohlási rádio).'; m.appendChild(d); }
     brk();
+    helpBtns(m, car ? 'kariera' : 'pristroje');
     m.appendChild(qualityButton());
     m.appendChild(mbtn('Hlavné menu', 'ukončí plavbu (kariéra sa uloží)', () => toMainMenu(), 'quality'));
     const ex = exitButton();
     if (ex) m.appendChild(ex);
     return;
   }
-  if (G.mode === 'regatta') { raceSetup(m, setHead, brk); return; }
+  if (G.mode === 'regatta') { if (champOn) champSetup(m, setHead, brk); else raceSetup(m, setHead, brk); return; }
   setHead((view === 'boats' ? 'Zmeniť loď · ' : '') + MODE_NAME[G.mode], car ? (hasSave() ? careerStatus() : 'Nová kariéra: jednoplachetnica a ' + CAR.money + ' €') : MODE_INFO[G.mode]);
   if (view === 'boats') m.appendChild(mbtn('← Späť', 'do pauzy', () => { view = 'pause'; renderMenu(); }, 'quality'));
   boats(m);
@@ -380,10 +447,58 @@ function raceSetup(m: HTMLElement, setHead: (t: string, i: string) => void, brk:
   m.appendChild(mbtn('▶ Štart', c.name + ' · ' + DEFS[raceSel.boat as BoatType].name, () => startRace(), 'resume'));
   m.appendChild(mbtn('← Hlavné menu', 'iný režim', () => toMainMenu(), 'quality'));
 }
+/** menu šampionátu: pokračovať v rozbehnutom, alebo nový (loď, dĺžka série) */
+function champSetup(m: HTMLElement, setHead: (t: string, i: string) => void, brk: () => void) {
+  const cs = champ.st;
+  const note = (t: string) => { const d = document.createElement('div'); d.className = 'mnote'; d.textContent = t; m.appendChild(d); };
+  const sec = (t: string) => { const d = document.createElement('div'); d.className = 'msec'; d.textContent = t; m.appendChild(d); };
+  if (cs && !cs.done) {
+    const k = champIdx(), c = champCourse();
+    setHead('Šampionát · ' + seriesName(cs), DEFS[cs.boat].name + ' · regata ' + (k + 1) + ' z ' + cs.races.length + ' · body za poradie, najmenej vyhráva');
+    if (cs.results.length) { const w = document.createElement('div'); w.className = 'mtab'; w.appendChild(champTableEl(cs)); m.appendChild(w); }
+    m.appendChild(mbtn('▶ Regata ' + (k + 1) + '/' + cs.races.length + ': ' + c.name, c.info + ' · ' + WIND_NAME[cs.winds[k]], () => startRace(), 'resume'));
+    brk();
+    settings(m, false);
+    brk();
+    m.appendChild(mbtn(champArm ? 'Naozaj? Klikni znova' : 'Zrušiť šampionát', 'body sa stratia', () => {
+      if (!champArm) { champArm = true; renderMenu(); return; }
+      champArm = false; champ.st = null; champSave(); renderMenu();
+    }, 'carnew'));
+    m.appendChild(mbtn('← Hlavné menu', 'pokračovať môžeš neskôr', () => toMainMenu(), 'quality'));
+    return;
+  }
+  const S = SERIES[champ.len];
+  setHead('Šampionát', 'Séria regát proti tým istým súperom · 1. miesto = 1 bod, najmenej bodov vyhráva' + (cs?.done ? ' · minule: ' + (champTable(cs).findIndex((r) => r.name === 'Ty') + 1) + '. miesto' : ''));
+  sec('Loď');
+  for (const t of MENU.filter((x) => DEFS[x].sails)) {
+    const d = DEFS[t];
+    const el = mbtn(d.name, d.ready ? d.info : 'pripravujeme', () => { raceSel.boat = t; saveRaceSel(); renderMenu(); }, d.ready ? '' : 'off');
+    if (raceSel.boat === t) el.classList.add('cur');
+    m.appendChild(el);
+  }
+  brk();
+  sec('Séria');
+  for (const n of [3, 5]) {
+    const se = SERIES[n];
+    const el = mbtn(se.name + ' · ' + n + ' regát' + (n === 3 ? 'y' : ''), se.races.map((r, i) => courseById(r).name + ' (' + WIND_NAME[se.winds[i]].split(' ')[0] + ')').join(' → '), () => { champ.len = n; champSave(); renderMenu(); }, 'course');
+    if (champ.len === n) el.classList.add('cur');
+    m.appendChild(el);
+  }
+  brk();
+  settings(m, false);
+  brk();
+  m.appendChild(mbtn('▶ Štart šampionátu', S.name + ' · ' + DEFS[raceSel.boat as BoatType].name, () => {
+    champNew(raceSel.boat as BoatType, champ.len, NAMES.slice().sort(() => Math.random() - 0.5).slice(0, rivalCount()));
+    startRace();
+  }, 'resume'));
+  m.appendChild(mbtn('← Hlavné menu', 'iný režim', () => toMainMenu(), 'quality'));
+}
 /** menu režimu (výber lode a nastavenia) – po voľbe v hlavnom menu */
-export function openSetup(mode: 'career' | 'free' | 'regatta') {
+export function openSetup(mode: 'career' | 'free' | 'regatta' | 'champ') {
   hideMainMenu();
-  G.mode = mode;
+  champOn = mode === 'champ';
+  champArm = false;
+  G.mode = mode === 'champ' ? 'regatta' : mode;
   G.state = 'title';
   G.paused = false;
   view = 'setup';
@@ -808,6 +923,7 @@ export function initInput(ov: HTMLCanvasElement): void {
 
   addEventListener('keydown', (e) => {
     if (e.repeat) return;
+    if (guideOpen()) { if (e.code === 'Escape') closeGuide(); return; }
     keys[e.code] = true;
     startTap();
     if (G.state === 'title') {

@@ -3,7 +3,7 @@ import { B, G, fleet } from '../game/state';
 import { reg } from '../game/regatta';
 import { HARBORS, PIERS } from '../game/harbors';
 import { CAR, bonusHarbor, hasLic, job, radio } from '../game/career';
-import { canManual, navTarget, setManual } from '../game/nav';
+import { canManual, layIn, navInfo, navTarget, setManual } from '../game/nav';
 import { windAt, type WindPt } from '../game/wind';
 import { DP, GX0, GZ0, MK, MS, MX, MZ, PLACES, depthAt, maskAt } from '../world/data';
 import { LX0, LX1, LZ0, LZ1, UI, mmRect } from './layout';
@@ -262,6 +262,21 @@ export function drawMap(c2: CanvasRenderingContext2D): void {
     c2.lineWidth = 3;
     c2.beginPath(); c2.arc(sx(tg.x), sy(tg.z), big ? 12 : 8, 0, 7); c2.stroke();
     if (tg.kind === 'manual') { c2.fillStyle = '#ffd23f'; c2.beginPath(); c2.arc(sx(tg.x), sy(tg.z), big ? 4 : 3, 0, 7); c2.fill(); }
+  }
+  // layline k cieľu (zelená = pravobok, červená = ľavobok)
+  const ni = G.state !== 'title' && layIn('map') ? navInfo() : null;
+  if (ni && (ni.leg === 'beat' || ni.leg === 'run') && ni.t.kind !== 'line') {
+    const L = Math.max(ni.dist * 1.5, 300);
+    c2.lineWidth = big ? 2 : 1.5;
+    c2.setLineDash([6, 4]);
+    ni.hdgs.forEach((hh, i) => {
+      c2.strokeStyle = i === 0 ? 'rgba(40,170,70,.95)' : 'rgba(220,60,50,.95)';
+      c2.beginPath();
+      c2.moveTo(sx(ni.t.x), sy(ni.t.z));
+      c2.lineTo(sx(ni.t.x - Math.sin(hh) * L), sy(ni.t.z + Math.cos(hh) * L));
+      c2.stroke();
+    });
+    c2.setLineDash([]);
   }
   if (big && G.state !== 'title' && canManual()) {
     c2.font = '700 13px system-ui,sans-serif';
