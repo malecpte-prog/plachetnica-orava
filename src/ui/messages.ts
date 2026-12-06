@@ -28,7 +28,7 @@ export function msgUpdate(dt: number): void {
 
 export function titleMsg(): void {
   say(
-    'Plachetnica: Oravská priehrada\nSkutočný terén, budovy a stromy z leteckého skenovania. Lode stoja na kotvisku v zálive pri Vtáčom ostrove.\n\nVyber si loď. Na kotve môžeš prestúpiť na inú loď v blízkosti (tlačidlo „Prestúpiť“).',
+    'Plachetnica: Oravská priehrada\nSkutočný terén, budovy a stromy z leteckého skenovania. Lode stoja na kotvisku v zálive pri Vtáčom ostrove.\n\nVyber režim a loď. Na kotve môžeš prestúpiť na inú loď v blízkosti (tlačidlo „Prestúpiť“).',
     0,
     true,
   );

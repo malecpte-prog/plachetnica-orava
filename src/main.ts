@@ -156,7 +156,7 @@ async function main() {
   }
 
   /** ladenie: vzdialenosť kamery (window.orava.dbg.dist) */
-  const dbg: { dist?: number } = {};
+  const dbg: { dist?: number; level?: (l: number) => void } = {};
   let frameDt = 0;
   function render() {
     for (const v of views) v.update();
@@ -172,7 +172,7 @@ async function main() {
       const dist = dbg.dist ?? (G.camMode === 2 ? 70 : B.def.camDist), pt = G.camMode === 2 ? Math.max(0.6, G.camPitch) : G.camPitch, ya = B.hdg + G.camYaw;
       const tgt = add(bp, [0, G.camMode === 2 ? 0 : B.def.camDist * 0.13, 0]);
       let p: V3 = [tgt[0] - Math.sin(ya) * Math.cos(pt) * dist, tgt[1] + Math.sin(pt) * dist, tgt[2] + Math.cos(ya) * Math.cos(pt) * dist];
-      if (!camS) camS = p;
+      if (!camS || Math.hypot(camS[0] - p[0], camS[2] - p[2]) > 300) camS = p; // po presune lode kamera skočí
       else camS = [lerp(camS[0], p[0], 0.12), lerp(camS[1], p[1], 0.12), lerp(camS[2], p[2], 0.12)];
       p = camS;
       p[1] = Math.max(p[1], WL + 1.2, groundH(p[0], p[2]) + 2);
@@ -203,8 +203,8 @@ async function main() {
     pipe.render(
       scene,
       camera,
-      () => sky.update([cam[0], 2 * WL - cam[1], cam[2]], W.time),
-      () => sky.update(cam, W.time),
+      () => { sky.update([cam[0], 2 * WL - cam[1], cam[2]], W.time); trees.apply(true); },
+      () => { sky.update(cam, W.time); trees.apply(false); },
     );
     hud(project);
   }
@@ -213,16 +213,36 @@ async function main() {
   if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, G, ocean: ocean.uniforms, renderer, ground, dbg, trees };
 
   titleMsg();
-  let last = performance.now(), pA = 0, pN = 0, lowQ = false, wasP = false;
+  let last = performance.now(), pA = 0, pN = 0, wasP = false;
+  // automatická kvalita: keď snímky trvajú dlho, postupne znižujeme rozlíšenie, odraz a dohľad
+  const dpr = devicePixelRatio || 1;
+  const LEVELS: { pr: number; refl: number; qK: number; split: number }[] = [
+    { pr: Math.min(dpr, 1.5), refl: 0.5, qK: 1, split: 1.5 },
+    { pr: Math.min(dpr, 1.25), refl: 0.45, qK: 0.85, split: 1.4 },
+    { pr: Math.min(dpr, 1), refl: 0.4, qK: 0.7, split: 1.3 },
+    { pr: Math.min(dpr, 0.85), refl: 0.33, qK: 0.6, split: 1.15 },
+    { pr: Math.min(dpr, 0.7), refl: 0.28, qK: 0.5, split: 1.05 },
+  ];
+  let qLvl = MOBILE ? 1 : 0;
+  const setLevel = (l: number) => {
+    qLvl = l;
+    const L = LEVELS[l];
+    G.qK = L.qK;
+    ground.split = MOBILE ? Math.min(1.25, L.split) : L.split;
+    pipe.setQuality({ pixelRatio: MOBILE ? Math.min(L.pr, 1.5) : L.pr, reflScale: L.refl, msaa: q.msaa });
+    resize();
+  };
+  if (MOBILE) setLevel(1);
+  dbg.level = (l: number) => setLevel(l);
   renderer.setAnimationLoop((now: number) => {
     const rdt = (now - last) / 1000, dt = Math.min(0.05, rdt);
     last = now;
-    // automatické zníženie kvality na slabých zariadeniach
-    if (!lowQ && rdt < 1) {
+    // automatické zníženie kvality: priemer 2 s snímkov nad 21 ms (menej ako ~48 snímkov/s)
+    if (rdt < 0.25) {
       pA += rdt;
       pN++;
-      if (pN >= 90) {
-        if (pA / pN > 0.04) { lowQ = true; G.qK = 0.6; ground.split = Math.min(ground.split, 1.15); pipe.setQuality({ pixelRatio: 1, reflScale: 0.33, msaa: 0 }); resize(); }
+      if (pN >= 120) {
+        if (pA / pN > 0.021 && qLvl < LEVELS.length - 1 && G.st > 3) setLevel(qLvl + 1);
         pA = 0;
         pN = 0;
       }

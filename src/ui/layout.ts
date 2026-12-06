@@ -22,8 +22,9 @@ export const LX0 = -6900, LX1 = 7100, LZ0 = -5200, LZ1 = 4300;
 export function mmRect() {
   const { W, H } = UI, asp = (LZ1 - LZ0) / (LX1 - LX0);
   if (UI.mapBig) {
-    const w = Math.min(W * 0.86, (H - 30) / asp), h = w * asp;
-    return { x: (W - w) / 2, y: (H - h) / 2, w, h };
+    // veľká mapa: celá plocha pod lištou tlačidiel
+    const top = 50, w = W - 16, h = H - top - 8;
+    return { x: 8, y: top, w, h };
   }
   const w = clamp(W * 0.24, 140, 260), h = w * asp;
   return { x: W - w - 8, y: 8, w, h };

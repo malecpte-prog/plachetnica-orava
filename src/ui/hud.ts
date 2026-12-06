@@ -1,38 +1,17 @@
 import { clamp, wrapA } from '../core/math';
-import { B, G, KN, fleet } from '../game/state';
+import { B, G, KN } from '../game/state';
 import { fmtT, reg } from '../game/regatta';
-import { CL, DK, GS, GX0, GZ0, HT, MK, MS, MX, MZ, NX, NZ, PLACES, WL } from '../world/data';
-import { LX0, LX1, LZ0, LZ1, UI, mmRect } from './layout';
+import { WL } from '../world/data';
+import { drawMap, initChart } from './chart';
+import { UI } from './layout';
 import { WHEEL_TURN } from './input';
 
 // Prístroje v kokpite, šoty, kormidlo, regata a minimapa – kreslené na 2D plátno nad 3D scénou.
 let c2: CanvasRenderingContext2D;
-const mmImg = document.createElement('canvas');
 
 export function initHud(ov: HTMLCanvasElement): void {
   c2 = ov.getContext('2d')!;
-  // podklad minimapy: voda podľa hĺbky, krajina podľa pokrývky s tieňovaním svahov
-  mmImg.width = MX;
-  mmImg.height = MZ;
-  const g = mmImg.getContext('2d')!, id = g.createImageData(MX, MZ);
-  for (let j = 0; j < MZ; j++)
-    for (let i = 0; i < MX; i++) {
-      const k = j * MX + i, x = GX0 + i * MS, z = GZ0 + j * MS;
-      const ti = Math.min(NX - 1, Math.round((x - GX0) / GS)), tj = Math.min(NZ - 1, Math.round((z - GZ0) / GS)), tk = tj * NX + ti;
-      let c: number[];
-      if (MK[k] > 127) {
-        const d = DK[k] / 255;
-        c = [60 - d * 30, 130 - d * 40, 170 - d * 20];
-      } else {
-        const cc = CL[tk];
-        c = cc === 0 ? [44, 84, 46] : cc === 3 ? [200, 180, 160] : cc === 2 ? [170, 160, 105] : [110, 150, 85];
-        const hh = HT[tk], hr = HT[Math.min(NX * NZ - 1, tk + 1)], hd = HT[Math.min(NX * NZ - 1, tk + NX)];
-        const sh = clamp(1 + ((hh - hr + hh - hd) / GS) * 1.2, 0.6, 1.4);
-        c = c.map((v) => v * sh);
-      }
-      id.data[k * 4] = c[0]; id.data[k * 4 + 1] = c[1]; id.data[k * 4 + 2] = c[2]; id.data[k * 4 + 3] = 255;
-    }
-  g.putImageData(id, 0, 0);
+  initChart();
 }
 
 function txt(t: string, x: number, y: number, sz: number, col: string, al: CanvasTextAlign = 'center', wt = 600) {
@@ -52,71 +31,7 @@ function dialBg(x: number, y: number, r: number) {
   c2.stroke();
 }
 
-function minimap() {
-  const R = mmRect(), sx = (x: number) => R.x + ((x - LX0) / (LX1 - LX0)) * R.w, sy = (z: number) => R.y + ((z - LZ0) / (LZ1 - LZ0)) * R.h;
-  const big = UI.mapBig, fs = big ? 13 : 9;
-  c2.save();
-  c2.beginPath();
-  c2.rect(R.x, R.y, R.w, R.h);
-  c2.clip();
-  const ix = (LX0 - GX0) / MS, iz = (LZ0 - GZ0) / MS;
-  c2.globalAlpha = 0.92;
-  c2.drawImage(mmImg, ix, iz, (LX1 - LX0) / MS, (LZ1 - LZ0) / MS, R.x, R.y, R.w, R.h);
-  c2.globalAlpha = 1;
-  for (const [n, p] of PLACES) {
-    const x = sx(p[0]), y = sy(p[1]);
-    c2.fillStyle = '#fff';
-    c2.fillRect(x - 2, y - 2, 4, 4);
-    c2.font = '600 ' + fs + 'px system-ui,sans-serif';
-    c2.textAlign = 'center';
-    c2.textBaseline = 'bottom';
-    c2.lineWidth = 3;
-    c2.strokeStyle = 'rgba(0,0,0,.7)';
-    c2.strokeText(n, x, y - 4);
-    c2.fillStyle = '#fff';
-    c2.fillText(n, x, y - 4);
-  }
-  if (reg.on)
-    reg.marks.forEach((m, i) => {
-      c2.fillStyle = i === reg.idx ? '#ffd23f' : '#ff7a1a';
-      c2.beginPath();
-      c2.arc(sx(m[0]), sy(m[1]), big ? 5 : 3, 0, 7);
-      c2.fill();
-    });
-  // ostatné lode
-  c2.fillStyle = '#ffd23f';
-  for (const b of fleet) if (b !== B) { c2.beginPath(); c2.arc(sx(b.x), sy(b.z), big ? 3.5 : 2.2, 0, 7); c2.fill(); }
-  const px = sx(B.x), py = sy(B.z), s = big ? 11 : 7;
-  c2.translate(px, py);
-  c2.rotate(B.hdg);
-  c2.fillStyle = '#ffffff';
-  c2.strokeStyle = '#000';
-  c2.lineWidth = 1.5;
-  c2.beginPath();
-  c2.moveTo(0, -s);
-  c2.lineTo(s * 0.55, s * 0.7);
-  c2.lineTo(-s * 0.55, s * 0.7);
-  c2.closePath();
-  c2.fill();
-  c2.stroke();
-  c2.restore();
-  c2.strokeStyle = 'rgba(255,255,255,.7)';
-  c2.lineWidth = 1.5;
-  c2.strokeRect(R.x, R.y, R.w, R.h);
-  // šípka vetra
-  const wa = (G.TW.dir * Math.PI) / 180, wx = R.x + R.w - 16, wy = R.y + R.h - 16;
-  c2.save();
-  c2.translate(wx, wy);
-  c2.rotate(wa + Math.PI);
-  c2.strokeStyle = '#bfe6ff';
-  c2.lineWidth = 2;
-  c2.beginPath();
-  c2.moveTo(0, -10); c2.lineTo(0, 10);
-  c2.moveTo(-4, 4); c2.lineTo(0, 10); c2.lineTo(4, 4);
-  c2.stroke();
-  c2.restore();
-  if (big) txt('Ťukni pre zatvorenie', R.x + R.w / 2, R.y + R.h + 12, 12, '#fff');
-}
+const minimap = () => drawMap(c2);
 
 /** project: svet → obrazovka (null = za kamerou) */
 export function hud(project: (p: number[]) => [number, number] | null): void {
@@ -212,6 +127,9 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     const hd = (((B.hdg * 180) / Math.PI) % 360 + 360) % 360;
     txt(String(Math.round(hd)).padStart(3, '0') + '°', x, cy - r * 0.32, Math.max(11, r * 0.27), '#fff', 'center', 800);
     txt('kurz', x, cy - r * 0.62, Math.max(8, r * 0.13), '#9aa6ad');
+    // hĺbkomer (červený, keď je pod kýlom menej ako meter)
+    const dp = B.depth, low = dp < B.def.draft + 1;
+    txt('hĺbka ' + (dp < 10 ? dp.toFixed(1) : Math.round(dp)) + ' m', x, y0 + 8, Math.max(9, r * 0.15), low ? '#ff8a78' : '#cfe6f5', 'center', low ? 800 : 600);
     const hdeg = ((B.heel + B.rollW) * 180) / Math.PI;
     c2.strokeStyle = 'rgba(255,255,255,.35)';
     c2.lineWidth = 2;
@@ -331,7 +249,7 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
       txt(Math.round(dd) + ' m', pp[0], pp[1] - 18, 12, '#ffd23f');
     }
   }
-  if (B.knock > 0 || B.aground > 0) txt(B.knock > 0 ? 'PREVRÁTENIE' : 'NA BREHU', W / 2, 92, 18, '#ff5a46', 'center', 800);
+  if (B.knock > 0 || B.aground > 0) txt(B.knock > 0 ? 'PREVRÁTENIE' : B.depth < B.def.draft + 0.3 ? 'NA PLYTČINE' : 'NA BREHU', W / 2, 92, 18, '#ff5a46', 'center', 800);
   if (B.headsail === 'spi' && B.change === 0 && Math.abs(B.AW.a) < 1.1 && Math.floor(G.simT * 3) % 2)
     txt('Spinaker kolabuje – odpadni z vetra', W / 2, y0 - 16, 14, '#ffb0a0', 'center', 700);
   minimap();

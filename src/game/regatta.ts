@@ -1,4 +1,3 @@
-import { $ } from '../ui/dom';
 import { beep } from '../ui/audio';
 import { say } from '../ui/messages';
 import { maskAt } from '../world/data';
@@ -19,7 +18,7 @@ function waterOK(x: number, z: number) {
 }
 
 /** trať proti vetru: návetrná bója tak ďaleko, ako to voda dovolí (350–1000 m) */
-export function startRegatta(): void {
+export function startRegatta(quiet = false): void {
   const th = (G.TW.dir * Math.PI) / 180, up = [Math.sin(th), -Math.cos(th)];
   let Ld = 0;
   for (let Lx = 1000; Lx >= 350; Lx -= 50) {
@@ -28,7 +27,7 @@ export function startRegatta(): void {
     if (ok) { Ld = Lx; break; }
   }
   if (!Ld) {
-    say('Na regatu tu nie je dosť miesta proti vetru.\nPreplávaj na otvorenú vodu.', 4);
+    if (!quiet) say('Na regatu tu nie je dosť miesta proti vetru.\nPreplávaj na otvorenú vodu.', 4);
     return;
   }
   const m1: [number, number] = [B.x + up[0] * Ld, B.z + up[1] * Ld], m0: [number, number] = [B.x - up[0] * 60, B.z - up[1] * 60];
@@ -37,13 +36,11 @@ export function startRegatta(): void {
     names: ['návetrná bója', 'záveterná bója', 'návetrná bója', 'cieľ'],
     idx: 0, t: 0, cd: 10, len: Ld,
   });
-  $('reg').textContent = 'Zrušiť regatu';
   say('Regata: 2 okruhy proti vetru a späť (' + Ld + ' m).\nŠtart o 10 s.', 4);
 }
 
 export function cancelRegatta(): void {
   reg.on = false;
-  $('reg').textContent = 'Regata';
   say('Regata zrušená', 2);
 }
 
@@ -70,8 +67,26 @@ export function regUpdate(dt: number): void {
         try { localStorage.setItem('oravaRegBest', String(tt)); } catch { /* bez úložiska */ }
       }
       reg.on = false;
-      $('reg').textContent = 'Regata';
-      say('Cieľ! Čas ' + fmtT(tt) + nb, 6);
+          say('Cieľ! Čas ' + fmtT(tt) + nb + '\nNovú regatu spustíš tlačidlom „Menu“.', 8);
     } else say('Bója! Ďalej: ' + reg.names[reg.idx], 2);
   }
+}
+
+/** štartové miesta regaty na otvorenej vode (kúsok južne od kotviska, potom väčšie plochy) */
+const STARTS: [number, number][] = [[-2700, 500], [-3000, 600], [300, 1400], [1500, 2000], [-1100, 1100]];
+
+/** postaví loď na štart a pripraví trať; loď ide s vetrom zboku s vytiahnutými plachtami */
+export function regattaStart(): void {
+  for (const [x, z] of STARTS) {
+    B.x = x; B.z = z;
+    startRegatta(true);
+    if (reg.on) break;
+  }
+  if (!reg.on) { startRegatta(); return; }
+  const th = (G.TW.dir * Math.PI) / 180;
+  B.hdg = th + Math.PI / 2;
+  B.anchored = false;
+  B.sailsUp = true; B.sailUp = 1;
+  B.u = 2; B.v = 0; B.r = 0; B.rudTarget = 0; B.heel = 0;
+  B.main = 0.5; B.head = 0.5;
 }

@@ -1,5 +1,5 @@
 import { clamp, wrapA } from '../core/math';
-import { maskAt } from '../world/data';
+import { depthAt, maskAt } from '../world/data';
 import { thud } from '../ui/audio';
 import { say } from '../ui/messages';
 import { B, G, type Boat } from './state';
@@ -140,6 +140,22 @@ function move(b: Boat, f: number[], s: number[], dt: number): void {
   const d = b.def;
   let nx = b.x + (f[0] * b.u + s[0] * b.v) * dt, nz = b.z + (f[1] * b.u + s[1] * b.v) * dt;
   const pts = [[0, d.bow], [0, -d.stern], [d.beam, 0], [-d.beam, 0]].map(([a, c]) => [nx + f[0] * c + s[0] * a, nz + f[1] * c + s[1] * a]);
+  // plytčina: kýl (stred lode) alebo prova by sa dotkli dna
+  const dHere = Math.min(depthAt(b.x, b.z), depthAt(b.x + f[0] * d.bow * 0.6, b.z + f[1] * d.bow * 0.6));
+  const dNew = Math.min(depthAt(nx, nz), depthAt(nx + f[0] * d.bow * 0.6, nz + f[1] * d.bow * 0.6));
+  const shoal = dNew < d.draft && dNew <= dHere + 0.01;
+  b.depth = depthAt(b.x, b.z);
+  if (shoal && !pts.some((p) => maskAt(p[0], p[1]) < 0.45)) {
+    if (b.aground <= 0 && Math.abs(b.u) > 0.4) {
+      thud(Math.min(0.8, 0.2 + Math.abs(b.u) * 0.05));
+      say('Uviazol si na plytčine! Hĺbka ' + dNew.toFixed(1) + ' m, ponor ' + d.draft.toFixed(1) + ' m.\nVycúvaj alebo otoč do hlbšej vody.', 3);
+    }
+    b.aground = 1;
+    // dno brzdí; pohyb do hlbšej vody je voľný
+    b.u *= Math.max(0, 1 - dt * 4);
+    b.v *= Math.max(0, 1 - dt * 4);
+    return;
+  }
   if (pts.some((p) => maskAt(p[0], p[1]) < 0.45)) {
     if (b.aground <= 0 && Math.abs(b.u) > 0.6) {
       thud(Math.min(1, 0.3 + Math.abs(b.u) * 0.05));
@@ -219,6 +235,7 @@ function motorboat(dt: number): void {
 export function anchorPhysics(b: Boat, dt: number): void {
   const { f, s } = appWind(b);
   b.swayT += dt;
+  b.depth = depthAt(b.x, b.z);
   const tgt = (G.TW.dir * Math.PI) / 180 + 0.28 * Math.sin(b.swayT * 0.11) + 0.1 * Math.sin(b.swayT * 0.37);
   b.r += (clamp(wrapA(tgt - b.hdg) * 0.25, -0.12, 0.12) - b.r) * Math.min(1, dt * 0.8);
   b.hdg = wrapA(b.hdg + b.r * dt);
