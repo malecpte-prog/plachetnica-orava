@@ -5,6 +5,7 @@ import { depthAt, maskAt } from '../world/data';
 import type { BoatType } from './boats';
 import { B, G, makeBoat, type Boat } from './state';
 import { windAt, type WindPt } from './wind';
+import { careerRaceDone } from './career';
 
 /*
  * Regata so súpermi: štartová čiara kolmo na vietor, odpočet, 2 okruhy návetrná – záveterná bója,
@@ -336,6 +337,8 @@ export function regUpdate(dt: number): void {
   }
   reg.idx = me.idx;
   if (reg.done) reg.doneT += dt;
+  // kariéra: po klubových pretekoch sa trať po chvíli zbalí
+  if (G.mode === 'career' && reg.done && reg.doneT > 25) cancelRegatta(true);
 }
 
 const place = (r: Racer) => standings().indexOf(r) + 1;
@@ -350,5 +353,5 @@ function finishMe(r: Racer): void {
     try { localStorage.setItem('oravaRegBest', String(r.fin)); } catch { /* bez úložiska */ }
   }
   beep(pos === 1 ? 1500 : 1000, 0.5, 0.15);
-  say('Cieľ! ' + pos + '. miesto z ' + n + '  ·  čas ' + fmtT(r.fin) + (r.pen ? ' (vrátane pokuty 60 s)' : '') + nb + '\nNovú regatu spustíš tlačidlom „Menu“.', 8);
+  say('Cieľ! ' + pos + '. miesto z ' + n + '  ·  čas ' + fmtT(r.fin) + (r.pen ? ' (vrátane pokuty 60 s)' : '') + nb + (G.mode === 'career' ? careerRaceDone(pos, n) : '\nNovú regatu spustíš tlačidlom „Menu“.'), 10);
 }

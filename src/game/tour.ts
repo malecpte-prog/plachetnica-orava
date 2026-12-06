@@ -1,6 +1,7 @@
 import { HARBORS, harborOf } from './harbors';
 import { B, G, type Boat } from './state';
 import { say } from '../ui/messages';
+import { careerTourDone, hasLic } from './career';
 import { beep, horn } from '../ui/audio';
 
 /*
@@ -27,7 +28,7 @@ export function tourTargetPos(): { x: number; z: number; name: string } { const 
 
 /** dá sa začať? loď MP Orava priviazaná v Prístave č. 1 */
 export function canStartTour(): boolean {
-  return !tour.on && B.type === 'orava' && !!B.moor?.tied && harborOf(B.x, B.z) === HOME && G.mode === 'free';
+  return !tour.on && B.type === 'orava' && !!B.moor?.tied && harborOf(B.x, B.z) === HOME && (G.mode === 'free' || (G.mode === 'career' && hasLic('kapitan')));
 }
 export function startTour(): void {
   if (!canStartTour()) return;
@@ -84,7 +85,7 @@ export function tourTied(b: Boat): void {
     say(
       'Plavba ukončená ' + '★'.repeat(stars) + '☆'.repeat(3 - stars) + '\nČas ' + m + ':' + String(s).padStart(2, '0') +
         ' · nárazy: ' + bumps + ' · najrýchlejšie prirazenie ' + (vmax * 1.944).toFixed(1) + ' kn\n' +
-        (stars === 3 ? 'Cestujúci ani nezbadali, že ste pristáli.' : stars === 2 ? 'Slušné pristátie, nabudúce ešte jemnejšie.' : 'Cestujúcim sa rozliala káva. Pristávaj pomalšie.'),
+        (stars === 3 ? 'Cestujúci ani nezbadali, že ste pristáli.' : stars === 2 ? 'Slušné pristátie, nabudúce ešte jemnejšie.' : 'Cestujúcim sa rozliala káva. Pristávaj pomalšie.') + careerTourDone(stars),
       10,
       true,
     );

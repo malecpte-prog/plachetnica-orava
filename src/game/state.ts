@@ -104,7 +104,7 @@ export const G = {
   paused: false,
   /** kvalita obrazu: 'sharp' = vždy plné rozlíšenie, 'balanced' = nikdy pod rozlíšenie obrazovky, 'smooth' = plynulosť pred ostrosťou */
   quality: ((typeof localStorage !== 'undefined' && localStorage.getItem('orava.quality')) || 'balanced') as 'sharp' | 'balanced' | 'smooth', // hra je pozastavená v menu a dá sa v nej pokračovať
-  mode: 'free' as 'free' | 'regatta', // voľná plavba / regata
+  mode: 'free' as 'free' | 'regatta' | 'career', // voľná plavba / regata / kariéra
   autoTrim: false,
   camMode: 0, camYaw: 0, camPitch: 0.22,
   windLvl: 1,

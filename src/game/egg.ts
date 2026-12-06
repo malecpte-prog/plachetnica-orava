@@ -1,4 +1,4 @@
-import { B, G, fleet, setActive, type Boat } from './state';
+import { B, G, dropAnchor, fleet, setActive, type Boat } from './state';
 import { say } from '../ui/messages';
 import { beep, horn, thud } from '../ui/audio';
 import { clamp } from '../core/math';
@@ -7,7 +7,7 @@ import { clamp } from '../core/math';
  * Easter egg: v severovýchodnom cípe priehrady kotví karaka Santa María (nie je v menu ani na mape).
  * Kto k nej dopláva a prestúpi, môže ňou plachtiť – vo voľnej plavbe však po pár minútach plavby
  * začne naberať vodu a potopí sa; na hladine ostane veslica s posádkou (hráč pokračuje na nej).
- * (V kariére sa neskôr Santa María nepotopí, ale pridá medzi vlastnené lode.)
+ * V kariére sa Santa María nepotopí – pridá sa medzi vlastnené lode (career.ts).
  */
 export const EGG = { x: 5780, z: -4350 };
 /** koľko sekúnd plavby vydrží, kým sa začne potápať */
@@ -68,3 +68,15 @@ function launchBoat(s: Boat): void {
 
 /** ladenie: okamžite začne potápanie */
 export function eggSink(): void { sailT = LEAK_S + 1; }
+
+/** kariéra: potopená Santa María je späť na svojom mieste, veslica zmizne (ak na nej hráč nie je) */
+export function eggRestore(): void {
+  const s = sm(), v = boat();
+  if (s && s.hidden && B !== s) {
+    s.hidden = false; s.sink = 0;
+    s.x = EGG.x; s.z = EGG.z; s.u = s.v = s.r = 0; s.moor = null;
+    dropAnchor(s);
+  }
+  sinkT = -1; sailT = 0; warned = 0;
+  if (v && B !== v) v.hidden = true;
+}

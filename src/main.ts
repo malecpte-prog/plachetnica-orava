@@ -29,6 +29,7 @@ import { Trees } from './world/trees';
 import { Ground } from './world/ground';
 import { buildFoamMap } from './world/foamMap';
 import { eggSink, eggUpdate } from './game/egg';
+import { CAR, careerLoad, careerTied, careerUpdate, job } from './game/career';
 
 // Lineárne HDR svetlo, na obrazovku cez ACES a sRGB.
 THREE.ColorManagement.enabled = true;
@@ -92,6 +93,8 @@ async function main() {
   const buoys = buildBuoys(scene);
   buildPiers(scene);
   setOnTied(tourTied);
+  setOnTied(careerTied);
+  careerLoad();
   const activeView = () => views.find((v) => v.boat === B)!;
   const shadow = new BoatShadow(MOBILE ? 1024 : 2048);
   initHud(ov);
@@ -156,7 +159,7 @@ async function main() {
       }
     }
     const play = G.state !== 'title';
-    if (play) { regUpdate(dt); tourUpdate(dt); }
+    if (play) { regUpdate(dt); tourUpdate(dt); careerUpdate(dt); }
     for (const b of fleet) {
       if (b === B && play) {
         keyControls(dt);
@@ -242,7 +245,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, snd: soundDebug, eggSink, depthAt, maskAt, groundH };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, snd: soundDebug, eggSink, depthAt, maskAt, groundH };
 
   titleMsg();
   let last = performance.now(), pA = 0, pN = 0, wasP = false;

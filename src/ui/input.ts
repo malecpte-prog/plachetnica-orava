@@ -12,6 +12,9 @@ import { say, titleMsg } from './messages';
 import { findBerth } from '../game/harbors';
 import { cancelTour, canStartTour, startTour, tour, tourDocking, tourHoldsBoat } from '../game/tour';
 import { mapButton, openBig, panBig, zoomBigAt, zoomSmall } from './chart';
+import { CAR, KAPITAN, LIC_NAME, PRICE, canUse, cancelJob, careerEnter, careerNew, careerSave, careerStatus, hasLic, hasSave, job, jobsHere, offers, owns, setCareerStarters, shop } from '../game/career';
+import { HARBORS, harborOf } from '../game/harbors';
+import { eggRestore } from '../game/egg';
 
 /** koleso: celý rozsah kormidla zodpovedá 1,5 otáčky kolesa (±270°) */
 export const WHEEL_TURN = Math.PI * 1.5;
@@ -85,11 +88,17 @@ export function chooseBoat(t: BoatType) {
   const b = fleet.find((x) => x.type === t);
   if (!b || G.state !== 'title') return;
   if (G.mode === 'regatta' && !b.def.sails) { say('Regata je len pre plachetnice.', 2.5); return; }
-  // z pauzy: tá istá loď vo voľnej plavbe = pokračovať, inak sa doterajšia plavba ukončí
+  if (G.mode === 'career' && !canUse(b)) {
+    say(t === 'orava' ? 'MP Orava – potrebuješ ' + LIC_NAME.kapitan + ' (lodenica v Zátoke pri Vtáčom ostrove).' : DEFS[t].name + ' ešte nie je tvoja – kúpiš ju v lodenici (Zátoka pri Vtáčom ostrove, „Úlohy“).', 4);
+    return;
+  }
+  // z pauzy: tá istá loď v tom istom režime = pokračovať, inak sa doterajšia plavba ukončí
   if (G.paused) {
-    if (b === B && G.mode === 'free' && !reg.on) { resumeGame(); return; }
+    if (b === B && G.mode === playMode && (G.mode === 'career' || (G.mode === 'free' && !reg.on))) { resumeGame(); return; }
     endGame();
   }
+  playMode = G.mode;
+  if (G.mode === 'career') { careerEnter(); eggRestore(); }
   setActive(b);
   G.state = 'sail';
   G.st = 0;
@@ -98,7 +107,9 @@ export function chooseBoat(t: BoatType) {
   if (G.mode === 'regatta') {
     if (regattaStart())
       say('Regata · ' + DEFS[t].name + ' · ' + reg.racers.length + ' lode\nŠtart o 30 s: drž sa pod štartovou čiarou (medzi dvoma bójami), prejdi ju až po signále.\n2 okruhy: návetrná bója proti vetru, záveterná, znova návetrná, cieľ = štartová čiara po vetre.\nPrednosť: ľavobok ustupuje pravoboku, návetrná loď záveternej. Kto spôsobí dotyk, otočí sa o 360°.', 12, true);
-  } else say(HELP[t] ?? DEFS[t].name, 9, true);
+  } else if (G.mode === 'career' && CAR.jobs === 0 && CAR.lessons === 0)
+    say('Kariéra\nZačínaš s jednoplachetnicou a ' + CAR.money + ' €. Priviazaný v prístave otvoríš tlačidlom „Úlohy“ (U) ponuku práce.\nZačni jachtárskou školou v Zátoke pri Vtáčom ostrove – získaš preukaz a potom zarábaj dopravou, plavbami s hosťami a pretekmi.\nZa peniaze si v lodenici kúpiš ďalšie lode. Nárazy stoja peniaze (oprava).', 14, true);
+  else say(HELP[t] ?? DEFS[t].name, 9, true);
   fsAuto = true;
   lastBtn = '';
 }
@@ -117,6 +128,7 @@ function endGame() {
   if (reg.on) cancelRegatta(true);
   cancelTour(false);
   if (!B.anchored && !B.moor) dropAnchor(B);
+  if (playMode === 'career') { job.cur = null; careerSave(true); }
   G.paused = false;
   audioVisibility(false);
 }
@@ -126,6 +138,8 @@ export function backToMenu() {
   G.state = 'title';
   G.paused = true;
   UI.mapBig = false;
+  const jp = document.getElementById('jobPanel');
+  if (jp) jp.style.display = 'none';
   audioVisibility(true);
   $('menu').style.display = '';
   $('resume').style.display = '';
@@ -144,16 +158,31 @@ export function resumeGame() {
   refreshButtons();
 }
 const modeBtns: Record<string, HTMLButtonElement> = {};
+/** režim rozbehnutej plavby (pri prepnutí režimu v menu sa plavba ukončí) */
+let playMode: typeof G.mode | null = null;
 const boatBtns: [BoatType, HTMLButtonElement][] = [];
-function setMode(m: 'free' | 'regatta') {
+function setMode(m: 'free' | 'regatta' | 'career') {
   G.mode = m;
   for (const k in modeBtns) modeBtns[k].classList.toggle('hot', k === m);
+  const car = m === 'career';
   for (const [t, el] of boatBtns) {
-    const d = DEFS[t], ok = d.ready && (m === 'free' || d.sails);
+    const d = DEFS[t], ok = d.ready && (car ? canUse(t) : m === 'free' || d.sails);
     el.classList.toggle('off', !ok);
-    el.querySelector('span')!.textContent = !d.ready ? 'pripravujeme' : ok ? d.info : 'len vo voľnej plavbe';
+    el.style.display = t === 'santamaria' && !(car && owns(t)) ? 'none' : '';
+    el.querySelector('span')!.textContent = !d.ready ? 'pripravujeme'
+      : car ? (t === 'orava' ? (ok ? 'kapitán výletnej lode' : 'treba kapitánsky preukaz (' + KAPITAN.price + ' €)') : ok ? 'tvoja loď · ' + d.info : 'v lodenici: ' + (PRICE[t] ?? '?') + ' €')
+      : ok ? d.info : 'len vo voľnej plavbe';
+  }
+  $('tourm').style.display = car ? 'none' : '';
+  const ci = $('carInfo');
+  ci.style.display = car ? '' : 'none';
+  if (car) {
+    ci.querySelector('b')!.textContent = hasSave() ? 'Kariéra: ' + careerStatus() : 'Nová kariéra: jednoplachetnica a ' + CAR.money + ' €';
+    newArm = false;
+    $('carNew').querySelector('b')!.textContent = 'Nová kariéra';
   }
 }
+let newArm = false;
 function buildMenu() {
   const m = $('menu');
   const row = document.createElement('div');
@@ -162,14 +191,12 @@ function buildMenu() {
     const el = document.createElement('button');
     el.className = 'btn mode';
     el.textContent = n;
-    if (k === 'career' || k === 'champ') {
+    if (k === 'champ') {
       // pripravujeme (návrh v NAPADY.md)
       el.classList.add('off');
       el.addEventListener('click', (e) => {
         e.stopPropagation();
-        say(k === 'career'
-          ? 'Kariéra – pripravujeme\nOtvorená priehrada ako vo voľnej plavbe, s aktivitami v prístavoch (preteky, plavby s hosťami, záchrana, jachtárska škola), peniazmi, kúpou a vylepšovaním lodí.'
-          : 'Šampionát – pripravujeme\nSéria regát na rôznych tratiach s bodovaním a priebežným poradím; neskôr aj na ďalších jazerách.', 6, true);
+        say('Šampionát – pripravujeme\nSéria regát na rôznych tratiach s bodovaním a priebežným poradím; neskôr aj na ďalších jazerách.', 6, true);
       });
       row.appendChild(el);
       continue;
@@ -186,7 +213,27 @@ function buildMenu() {
   res.addEventListener('click', (e) => { e.stopPropagation(); resumeGame(); });
   m.appendChild(res);
   m.appendChild(row);
-  for (const t of MENU) {
+  // kariéra: stav (peniaze, reputácia, preukazy) a nová kariéra (dvojklik = potvrdenie)
+  const ci = document.createElement('div');
+  ci.id = 'carInfo';
+  ci.className = 'carinfo';
+  ci.innerHTML = '<b></b><span>vyber svoju loď</span>';
+  const nb = document.createElement('button');
+  nb.id = 'carNew';
+  nb.className = 'btn mb carnew';
+  nb.innerHTML = '<b>Nová kariéra</b><span>zmaže doterajší postup</span>';
+  nb.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!newArm && hasSave()) { newArm = true; nb.querySelector('b')!.textContent = 'Naozaj? Klikni znova'; return; }
+    if (G.paused && playMode === 'career') { endGame(); playMode = null; G.paused = true; }
+    careerNew();
+    setMode('career');
+    say('Nová kariéra pripravená – vyber jednoplachetnicu.', 3, true);
+  });
+  ci.appendChild(nb);
+  ci.style.display = 'none';
+  m.appendChild(ci);
+  for (const t of [...MENU, 'santamaria' as BoatType]) {
     const d = DEFS[t], el = document.createElement('button');
     el.className = 'btn mb';
     el.innerHTML = '<b></b><span></span>';
@@ -202,6 +249,7 @@ function buildMenu() {
   // výhliadková plavba ako samostatná voľba (na telefóne nie je klávesnica)
   const tb = document.createElement('button');
   tb.className = 'btn mb tourm';
+  tb.id = 'tourm';
   tb.innerHTML = '<b>Výhliadková plavba</b><span>MP Orava · Prístav č. 1 → Slanický ostrov a späť</span>';
   tb.addEventListener('click', (e) => { e.stopPropagation(); menuTour(); });
   m.appendChild(tb);
@@ -251,13 +299,72 @@ function buildMenu() {
   setMode('free');
 }
 
+/** kariéra: panel úloh a lodenice v prístave (hra medzitým stojí) */
+function openJobs() {
+  if (G.state === 'title' || G.mode !== 'career') return;
+  const h = jobsHere();
+  if (h < 0 && !job.cur) return;
+  let p = document.getElementById('jobPanel');
+  if (!p) { p = document.createElement('div'); p.id = 'jobPanel'; document.body.appendChild(p); }
+  const panel = p;
+  panel.innerHTML = '';
+  const close = () => { panel.style.display = 'none'; if (G.paused && G.state === 'sail') G.paused = false; lastBtn = ''; };
+  const head = document.createElement('div');
+  head.className = 'jhead';
+  head.innerHTML = '<b></b><span></span>';
+  head.querySelector('b')!.textContent = h >= 0 ? HARBORS[h].name : 'Úloha';
+  head.querySelector('span')!.textContent = careerStatus() + ' · ' + B.def.name;
+  panel.appendChild(head);
+  const item = (title: string, info: string, right: string, off: string | null, fn: () => void, cls = '') => {
+    const el = document.createElement('button');
+    el.className = 'btn mb job ' + cls + (off ? ' off' : '');
+    el.innerHTML = '<b></b><span></span><i></i>';
+    el.querySelector('b')!.textContent = title;
+    el.querySelector('span')!.textContent = off ? info + ' · ' + off : info;
+    el.querySelector('i')!.textContent = right;
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (off) { say(off.replace(/^./, (c) => c.toUpperCase()) + '.', 2.5); return; }
+      close();
+      fn();
+    });
+    panel.appendChild(el);
+  };
+  const sec = (t: string) => { const d = document.createElement('div'); d.className = 'jsec'; d.textContent = t; panel.appendChild(d); };
+  if (job.cur) {
+    sec('Prebieha');
+    item(job.cur.title, 'zrušenie úlohy: reputácia −1', 'zrušiť', null, () => cancelJob(), 'cancel');
+  } else if (h >= 0) {
+    sec('Úlohy');
+    const of = offers(h);
+    if (!of.length) { const d = document.createElement('div'); d.className = 'jsec'; d.textContent = 'Pre túto loď tu nie je práca.'; panel.appendChild(d); }
+    for (const o of of) item(o.title, o.info, o.pay, o.ok, o.start);
+  }
+  if (h >= 0) {
+    const sh = shop(h);
+    if (sh.length) {
+      sec('Lodenica');
+      for (const it of sh) item(it.name, it.info, it.price + ' €', it.ok, () => { it.buy(); lastBtn = ''; });
+    }
+  }
+  const cl = document.createElement('button');
+  cl.className = 'btn mb job closej';
+  cl.innerHTML = '<b>Zavrieť</b>';
+  cl.addEventListener('click', (e) => { e.stopPropagation(); close(); });
+  panel.appendChild(cl);
+  panel.style.display = '';
+  G.paused = true;
+}
+
 /** najbližšia iná loď (na kotve) v dosahu prestúpenia */
 function swapTarget(): Boat | null {
   if (!(B.anchored || B.moor?.tied) || Math.abs(B.u) > 0.8 || tour.on) return null;
   let best: Boat | null = null, bd = 45;
   for (const b of fleet) {
-    if (b === B || b.hidden || !(b.anchored || b.moor)) continue;
-    const d = Math.hypot(b.x - B.x, b.z - B.z);
+    if (b === B || b.hidden || !(b.anchored || b.moor) || !canUse(b)) continue;
+    let d = Math.hypot(b.x - B.x, b.z - B.z);
+    // v tom istom prístave (obe pri móle) sa dá prejsť po móle aj na vzdialenejšiu loď
+    if (d >= 45 && d < 150 && b.moor && B.moor && harborOf(b.x, b.z) >= 0 && harborOf(b.x, b.z) === harborOf(B.x, B.z)) d = 44;
     if (d < bd) { bd = d; best = b; }
   }
   return best;
@@ -340,7 +447,8 @@ export function swapBoat() {
 export function refreshButtons() {
   const d = B.def, swap = G.state !== 'title' && !!swapTarget();
   const mo = G.state !== 'title' ? moorState() : '';
-  const key = [d.type, B.anchored, swap, mo, canStartTour(), tour.on, B.sailsUp, B.mainOn, B.headOn, B.headsail, G.state, reg.on, B.capsized, B.righting].join();
+  const jh = jobsHere();
+  const key = [d.type, B.anchored, swap, mo, canStartTour(), tour.on, B.sailsUp, B.mainOn, B.headOn, B.headsail, G.state, reg.on, B.capsized, B.righting, jh, !!job.cur].join();
   if (key === lastBtn) return;
   lastBtn = key;
   layout(); // ovládače sa menia podľa režimu (plachty / motor)
@@ -364,7 +472,9 @@ export function refreshButtons() {
   show('moor', !!mo);
   $('moor').textContent = mo === 'off' ? 'Odraziť' : 'Priraziť';
   $('moor').classList.toggle('hot', mo === 'on');
-  show('tour', play && canStartTour());
+  show('tour', play && canStartTour() && G.mode !== 'career');
+  show('jobs', play && (jh >= 0 || !!job.cur));
+  $('jobs').classList.toggle('hot', jh >= 0);
   $('anchor').textContent = B.anchored ? 'Kotva ↑' : 'Kotva ↓';
   $('anchor').classList.toggle('hot', B.anchored);
   $('down').textContent = B.sailsUp ? 'Plachty ↓' : 'Plachty ↑';
@@ -476,7 +586,7 @@ export function initInput(ov: HTMLCanvasElement): void {
     else zoomSmall(e.deltaY < 0 ? 1 : -1);
   }, { passive: false });
   let camDrag = { x: 0, y: 0 };
-  const onBtn = (e: Event) => !!(e.target as HTMLElement).closest?.('.btn');
+  const onBtn = (e: Event) => !!(e.target as HTMLElement).closest?.('.btn, #jobPanel');
 
   document.addEventListener('touchstart', (e) => {
     if (onBtn(e)) return;
@@ -499,6 +609,7 @@ export function initInput(ov: HTMLCanvasElement): void {
   }, { passive: false });
 
   document.addEventListener('touchmove', (e) => {
+    if ((e.target as HTMLElement).closest?.('#jobPanel')) return; // panel úloh sa posúva prstom
     e.preventDefault();
     // veľká mapa: jeden prst posúva, dva prsty zväčšujú
     if (mapT.size && UI.mapBig) {
@@ -579,6 +690,7 @@ export function initInput(ov: HTMLCanvasElement): void {
       if (e.code === 'Digit5') chooseBoat('tp52');
       if (e.code === 'Digit6') chooseBoat('orava');
       if (e.code === 'KeyR') setMode(G.mode === 'free' ? 'regatta' : 'free');
+      if (e.code === 'KeyU') setMode('career');
       if (e.code === 'Escape') resumeGame();
       return;
     }
@@ -587,7 +699,8 @@ export function initInput(ov: HTMLCanvasElement): void {
     if (e.code === 'KeyV') rightBoat();
     if (e.code === 'KeyP') swapBoat();
     if (e.code === 'KeyH') toggleMoor();
-    if (e.code === 'KeyJ') startTour();
+    if (e.code === 'KeyJ' && G.mode !== 'career') startTour();
+    if (e.code === 'KeyU') openJobs();
     if (e.code === 'Space') { e.preventDefault(); sailChange(); }
     if (e.code === 'KeyT') toggleTrim();
     if (e.code === 'KeyL') toggleSails();
@@ -614,6 +727,12 @@ export function initInput(ov: HTMLCanvasElement): void {
   btn('swap', () => { startTap(); swapBoat(); });
   btn('moor', () => { startTap(); toggleMoor(); });
   btn('tour', () => { startTap(); startTour(); });
+  btn('jobs', () => { startTap(); openJobs(); });
+  setCareerStarters(() => {
+    if (!regattaStart()) return false;
+    say('Klubové preteky · ' + reg.racers.length + ' lode · štartovné 30 €\nŠtart o 30 s: drž sa pod štartovou čiarou, prejdi ju až po signále.\n2 okruhy: návetrná bója, záveterná, návetrná, cieľ = štartová čiara.', 10, true);
+    return true;
+  }, () => startTour());
   btn('horn', () => { startTap(); sirena(); });
   btn('cam', () => cycleCam());
   btn('wind', () => {

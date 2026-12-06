@@ -36,7 +36,7 @@ Riešenie: rozloženie ovládania a prístrojov ako konfigurácia pre každý ty
 - Viac motorových lodí.
 - Výhliadková plavba: trasa okolo východnej strany ostrova ako vyznačená trasa (bójky/značky), komentár sprievodcu.
 
-### Režimy hry – návrh (od 0.1.26 sú v menu štyri voľby, kariéra a šampionát zatiaľ „pripravujeme“)
+### Režimy hry – návrh (od 0.1.26 sú v menu štyri voľby; kariéra od 0.1.27 – prvá verzia, šampionát zatiaľ „pripravujeme“)
 Ekonomika (peniaze) je **len v kariére**.
 
 **Voľná plavba** (ako teraz)
@@ -54,6 +54,7 @@ Ekonomika (peniaze) je **len v kariére**.
 - Neskôr: seriál na viacerých jazerách (Liptovská Mara, Zemplínska šírava, …).
 
 **Kariéra** (otvorená priehrada s aktivitami a peniazmi)
+- *Hotové v 0.1.27:* uloženie, peniaze, reputácia, vlastnené lode, panel „Úlohy“ v prístavoch, škola (3 lekcie → preukaz vodcu), doprava, hostia, klubové preteky, MP Orava s kapitánskym preukazom, lodenica, opravy po nárazoch, Santa María. *Ešte chýba:* záchrana, vylepšenia lodí, palivo a poplatky, ikony aktivít na mape, viac lekcií (obrat, kotvenie), pirát/poklad.
 - Svet ako voľná plavba; v prístavoch sú **body aktivít** (ikona na mape) – priplávaš, priraziš a aktivitu prijmeš.
 - Začiatok: jednoplachetnica a malý rozpočet; ďalšie lode sa kupujú (predajňa v prístave) alebo objavia (Santa María, pirátska loď).
 - Aktivity:
@@ -83,6 +84,7 @@ Ekonomika (peniaze) je **len v kariére**.
 - Počasie a denná doba, nastavenia kvality, ukladanie rekordov.
 
 ## Hotovo
+- (0.1.27) Kariéra – prvá verzia: postup sa ukladá v zariadení (peniaze, reputácia, vlastnené lode a kde stoja, preukazy). Začiatok s jednoplachetnicou a 200 €. Priviazaný v prístave → tlačidlo „Úlohy“ (U): jachtárska škola (3 lekcie s bójami podľa vetra → preukaz vodcu), doprava do iného prístavu v časovom limite, plavba s hosťami (hodnotí náklon, nárazy, pristátie), klubové preteky (štartovné, ceny podľa poradia), výhliadková plavba MP Orava (s kapitánskym preukazom). Lodenica v Zátoke pri Vtáčom ostrove: kúpa lodí a kapitánskeho preukazu. Nárazy stoja peniaze (oprava). Prestupuje sa len na vlastné lode (v tom istom prístave aj na vzdialenejšie mólo). Santa María sa v kariére nepotopí a po nalodení je tvoja.
 - (0.1.26) Zrážky so stojacimi loďami (na kotve, pri móle) – už sa neprelínajú. Plachetnica 8 m: buď plachty, alebo motor – stiahnutím plachiet sa prepne na páky motora, plachty sa vyťahujú len v neutráli. Viacplachtové lode: jeden ovládač ŠOTY, druhú plachtu dolaďuje posádka; samostatné sťahovanie hlavnej / prednej plachty (plavba s jednou plachtou). Automatický trim pri halze včas pritiahne hlavnú (ráhno nepreletí) a potom povolí. Menu: Kariéra, Voľná plavba, Regata, Šampionát (kariéra a šampionát zatiaľ pripravujeme). Easter egg: Santa María v severovýchodnom cípe (vo voľnej plavbe sa po pár minútach plavby potopí, ostane veslica s veslovaním).
 - (0.1.23) Kormidelná páka (jednoplachetnica, kajutová) ide za prstom ako na obrázku: páka doľava = loď doprava. Plachetnica 8 m: kormidlo pri motore už nie je prehnane ostré (prúd od vrtule pomáha len pri malej rýchlosti), celkovo o niečo pokojnejšie otáčanie. Motor plachetnice ako na MP Orava: páka SMER (V/N/S) a páka VÝKON vedľa šôt, otáčkomer pri stiahnutých plachtách, tlačidlo Motor zrušené. Regatové prístroje (TP52 vždy, ostatné na regate): odpočet, vzdialenosť a čas k čiare, skoro/neskoro, vzdialenosť a smer k bóji, VMG k bóji a odhad času, layline, skutočný vietor, uhol k vetru s cieľovým uhlom (ostri/odpadni). Siréna MP Orava / klaksón motorového člna (tlačidlo, kláves B).
 - (0.1.22) Prístroje podľa lode: otáčkomer pre motorové lode (MP Orava, motorový čln), MP Orava má páku VÝKONU a páku SMERU (prevodovka VPRED / N / SPÄŤ, prerádza sa len pri malom výkone) a panel s prevodovkou, výkonom a uhlom kormidla; kormidelná páka na jednoplachetnici a kajutovej, volant na motorovom člne. Výhliadková plavba ako voľba v menu (Android bez klávesu J).
