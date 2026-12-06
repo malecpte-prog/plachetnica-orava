@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LIGHT } from './core/materials';
 import { add, clamp, lerp, lookR, mv3, wrapA, rot3, type M3, type V3 } from './core/math';
-import { idlePhysics, physics, setOnTied } from './game/physics';
+import { fleetCollide, idlePhysics, physics, setOnTied } from './game/physics';
 import { tour, tourTied, tourUpdate } from './game/tour';
 import { moorNow } from './game/harbors';
 import { allRivals, reg, regUpdate } from './game/regatta';
@@ -28,6 +28,7 @@ import { buildBuildings, updateBuildingsLod } from './world/buildings';
 import { Trees } from './world/trees';
 import { Ground } from './world/ground';
 import { buildFoamMap } from './world/foamMap';
+import { eggSink, eggUpdate } from './game/egg';
 
 // Lineárne HDR svetlo, na obrazovku cez ACES a sRGB.
 THREE.ColorManagement.enabled = true;
@@ -82,7 +83,9 @@ async function main() {
     const b = i === 0 ? B : makeBoat(k.type, k.x, k.z, hdg);
     b.x = k.x; b.z = k.z; b.hdg = hdg;
     if (k.pier === undefined || !moorNow(b, k.pier, k.s ?? 0.5, fleet, k.side ?? 1)) dropAnchor(b);
-    b.sailUp = 0;
+    b.sailUp = b.mainUp = b.headUp = 0;
+    b.secret = !!k.secret;
+    b.hidden = !!k.hidden;
     fleet.push(b);
     views.push(buildBoatView(scene, b));
   });
@@ -158,8 +161,9 @@ async function main() {
       if (b === B && play) {
         keyControls(dt);
         physics(B, dt);
-      } else idlePhysics(b, dt);
+      } else if (!b.hidden) idlePhysics(b, dt);
     }
+    if (play) { fleetCollide(dt); eggUpdate(dt); }
     // súperi v regate
     if (play && reg.on) for (const r of reg.racers) if (!r.me) physics(r.b, dt);
     soundUpd();
@@ -238,7 +242,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, snd: soundDebug, depthAt, maskAt, groundH };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, snd: soundDebug, eggSink, depthAt, maskAt, groundH };
 
   titleMsg();
   let last = performance.now(), pA = 0, pN = 0, wasP = false;

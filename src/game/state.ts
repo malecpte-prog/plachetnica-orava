@@ -6,13 +6,16 @@ import { DEFS, type BoatDef, type BoatType } from './boats';
 
 /** prvé kotvisko: záliv západne od Vtáčieho ostrova, kúsok od brehu */
 /** rozloženie lodí na začiatku: pri móle (pier = index mola, s = poloha pozdĺž mola 0..1), inak na kotve v (x, z) */
-export const KOTVISKO: { type: BoatType; x: number; z: number; pier?: number; s?: number; side?: number }[] = [
+export const KOTVISKO: { type: BoatType; x: number; z: number; pier?: number; s?: number; side?: number; secret?: boolean; hidden?: boolean }[] = [
   { type: 'yacht', x: -3250, z: -250, pier: 0, s: 0.72, side: -1 },
   { type: 'runabout', x: -3285, z: -322, pier: 1, s: 0.45, side: -1 },
   { type: 'dinghy', x: -3285, z: -312, pier: 1, s: 0.8, side: 1 },
   { type: 'cabin', x: -3270, z: -250, pier: 0, s: 0.35, side: -1 },
   { type: 'tp52', x: -3190, z: -330 },
   { type: 'orava', x: -920, z: 2800, pier: 4, s: 0.5, side: 1 },
+  // skryté: nie sú v menu ani na mape
+  { type: 'santamaria', x: 5780, z: -4350, secret: true },
+  { type: 'veslica', x: 5800, z: -4330, secret: true, hidden: true },
 ];
 
 /** loď pri móle: cieľová poloha (bok k mólu), body na móle pre laná, priviazaná / ešte sa pritláča */
@@ -43,10 +46,12 @@ export function makeBoat(type: BoatType, x: number, z: number, hdg: number) {
     hoist: 1,
     change: 0, // odpočítavanie výmeny kosatka ⇄ spinaker
     sailsUp: true, // plachty vytiahnuté / stiahnuté
-    sailUp: 1, // priebeh vyťahovania 0..1
+    sailUp: 1, // priebeh vyťahovania 0..1 (väčšia z dvoch plachiet)
+    mainOn: true, headOn: true, // ktoré plachty majú byť hore, keď sailsUp (dá sa plávať aj s jednou)
+    mainUp: 1, headUp: 1, // priebeh vyťahovania hlavnej a prednej plachty 0..1
     motor: 0, // stupeň motora: 0 vyp, 1 pomaly vpred, 2 vpred, −1 spätný chod
     thr: 0, // plyn −1..1 (plynulo sleduje stupeň / páku)
-    lever: 0.2, // páka plynu motorového člna 0..1 (dole spätný chod, 0,2 neutrál); MP Orava: páka výkonu 0..1
+    lever: idleLever({ type }), // páka plynu motorového člna 0..1 (dole spätný chod, 0,2 neutrál); MP Orava: páka výkonu 0..1
     gear: DEFS[type].motor === 'aux' ? 0 : 1, // páka prevodovky (MP Orava, pomocný motor): 1 vpred, 0 neutrál, −1 späť
     rpm: 0, // otáčky motora [ot/min]
     knock: 0, // prevrátenie na bok
@@ -61,6 +66,10 @@ export function makeBoat(type: BoatType, x: number, z: number, hdg: number) {
     alphas: { m: 0, h: 0, mLuff: false, hLuff: false, hs: 1 },
     flapAmt: 0,
     swayT: Math.random() * 100, // fáza pomalého kývania na kotve
+    secret: false, // nie je na mape (skrytá loď)
+    hidden: false, // loď nie je na vode (potopená, ešte neobjavená…)
+    sink: 0, // potápanie 0..1
+    oarPh: 0, // veslica: fáza záberu vesiel
   };
 }
 export type Boat = ReturnType<typeof makeBoat>;
@@ -77,7 +86,7 @@ export function setActive(b: Boat): void {
 }
 
 /** poloha páky plynu pri voľnobehu: motorový čln 0,2 (neutrál), MP Orava 0 (páka výkonu dole) */
-export function idleLever(b: { type: string }): number { return b.type === 'runabout' ? 0.2 : 0; }
+export function idleLever(b: { type: string }): number { return b.type === 'runabout' ? 0.2 : b.type === 'veslica' ? 0.5 : 0; }
 
 /** spustí kotvu: leží pred provou vo vzdialenosti lana */
 export function dropAnchor(b: Boat): void {

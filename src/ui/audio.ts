@@ -23,7 +23,7 @@ let AC: AudioContext | null = null;
 let master: GainNode;
 const buf: Record<string, AudioBuffer> = {};
 const loops: Partial<Record<LoopName, Loop>> = {};
-let nextSplash = 0, nextKnock = 0, lastPitch = 0, lastBoat = '';
+let nextSplash = 0, nextKnock = 0, lastPitch = 0, lastBoat = '', lastStroke = 0;
 
 const VOL = 0.85;
 
@@ -157,7 +157,7 @@ export function soundUpd(): void {
   const wav = clamp(W.A * 3 + 0.2, 0.2, 1.3);
   const still = B.anchored || !!B.moor;
   // veľkosť lode: väčšia loď = nižšie zvuky vody
-  const size = type === 'orava' ? 0.72 : type === 'tp52' ? 0.85 : type === 'dinghy' ? 1.15 : type === 'runabout' ? 1.05 : 1;
+  const size = type === 'santamaria' ? 0.65 : type === 'veslica' ? 1.2 : type === 'orava' ? 0.72 : type === 'tp52' ? 0.85 : type === 'dinghy' ? 1.15 : type === 'runabout' ? 1.05 : 1;
 
   // --- voda ---
   const slow = 1 - ss(0.5, 3.5, u);
@@ -190,6 +190,15 @@ export function soundUpd(): void {
     set('ferry', on ? 0.4 + 0.4 * th : 0, 0.82 + th * 0.32, 0.6);
   } else set('ferry', 0);
 
+  // veslica: šplechnutie listov pri každom zábere
+  if (type === 'veslica') {
+    const k = Math.floor((B.oarPh + Math.PI / 2) / (Math.PI * 2));
+    if (k !== lastStroke && Math.abs(B.thr) + Math.abs(B.rudTarget) > 0.08) {
+      shot('splash', 0.1 + 0.12 * Math.abs(B.thr), 1.4 + Math.random() * 0.2, -0.4);
+      shot('splash', 0.1 + 0.12 * Math.abs(B.thr), 1.4 + Math.random() * 0.2, 0.4);
+    }
+    lastStroke = k;
+  }
   // --- krátke zvuky: šplechy pri jazde, ťuknutia vĺn o stojacu loď, náraz provy do vlny ---
   if (t >= nextSplash && u > 1.2) {
     shot('splash', clamp(0.05 + u * 0.018, 0, 0.35) * wav * (type === 'orava' ? 0.6 : 1), size * (0.85 + Math.random() * 0.3), (Math.random() - 0.5) * 1.2);

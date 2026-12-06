@@ -120,7 +120,7 @@ export function moorNow(b: Boat, pi: number, sFrac: number, others: Boat[], pref
       b.moor = m;
       b.x = m.x; b.z = m.z; b.hdg = m.hdg;
       b.anchored = false;
-      b.sailsUp = false; b.sailUp = 0;
+      b.sailsUp = false; b.sailUp = b.mainUp = b.headUp = 0;
       return true;
     }
   return false;

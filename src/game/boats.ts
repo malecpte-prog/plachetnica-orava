@@ -1,6 +1,6 @@
 // Typy lodí: rozmery a vlastnosti, z ktorých berie fyzika, model aj ovládanie.
 
-export type BoatType = 'yacht' | 'runabout' | 'tp52' | 'cabin' | 'dinghy' | 'orava';
+export type BoatType = 'yacht' | 'runabout' | 'tp52' | 'cabin' | 'dinghy' | 'orava' | 'santamaria' | 'veslica';
 
 export interface BoatDef {
   type: BoatType;
@@ -43,6 +43,15 @@ export const DEFS: Record<BoatType, BoatDef> = {
   orava: {
     type: 'orava', name: 'MP Orava', info: 'výletná loď 26 m, 160 cestujúcich, Prístav č. 1', ready: true,
     bow: 13, stern: 13, beam: 2.6, sails: false, motor: 'main', dialMax: 12, camDist: 50, eye: [0.35, 4.95, -4.7], rode: 30, draft: 1.0,
+  },
+  // skryté lode (nie sú v menu ani na mape)
+  santamaria: {
+    type: 'santamaria', name: 'Santa María', info: 'karaka Krištofa Kolumba, 1492', ready: true,
+    bow: 12, stern: 11, beam: 3.4, sails: true, motor: null, dialMax: 12, camDist: 70, eye: [2.3, 7.4, 9.4], rode: 30, draft: 2.3,
+  },
+  veslica: {
+    type: 'veslica', name: 'Veslica', info: 'malý čln na veslá', ready: true,
+    bow: 2.1, stern: 2.1, beam: 0.78, sails: false, motor: null, dialMax: 6, camDist: 10, eye: [0, 1.35, 0.45], rode: 6, draft: 0.3,
   },
 };
 

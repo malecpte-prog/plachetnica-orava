@@ -134,7 +134,7 @@ export function regattaStart(): boolean {
     const [x, z] = at(-setup + (Math.random() - 0.5) * 20, slot);
     Object.assign(b, {
       x, z, hdg: th - 0.5, u: 0.6, v: 0, r: 0, heel: 0, hr: 0, rud: 0, rudTarget: 0,
-      anchored: false, sailsUp: true, sailUp: 1, main: 1, head: b.type === 'dinghy' ? 0.3 : 1, headsail: 'jib', change: 0, hoist: 1,
+      anchored: false, sailsUp: true, sailUp: 1, mainOn: true, headOn: true, mainUp: 1, headUp: 1, main: 1, head: b.type === 'dinghy' ? 0.3 : 1, headsail: 'jib', change: 0, hoist: 1,
       motor: 0, thr: 0, knock: 0, capsized: false, righting: false, aground: 0, side: -1,
     });
     const r: Racer = {

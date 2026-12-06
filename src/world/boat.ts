@@ -11,6 +11,7 @@ import { YACHT_SPEC, buildBoomGeometry, buildHullGeometry, buildRopeGeometry, bu
 import { DZ_STERN, D_MAST_Z, buildDinghyBoom, buildDinghyHull, buildDinghyRudder, buildSailor } from './dinghyModel';
 import { RZ_STERN, buildOutboard, buildRunaboutHull } from './runaboutModel';
 import { buildShipHull, sheerS } from './shipModel';
+import { CZ_BOW, CZ_STERN, MAST, OARLOCK, YARDS, buildCarrackHull, buildLateen, buildOar, buildRowboatHull, buildSquareSail } from './eggModels';
 import { WL } from './data';
 
 /*
@@ -127,7 +128,8 @@ export const boatMat = () => (bMat ??= boatMaterial());
 
 /** poloha a natočenie trupu (náklon, vlny, pri motorovom člne zdvihnutie provy) */
 export function placeBoat(b: Boat): [V3, M3] {
-  return [[b.x, WL + b.bob - 0.05 + b.lift, b.z], rot3(-b.hdg, b.pitch + b.trim, -(b.heel + b.rollW))];
+  const sk = b.sink;
+  return [[b.x, WL + b.bob - 0.05 + b.lift - sk * sk * 14, b.z], rot3(-b.hdg, b.pitch + b.trim - sk * 0.35, -(b.heel + b.rollW + sk * 0.25))];
 }
 
 /** kotevné lano od provy šikmo do vody */
@@ -195,7 +197,7 @@ export function buildYacht(scene: THREE.Object3D, b0: Boat): BoatView {
     { // hlavná plachta
       const b = b0.boomA, c = [Math.sin(b), 0, Math.cos(b)], sg = Math.sign(b || 1), lee = [Math.cos(b) * sg, 0, -Math.sin(b) * sg];
       // stiahnutá plachta: vrchol (hlava) klesá po stožiari k ráhnu
-      const u = b0.sailUp, top = R([0, 12.35, -0.97]), bot = R([0, 1.95, -0.93]);
+      const u = b0.mainUp, top = R([0, 12.35, -0.97]), bot = R([0, 1.95, -0.93]);
       const A = R([0, 1.8, -0.93]), H = [0, lerp(bot[1], top[1], u), lerp(bot[2], top[2], u)], C = add(A, add(mulS(c, 3.3 * S.sz), [0, 0.04, 0]));
       main.mesh.visible = u > 0.02;
       if (main.mesh.visible) main.set(shapeFn({
@@ -206,7 +208,7 @@ export function buildYacht(scene: THREE.Object3D, b0: Boat): BoatView {
     }
     // predná plachta: pri výmene sa jedna spúšťa a druhá vyťahuje
     const ch = b0.change;
-    const hs = (ch > 0 ? (ch > 4 ? (ch - 4) / 4 : (4 - ch) / 4) : 1) * b0.sailUp;
+    const hs = (ch > 0 ? (ch > 4 ? (ch - 4) / 4 : (4 - ch) / 4) : 1) * b0.headUp;
     // headsail sa prepne v polovici výmeny (main.ts): najprv sa spúšťa stará plachta, potom sa vyťahuje nová
     const showSpi = b0.headsail === 'spi';
     const b = wrapA(b0.headA), c = [Math.sin(b), 0, Math.cos(b)], sg = Math.sign(b || 1), lee = [Math.cos(b) * sg, 0, -Math.sin(b) * sg];
@@ -309,6 +311,76 @@ export function buildRunabout(scene: THREE.Object3D, b0: Boat): BoatView {
   };
 }
 
+let carGeo: { hull: THREE.BufferGeometry; sails: THREE.BufferGeometry[]; lateen: THREE.BufferGeometry } | null = null;
+
+/** karaka Santa María (skrytá loď): ráhnové plachty sa natáčajú s ráhnom (boomA), pri sťahovaní sa skracujú k ráhnu */
+export function buildCarrack(scene: THREE.Object3D, b0: Boat): BoatView {
+  carGeo ??= { hull: buildCarrackHull(), sails: YARDS.map((y) => buildSquareSail(y.w, y.h, y.cross)), lateen: buildLateen() };
+  const mat = boatMat();
+  const sh = (m: THREE.Mesh) => { m.layers.enable(SHADOW_LAYER); return m; };
+  const hull = sh(manualMesh(carGeo.hull, mat));
+  const sails = carGeo.sails.map((g) => sh(manualMesh(g, mat)));
+  const lateen = sh(manualMesh(carGeo.lateen, mat));
+  scene.add(hull, lateen, ...sails);
+  const anchor = anchorRope(scene, [0, 3.6, CZ_BOW + 0.3], [0, 4.6, CZ_STERN - 0.3]);
+  let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0);
+  return {
+    boat: b0,
+    boatPos: () => bp,
+    boatR: () => BR,
+    update() {
+      const vis = !b0.hidden;
+      hull.visible = vis;
+      [bp, BR] = placeBoat(b0);
+      setMatrix(hull, bp, BR);
+      // ráhno sa natáča ako ráhno plachetnice: boomA = uhol od osi lode; vydutie na závetrie
+      const b = b0.boomA, sg = Math.sign(b || 1), R = mulR(BR, rot3(b, 0, 0));
+      YARDS.forEach((y, i) => {
+        const up = i === 2 ? b0.headUp : b0.mainUp;
+        sails[i].visible = vis;
+        setMatrix(sails[i], add(bp, mv3(BR, [0, y.y, y.mast])), R, sg * (0.25 + 0.75 * clamp(b0.AW.s / 3, 0, 1)), Math.max(0.04, up), 1);
+      });
+      lateen.visible = vis && b0.mainUp > 0.05;
+      setMatrix(lateen, add(bp, mv3(BR, [0, 0, MAST.mizzen])), mulR(BR, rot3(b * 0.6, 0, 0)), sg, 1, 1);
+      anchor(b0, bp, BR);
+    },
+  };
+}
+
+let rowGeo: { hull: THREE.BufferGeometry; oar: THREE.BufferGeometry } | null = null;
+
+/** veslica: dve veslá sa pri zábere otáčajú okolo čapov, list sa ponára */
+export function buildRowboat(scene: THREE.Object3D, b0: Boat): BoatView {
+  rowGeo ??= { hull: buildRowboatHull(), oar: buildOar() };
+  const mat = boatMat();
+  const hull = manualMesh(rowGeo.hull, mat);
+  const oars = [0, 1].map(() => manualMesh(rowGeo!.oar, mat));
+  hull.layers.enable(SHADOW_LAYER);
+  scene.add(hull, ...oars);
+  const anchor = anchorRope(scene, [0, 0.75, -2.0], [0, 0.6, 2.0]);
+  let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0);
+  return {
+    boat: b0,
+    boatPos: () => bp,
+    boatR: () => BR,
+    update() {
+      const vis = !b0.hidden;
+      hull.visible = vis;
+      [bp, BR] = placeBoat(b0);
+      setMatrix(hull, bp, BR);
+      const ph = b0.oarPh, row = Math.abs(b0.thr) > 0.03 || Math.abs(b0.r) > 0.05;
+      [-1, 1].forEach((s, i) => {
+        oars[i].visible = vis;
+        // záber: list ide od provy ku korme vo vode, späť nad vodou; pri zatáčaní jedno veslo viac
+        const sw = row ? Math.sin(ph) * 0.55 : 0.35, dip = row ? (Math.cos(ph) > 0 ? -0.22 : 0.12) : -0.05;
+        const R = mulR(BR, mulR(rot3(s > 0 ? -sw : sw, 0, 0), rot3(0, 0, s > 0 ? dip : -dip)));
+        setMatrix(oars[i], add(bp, mv3(BR, [s * OARLOCK.x, OARLOCK.y, OARLOCK.z])), s > 0 ? R : mulR(R, rot3(Math.PI, 0, 0)));
+      });
+      anchor(b0, bp, BR);
+    },
+  };
+}
+
 let shipGeo: THREE.BufferGeometry | null = null;
 
 /** výletná loď MP Orava */
@@ -333,6 +405,8 @@ export function buildShip(scene: THREE.Object3D, b0: Boat): BoatView {
 
 export function buildBoatView(scene: THREE.Object3D, b: Boat): BoatView {
   if (b.type === 'orava') return buildShip(scene, b);
+  if (b.type === 'santamaria') return buildCarrack(scene, b);
+  if (b.type === 'veslica') return buildRowboat(scene, b);
   return b.type === 'runabout' ? buildRunabout(scene, b) : b.type === 'dinghy' ? buildDinghy(scene, b) : buildYacht(scene, b);
 }
 
@@ -372,7 +446,7 @@ export function buildDinghy(scene: THREE.Object3D, b0: Boat): BoatView {
       mLuff += ((b0.alphas.mLuff ? 1 : 0) - mLuff) * Math.min(1, dt * 5);
       const aws = b0.AW.s, fill = clamp(aws / 3.5, 0.15, 1) * (b0.capsized ? 0.2 : 1);
       const b = b0.boomA, c = [Math.sin(b), 0, Math.cos(b)], sgn = Math.sign(b || 1), lee = [Math.cos(b) * sgn, 0, -Math.sin(b) * sgn];
-      const u = b0.sailUp, A = [0, 0.97, D_MAST_Z], top = [0, 6.3, D_MAST_Z - 0.04];
+      const u = b0.mainUp, A = [0, 0.97, D_MAST_Z], top = [0, 6.3, D_MAST_Z - 0.04];
       const H = [0, lerp(1.1, top[1], u), lerp(A[2], top[2], u)], C = add(A, add(mulS(c, 2.75), [0, 0.03, 0]));
       main.mesh.visible = u > 0.02;
       if (main.mesh.visible) main.set(shapeFn({

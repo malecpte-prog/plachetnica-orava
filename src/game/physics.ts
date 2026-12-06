@@ -2,7 +2,7 @@ import { clamp, wrapA } from '../core/math';
 import { depthAt, maskAt } from '../world/data';
 import { thud } from '../ui/audio';
 import { say } from '../ui/messages';
-import { B, G, idleLever, type Boat } from './state';
+import { B, G, fleet, idleLever, type Boat } from './state';
 import { reg } from './regatta';
 import { W, waveH } from './waves';
 import { windAt, type WindPt } from './wind';
@@ -75,6 +75,7 @@ export function physics(b: Boat, dt: number): void {
   else if (b.anchored) anchorPhysics(b, dt);
   else if (b.def.type === 'runabout') motorboat(b, dt);
   else if (b.def.type === 'orava') ship(b, dt);
+  else if (b.def.type === 'veslica') rowing(b, dt);
   else sailing(b, dt);
 }
 
@@ -103,12 +104,28 @@ export const PHYS: Record<string, Phys> = {
     main: { A: 95, bmin: 0.05, brng: 1.5, ao: 0.27 }, jib: { A: 70, bmin: 0.1, brng: 1.2, ao: 0.29 }, spi: { A: 200, bmin: 0.3, brng: 1.35, ao: 0.55 },
     mass: 7400, lat: 10000, drag: 85, knee: 4.8, kneeK: 1500, RM: 260000, ce: 8.5, turn: 0.62, windage: 6,
   },
+  // karaka: ráhnové plachty neostria viac ako ~65° k vetru (veľké bmin), ťažká, pomaly zatáča
+  santamaria: {
+    main: { A: 150, bmin: 0.8, brng: 0.85, ao: 0.4 }, jib: { A: 70, bmin: 0.8, brng: 0.85, ao: 0.4 },
+    mass: 100000, lat: 140000, drag: 300, knee: 4.2, kneeK: 60000, RM: 2500000, ce: 11, turn: 0.12, windage: 25,
+  },
   dinghy: { main: { A: 7.1, bmin: 0.05, brng: 1.5, ao: 0.28 }, mass: 140, lat: 190, drag: 6.5, knee: 2.3, kneeK: 110, RM: 1500, ce: 2.5, turn: 1.6, windage: 0.5, dinghy: true },
 };
 export const physOf = (b: Boat) => PHYS[b.type] ?? PHYS.yacht;
 const NOFORCE = { f: 0, s: 0, beta: 0, a: 0, luff: false };
 /** váha kormidelníka jednoplachetnice [N] */
 const SAILOR = 80 * 9.81;
+
+/**
+ * Automatický trim pri halze: keď sa loď otáča zádí cez vietor (do 2 s by vietor prešiel na druhý bok)
+ * alebo vietor už fúka z tej istej strany ako ráhno, posádka pritiahne hlavnú k stredu – ráhno sa prehodí
+ * len o malý uhol a nepreletí cez loď; po halze sa šota zase povolí (plynulo, rýchlosťou trimu).
+ */
+function gybeTrim(b: Boat, AWA: number, tm: number): number {
+  const byLee = Math.sign(b.boomA) === Math.sign(AWA) && Math.abs(b.boomA) > 0.08 && Math.abs(AWA) > 1.6;
+  const soon = Math.abs(AWA) > 2.3 && Math.abs(AWA - b.r * 2) > Math.PI;
+  return byLee || soon ? Math.min(tm, 0.08) : tm;
+}
 
 /** plachetnica */
 function sailing(b: Boat, dt: number): void {
@@ -120,19 +137,29 @@ function sailing(b: Boat, dt: number): void {
   if (b.capsized) { capsized(b, P, dt, f, s); return; }
 
   // automatický trim (alebo povolenie šôt pri prevrátení)
+  const opt = (d: SailDef) => clamp((Math.abs(AWA) - d.ao - d.bmin) / d.brng, 0, 1);
+  const hd0 = b.headsail === 'spi' ? P.spi : P.jib;
   if ((me(b) && G.autoTrim) || b.knock > 0) {
-    const opt = (d: SailDef) => clamp((Math.abs(AWA) - d.ao - d.bmin) / d.brng, 0, 1);
     const tm = opt(P.main);
     const dep = b.knock > 0 ? 1 : clamp((Math.abs(b.heel) - 0.42) * 2, 0, 0.6);
-    b.main += (clamp(tm + dep, 0, 1) - b.main) * Math.min(1, dt * 2);
-    const hd0 = b.headsail === 'spi' ? P.spi : P.jib;
+    const tgM = clamp(gybeTrim(b, AWA, tm) + dep, 0, 1);
+    b.main += (tgM - b.main) * Math.min(1, dt * (tgM < b.main ? 3.5 : 2)); // pritiahnuť rýchlo, povoliť plynulo
     if (hd0) b.head += (opt(hd0) - b.head) * Math.min(1, dt * 2);
+  } else if (me(b) && hd0 && !P.dinghy) {
+    // ručný trim viacplachtovej lode: hráč ovláda jednu (vedúcu) plachtu, druhú dolaďuje posádka podľa nej
+    if (b.mainOn) {
+      const off = b.main - opt(P.main); // ako veľmi hráč povolil/pritiahol oproti ideálu – posádka to kopíruje
+      b.head += (clamp(opt(hd0) + off * 0.6, 0, 1) - b.head) * Math.min(1, dt * 2);
+    } else b.main += (opt(P.main) - b.main) * Math.min(1, dt * 2);
   }
 
-  // plachty sa vyťahujú / sťahujú postupne
-  b.sailUp = clamp(b.sailUp + (b.sailsUp ? 1 : -1) * dt / (P.dinghy ? 3 : 6), 0, 1);
-  const up = b.sailUp;
-  const kh = Math.cos(b.heel) ** 1.5, hs = (b.change > 0 ? 0 : b.hoist) * up;
+  // plachty sa vyťahujú / sťahujú postupne, každá zvlášť
+  const rate = dt / (P.dinghy ? 3 : 6);
+  b.mainUp = clamp(b.mainUp + (b.sailsUp && b.mainOn ? rate : -rate), 0, 1);
+  b.headUp = clamp(b.headUp + (b.sailsUp && b.headOn && hd0 ? rate : -rate), 0, 1);
+  b.sailUp = Math.max(b.mainUp, b.headUp);
+  const up = b.mainUp;
+  const kh = Math.cos(b.heel) ** 1.5, hs = (b.change > 0 ? 0 : b.hoist) * b.headUp;
   const m = sailForce(P.main, b.main, AWA, AWS, awd, P.main.A * up, false);
   const isSpi = b.headsail === 'spi' && !!P.spi, hd = isSpi ? P.spi : P.jib;
   const h = hd ? sailForce(hd, b.head, AWA, AWS, awd, hd.A * hs, isSpi) : NOFORCE;
@@ -261,6 +288,54 @@ function capsized(b: Boat, P: Phys, dt: number, f: number[], s: number[]): void 
   waves(b, f, s, dt);
 }
 
+/**
+ * Zrážka hráčovej lode so stojacimi loďami flotily (na kotve, pri móle): trup = dva kruhy pozdĺž lode.
+ * Stojaca loď sa trochu pohne (kotva/laná ju vrátia), hráčova sa odrazí; náraz sa počíta ako pri móle.
+ */
+let bumpT = 0;
+export function fleetCollide(dt: number): void {
+  bumpT -= dt;
+  const loa = (b: Boat) => b.def.bow + b.def.stern;
+  const pts = (b: Boat) => {
+    const q = loa(b) / 4, f = [Math.sin(b.hdg), -Math.cos(b.hdg)];
+    return [[b.x + f[0] * q, b.z + f[1] * q], [b.x - f[0] * q, b.z - f[1] * q]];
+  };
+  const rad = (b: Boat) => Math.max(b.def.beam, loa(b) / 4) + 0.15;
+  for (const o of fleet) {
+    if (o === B || o.hidden) continue;
+    if (Math.abs(o.x - B.x) + Math.abs(o.z - B.z) > loa(o) + loa(B) + 4) continue;
+    const ra = rad(B), ro = rad(o);
+    let hit = false, nx = 0, nz = 0;
+    for (const p of pts(B))
+      for (const q of pts(o)) {
+        const dx = p[0] - q[0], dz = p[1] - q[1], d = Math.hypot(dx, dz);
+        if (d < ra + ro && d > 1e-3) {
+          const pen = ra + ro - d, wB = loa(o) / (loa(o) + loa(B)); // menšia loď ustúpi viac
+          B.x += (dx / d) * pen * wB; B.z += (dz / d) * pen * wB;
+          o.x -= (dx / d) * pen * (1 - wB); o.z -= (dz / d) * pen * (1 - wB);
+          nx += dx / d; nz += dz / d;
+          hit = true;
+        }
+      }
+    if (!hit) continue;
+    // rýchlosť proti druhej lodi sa odrazí
+    const f = [Math.sin(B.hdg), -Math.cos(B.hdg)], s = [Math.cos(B.hdg), Math.sin(B.hdg)];
+    const nl = Math.hypot(nx, nz) || 1, n = [nx / nl, nz / nl];
+    const vx = f[0] * B.u + s[0] * B.v, vz = f[1] * B.u + s[1] * B.v, vn = vx * n[0] + vz * n[1];
+    if (vn < 0) {
+      const rx = vx - 1.3 * vn * n[0], rz = vz - 1.3 * vn * n[1];
+      B.u = (rx * f[0] + rz * f[1]) * 0.6;
+      B.v = (rx * s[0] + rz * s[1]) * 0.6;
+      if (-vn > 0.3 && bumpT <= 0) {
+        bumpT = 1.5;
+        B.bumps++;
+        thud(Math.min(1, 0.3 + -vn * 0.25));
+        say('Náraz do lode ' + o.def.name + '!', 2);
+      }
+    }
+  }
+}
+
 /** pohyb a náraz na breh (body na prove, korme a bokoch podľa typu lode) */
 function move(b: Boat, f: number[], s: number[], dt: number): void {
   const d = b.def;
@@ -331,6 +406,33 @@ function waves(b: Boat, f: number[], s: number[], dt: number): void {
   b.pitch += (Math.atan2(hb - hs_, 2 * L) - b.pitch) * Math.min(1, dt * 4);
   b.rollW += (Math.atan2(hp - hst, 2 * Wd) * 0.7 - b.rollW) * Math.min(1, dt * 4);
   b.bob += ((hb + hs_ + hp + hst) / 4 - b.bob) * Math.min(1, dt * 5);
+}
+
+/**
+ * Veslica: páka VESLÁ 0..1 (0,5 = stoj, hore vpred, dole späť). Zatáča sa kormidlom (veslár ťahá jedným veslom viac),
+ * aj na mieste. Záber vesiel (oarPh) beží rýchlosťou podľa sily.
+ */
+function rowing(b: Boat, dt: number): void {
+  const { f, s } = appWind(b);
+  const lv = b.lever - 0.5, thrT = Math.abs(lv) < 0.06 ? 0 : clamp((lv - Math.sign(lv) * 0.06) / 0.44, -1, 1);
+  b.thr += clamp(thrT - b.thr, -dt * 1.2, dt * 1.2);
+  const st = clamp(b.rudTarget, -1, 1);
+  b.rud += clamp(st * 0.5 - b.rud, -2 * dt, 2 * dt);
+  const pw = Math.abs(b.thr) + Math.abs(st) * 0.4;
+  b.oarPh += dt * (pw > 0.03 ? 2.2 + 1.8 * pw : 0);
+  // ťah v záberoch (silnejší, keď je list vo vode), spätný chod slabší
+  const stroke = 0.65 + 0.7 * Math.max(0, Math.cos(b.oarPh));
+  const T = b.thr * 260 * stroke * (b.thr < 0 ? 0.7 : 1);
+  const R = 55 * b.u * Math.abs(b.u) + 25 * b.u + W.A * b.u * 20 + b.AW.s * b.AW.s * 0.4 * Math.cos(b.AW.a) * -1;
+  b.u += ((T - R) / 320) * dt;
+  const rT = (b.rud / 0.5) * (0.45 + 0.15 * Math.abs(b.u));
+  b.r += (rT - b.r) * Math.min(1, dt * 1.5);
+  b.hdg = wrapA(b.hdg + b.r * dt);
+  b.v += (-b.v) * Math.min(1, dt * 3);
+  b.heel += (0 - b.heel) * Math.min(1, dt * 3);
+  move(b, f, s, dt);
+  if (me(b)) G.vmg = b.u * Math.cos(wrapA((G.TW.dir * Math.PI) / 180 - b.hdg));
+  waves(b, f, s, dt);
 }
 
 /**
@@ -437,6 +539,8 @@ export function mooredPhysics(b: Boat, dt: number): void {
   }
   b.sailsUp = false;
   b.sailUp = clamp(b.sailUp - dt / 6, 0, 1);
+  b.mainUp = Math.min(b.mainUp, b.sailUp); b.headUp = Math.min(b.headUp, b.sailUp);
+  b.mainUp = Math.min(b.mainUp, b.sailUp); b.headUp = Math.min(b.headUp, b.sailUp);
   b.motor = 0;
   if (b.def.motor === 'aux') b.gear = 0;
   b.lever += (idleLever(b) - b.lever) * Math.min(1, dt * 3);
