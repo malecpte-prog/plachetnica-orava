@@ -6,6 +6,7 @@ import { WATER_LAYER, type Pipeline } from '../render/pipeline';
 import { SHADOW_GLSL, shadowU } from '../render/shadow';
 import { GX0, GX1, GZ0, GZ1, MS, MX, MZ, WL } from '../world/data';
 import { maskTexture } from '../world/ground';
+import { GUST_GLSL, SHELTER_BOUNDS, gustFrame, shelterTexture } from '../game/wind';
 import { FOAM_SIZE, type FoamMap } from '../world/foamMap';
 import { makeWaterDetail } from '../world/waterDetail';
 import type { OceanFFT } from './fft';
@@ -52,7 +53,8 @@ uniform sampler2D uMask; uniform vec4 uMB;
 uniform sampler2D uRefl; uniform float uReflOn; uniform vec2 uRes;
 uniform sampler2D uSceneColor; uniform sampler2D uSceneDepth; uniform float uCamNear; uniform float uCamFar;
 uniform sampler2D uDetail; uniform sampler2D uFoam; uniform vec2 uFoamC;
-uniform float uDbg; uniform float uT; uniform vec2 uWd; uniform float uWind; uniform vec3 uGust;
+uniform float uDbg; uniform float uT; uniform vec2 uWd; uniform float uWind;
+${GUST_GLSL}
 ${FOG_GLSL}
 ${SHADOW_GLSL}
 
@@ -60,11 +62,6 @@ const vec3 DEEP = vec3(0.0035, 0.022, 0.028);     // farba hlbokej vody (lineár
 const vec3 SCATTER = vec3(0.025, 0.17, 0.15);     // rozptyl vo vode – zelenomodrý nádych jazera
 const vec3 ABSORB = vec3(0.45, 0.11, 0.085);      // pohlcovanie svetla na meter (červená najviac)
 
-float gust(vec2 p){
-  vec2 wp = vec2(-uWd.y, uWd.x);
-  float s = dot(p, uWd) - uGust.x, c = dot(p, wp);
-  return .5*sin(s*.006+sin(c*.004)*2.0)*sin(c*.005+1.3)+.5*sin(s*.011+c*.007+uGust.y);
-}
 float viewZ(float depth){ return perspectiveDepthToViewZ(depth, uCamNear, uCamFar); }
 
 void main(){
@@ -79,10 +76,13 @@ void main(){
   vec2 x0 = vX0;
 
   // --- normála zo sklonov troch vrstiev ---
-  float gu = gust(x0);
+  // miestny vietor: nárazy zdrsnia hladinu (tmavšie škvrny), v závetrí je hladká
+  float gu = gustAt(x0), shl = shelterAt(vW.xz);
+  float wl = shl * (1.0 + 0.3 * gu);
+  float kr = clamp(wl * wl, 0.12, 1.7);
   vec4 d0 = texture2D(uDeriv0, x0 / uLs.x);
-  vec4 d1 = texture2D(uDeriv1, x0 / uLs.y);
-  vec4 d2 = texture2D(uDeriv2, x0 / uLs.z) * (1.0 + 0.6 * max(gu, 0.0));
+  vec4 d1 = texture2D(uDeriv1, x0 / uLs.y) * mix(1.0, kr, 0.6);
+  vec4 d2 = texture2D(uDeriv2, x0 / uLs.z) * kr;
   vec4 d = d0 + d1 + d2;
   vec2 slope = vec2(d.x / (1.0 + d.z), d.y / (1.0 + d.w));
   vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
@@ -109,6 +109,7 @@ void main(){
   return; }
   float F = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
   F *= 1.0 - 0.35 * smoothstep(300.0, 4000.0, dist); // drsnejšia hladina v diaľke
+  F *= clamp(1.25 - 0.32 * wl, 0.75, 1.3); // náraz menej odráža oblohu (tmavší), závetrie viac
 
   // --- lom svetla a hĺbka (pri brehu a pod loďou vidno dno) ---
   float waterVZ = viewZ(gl_FragCoord.z);
@@ -163,6 +164,11 @@ void main(){
   // mäkký prechod na brehu
   col = mix(behind, col, max(smoothstep(0.0, 0.12, thick), 1.0 - nearShore));
 
+  // nárazy vetra: tmavšie zvlnené škvrny; útlm a závetrie: hladšia, lesklejšia hladina
+  float gD = smoothstep(0.1, 0.85, gu) * shl, gL = max(smoothstep(0.15, 0.9, -gu), smoothstep(0.85, 0.55, shl));
+  col *= 1.0 - 0.32 * gD;
+  col = mix(col, refl, 0.22 * gL * (1.0 - foam));
+
   col = applyFog(col, dist, -v);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -201,7 +207,9 @@ export function buildOcean(scene: THREE.Scene, fft: OceanFFT, foam: FoamMap, pip
     uDbg: { value: 0 },
     uWd: { value: new THREE.Vector2(1, 0) },
     uWind: { value: 6 },
-    uGust: { value: new THREE.Vector3() },
+    uGust: { value: new THREE.Vector4() },
+    uShelter: { value: shelterTexture() },
+    uSB: { value: new THREE.Vector4(...SHELTER_BOUNDS) },
   };
   const mk = (near: number) =>
     new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { ...u, uNear: { value: near } }, side: THREE.DoubleSide });
@@ -250,7 +258,7 @@ export function buildOcean(scene: THREE.Scene, fft: OceanFFT, foam: FoamMap, pip
       u.uT.value = t;
       u.uWd.value.set(W.dir[0], W.dir[1]);
       u.uWind.value = G.TW.spd;
-      u.uGust.value.set(G.gustX, G.gustY, 0);
+      u.uGust.value.set(G.gustX, G.gustY, gustFrame.dx, gustFrame.dz);
     },
   };
 }

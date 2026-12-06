@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { LIGHT } from './core/materials';
-import { add, clamp, lerp, lookR, mv3, rot3, type M3, type V3 } from './core/math';
+import { add, clamp, lerp, lookR, mv3, wrapA, rot3, type M3, type V3 } from './core/math';
 import { anchorPhysics, physics } from './game/physics';
-import { regUpdate } from './game/regatta';
-import { B, G, KOTVISKO, dropAnchor, fleet, makeBoat, onBoatSwitch, setActive } from './game/state';
-import { W, gustAt, sigHeight } from './game/waves';
+import { allRivals, reg, regUpdate } from './game/regatta';
+import { B, G, KOTVISKO, dropAnchor, fleet, makeBoat, onBoatSwitch, setActive, type Boat } from './game/state';
+import { W, sigHeight } from './game/waves';
+import { windAt, windUpdate, type WindPt } from './game/wind';
 import { createOceanFFT } from './ocean/fft';
 import { buildOcean } from './ocean/ocean';
 import type { SeaState } from './ocean/spectrum';
@@ -114,18 +115,20 @@ async function main() {
   resize();
   document.addEventListener('visibilitychange', () => audioVisibility(document.hidden));
 
+  const wpt: WindPt = { dir: 0, spd: 0, gust: 0, shelter: 1 };
   function update(dt: number) {
     G.st += dt;
     G.simT += dt;
     msgUpdate(dt);
-    // vietor sa pomaly stáča a pulzuje v nárazoch
-    G.TW.dir = G.windDirBase + 7 * Math.sin(G.simT / 97) + 4 * Math.sin(G.simT / 31 + 1);
+    // vietor: otáčanie, nárazy a závetrie; G.TW = vietor pri hráčovej lodi (prístroje, zvuk, pena)
+    windUpdate(dt);
+    const wp = windAt(B.x, B.z, wpt);
+    G.TW.dir += wrapA(((wp.dir - G.TW.dir) * Math.PI) / 180) * (180 / Math.PI) * Math.min(1, dt * 2);
+    G.TW.spd += (wp.spd - G.TW.spd) * Math.min(1, dt * 2);
+    G.gust = wp.gust;
+    G.shelter = wp.shelter;
     const th = (G.TW.dir * Math.PI) / 180;
     W.dir = [-Math.sin(th), Math.cos(th)];
-    G.gustX += G.TW.spd * 0.7 * dt;
-    G.gustY += dt * 0.05;
-    const g = gustAt(B.x, B.z, G.gustX, G.gustY);
-    G.TW.spd += (G.windBase * (1 + 0.22 * g) - G.TW.spd) * Math.min(1, dt * 0.8);
     // zmena sily/smeru vetra → nové spektrum vĺn (na GPU sa plynulo prelína)
     if (G.windBase !== seaWind || G.windDirBase !== seaDir) {
       seaWind = G.windBase;
@@ -144,22 +147,40 @@ async function main() {
         say(B.headsail === 'spi' ? (B.type === 'tp52' ? 'Genaker je hore.' : 'Spinaker je hore.') : 'Kosatka je hore.', 2);
       }
     }
+    const play = G.state !== 'title';
+    if (play) regUpdate(dt);
     for (const b of fleet) {
-      if (b === B && G.state !== 'title') {
+      if (b === B && play) {
         keyControls(dt);
-        physics(dt);
-        regUpdate(dt);
+        physics(B, dt);
       } else anchorPhysics(b, dt);
     }
+    // súperi v regate
+    if (play && reg.on) for (const r of reg.racers) if (!r.me) physics(r.b, dt);
     soundUpd();
     refreshButtons();
   }
 
   /** ladenie: vzdialenosť kamery (window.orava.dbg.dist) */
-  const dbg: { dist?: number; level?: (l: number) => void } = {};
+  const dbg: { dist?: number; level?: (l: number) => void; sim?: (s: number) => void } = {};
   let frameDt = 0;
+  // 3D modely súperov: stavajú sa pri prvej regate, mimo regaty sú skryté
+  const rivalViews = new Map<Boat, { g: THREE.Group; v: BoatView }>();
+  function rivals() {
+    for (const b of allRivals()) {
+      let rv = rivalViews.get(b);
+      if (!rv) {
+        const g = new THREE.Group();
+        scene.add(g);
+        rivalViews.set(b, (rv = { g, v: buildBoatView(g, b) }));
+      }
+      rv.g.visible = reg.on && reg.racers.some((r) => r.b === b);
+      if (rv.g.visible) rv.v.update();
+    }
+  }
   function render() {
     for (const v of views) v.update();
+    rivals();
     buoys();
     const boat = activeView(), bp = boat.boatPos();
     let Rc: M3;
@@ -211,7 +232,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg };
 
   titleMsg();
   let last = performance.now(), pA = 0, pN = 0, wasP = false;
@@ -235,6 +256,8 @@ async function main() {
   };
   if (MOBILE) setLevel(1);
   dbg.level = (l: number) => setLevel(l);
+  /** ladenie: preskoč čas simulácie (bez kreslenia) */
+  dbg.sim = (s: number) => { for (let i = 0; i < s * 30; i++) update(1 / 30); };
   renderer.setAnimationLoop((now: number) => {
     const rdt = (now - last) / 1000, dt = Math.min(0.05, rdt);
     last = now;

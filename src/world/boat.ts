@@ -130,7 +130,7 @@ export function placeBoat(b: Boat): [V3, M3] {
 }
 
 /** kotevné lano od provy šikmo do vody */
-export function anchorRope(scene: THREE.Scene, bowLocal: number[]) {
+export function anchorRope(scene: THREE.Object3D, bowLocal: number[]) {
   const m = manualMesh(ropeGeoShared(), boatMat());
   scene.add(m);
   return (b: Boat, bp: V3, BR: M3) => {
@@ -143,7 +143,7 @@ export function anchorRope(scene: THREE.Scene, bowLocal: number[]) {
   };
 }
 
-export function buildYacht(scene: THREE.Scene, b0: Boat): BoatView {
+export function buildYacht(scene: THREE.Object3D, b0: Boat): BoatView {
   const mat = boatMat();
   const S = SPECS[b0.type] ?? YACHT_SPEC, R = rigMap(S), Hm = hullMap(S), k = (S.sz + S.ry) / 2;
   let yachtGeo = yGeos.get(b0.type);
@@ -243,7 +243,7 @@ export function buildYacht(scene: THREE.Scene, b0: Boat): BoatView {
 }
 
 /** bóje regaty */
-export function buildBuoys(scene: THREE.Scene): () => void {
+export function buildBuoys(scene: THREE.Object3D): () => void {
   // bóje regaty
   const yb = new MeshBuilder();
   yb.cyl(0, -0.5, 0, 0.9, 1.4, 10, hx('#ff7a1a'), hx('#ff9a3a'));
@@ -257,7 +257,7 @@ export function buildBuoys(scene: THREE.Scene): () => void {
   scene.add(...buoys);
   return () => {
     for (let i = 0; i < buoys.length; i++) {
-      const mk = reg.on ? reg.marks[i] : null;
+      const mk = reg.on ? reg.buoys[i] : null;
       buoys[i].visible = !!mk;
       if (mk) setMatrix(buoys[i], [mk[0], WL + waveH(mk[0], mk[1]), mk[1]], rot3(0, 0, 0), 1.6, 1.6, 1.6);
     }
@@ -267,7 +267,7 @@ export function buildBuoys(scene: THREE.Scene): () => void {
 let runGeo: { hull: THREE.BufferGeometry; motor: THREE.BufferGeometry } | null = null;
 
 /** motorový čln: trup s konzolou a prívesný motor, ktorý sa natáča volantom */
-export function buildRunabout(scene: THREE.Scene, b0: Boat): BoatView {
+export function buildRunabout(scene: THREE.Object3D, b0: Boat): BoatView {
   runGeo ??= { hull: buildRunaboutHull(), motor: buildOutboard() };
   const mat = boatMat();
   const hull = manualMesh(runGeo.hull, mat), motor = manualMesh(runGeo.motor, mat);
@@ -290,14 +290,14 @@ export function buildRunabout(scene: THREE.Scene, b0: Boat): BoatView {
   };
 }
 
-export function buildBoatView(scene: THREE.Scene, b: Boat): BoatView {
+export function buildBoatView(scene: THREE.Object3D, b: Boat): BoatView {
   return b.type === 'runabout' ? buildRunabout(scene, b) : b.type === 'dinghy' ? buildDinghy(scene, b) : buildYacht(scene, b);
 }
 
 let dGeo: { hull: THREE.BufferGeometry; rudder: THREE.BufferGeometry; boom: THREE.BufferGeometry; sailor: THREE.BufferGeometry[] } | null = null;
 
 /** okruhová jednoplachetnica: jedna plachta, kormidelník vysedáva na návetrnej strane */
-export function buildDinghy(scene: THREE.Scene, b0: Boat): BoatView {
+export function buildDinghy(scene: THREE.Object3D, b0: Boat): BoatView {
   dGeo ??= { hull: buildDinghyHull(), rudder: buildDinghyRudder(), boom: buildDinghyBoom(), sailor: [buildSailor(-1), buildSailor(1)] };
   const mat = boatMat();
   const sh = (m: THREE.Mesh) => { m.layers.enable(SHADOW_LAYER); return m; };
