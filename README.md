@@ -31,11 +31,11 @@ APK a EXE sa zostavujú automaticky cez **GitHub Actions**.
 | Plachetnica 8 m: motor alebo plachty | so stiahnutými plachtami páky SMER (V / N / S) a VÝKON; „Plachty ↑“ len v neutráli, potom jeden ovládač ŠOTY | E / Q smer, W / S výkon; L plachty |
 | Jedna plachta | tlačidlá „Hlavná ↓“ / „Kosatka ↓“ stiahnu jednu plachtu | – |
 | Siréna (MP Orava) / klaksón (čln) | tlačidlo „📯 Siréna“ | B |
-| Pauza / menu (režim a loď) | tlačidlo „☰ Menu“, späť „▶ Pokračovať“ | Esc |
-| Režim Kariéra / Voľná plavba / Regata | prepínač v menu | U kariéra, R voľná plavba ⇄ regata (v menu) |
+| Hlavné menu | pri spustení hry: Kariéra, Voľná plavba, Regata, Šampionát; priehrada sa načíta po voľbe | |
+| Pauza | tlačidlo „☰ Menu“ (nastavenia aktívneho režimu, zmena lode, hlavné menu), späť „▶ Pokračovať“ | Esc |
 | Kariéra: úlohy a lodenica | tlačidlo „Úlohy“ (loď priviazaná v prístave; počas úlohy jej zrušenie) | U |
 | Kariéra: prijať volanie o pomoc | tlačidlo „📻 Prijať“ | R |
-| Počasie a denná doba | Menu → „Počasie“ (premenlivé, jasno, oblačno, hmla, búrka) a „Čas“ (plynie, ráno, poludnie, popoludnie, západ slnka) | |
+| Počasie a denná doba | voľná plavba a regata: Menu → „Počasie“ (premenlivé, jasno, oblačno, hmla, búrka) a „Čas“ (plynie, ráno, poludnie, popoludnie, západ slnka); v kariére sa nenastavujú – počasie sa strieda samo a vietor je podľa počasia | |
 | Výber lode | menu | Enter / 1 plachetnica 8 m, 2 motorový čln, 3 jednoplachetnica, 4 kajutová, 5 TP52, 6 MP Orava |
 | Kotva | tlačidlo „Kotva ↓/↑“ (len pod 2 kn; spustí plachty, vypne motor) | K |
 | Prestúpiť na inú loď | tlačidlo „Prestúpiť“ (na kotve alebo pri móle, do ~45 m od inej stojacej lode) | P |

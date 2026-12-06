@@ -6,7 +6,7 @@ import { B, G, dropAnchor, fleet, type Boat } from './state';
 import { floatPhysics } from './physics';
 import { reg } from './regatta';
 import { tour } from './tour';
-import { isStorm } from './weather';
+import { isStorm, wxRestore, wxState } from './weather';
 import { say } from '../ui/messages';
 import { beep, horn } from '../ui/audio';
 
@@ -39,6 +39,7 @@ const fresh = () => ({
   pos: {} as Record<string, SavedPos>,
   up: {} as Record<string, string[]>, // vylepšenia podľa typu lode
   rescues: 0,
+  wx: undefined as ReturnType<typeof wxState> | undefined, // počasie a čas v kariére
 });
 export const CAR = fresh();
 export function hasSave(): boolean {
@@ -52,6 +53,7 @@ export function careerLoad(): void {
 }
 export function careerSave(withPos = G.mode === 'career'): void {
   if (withPos) savePositions();
+  if (withPos || G.mode === 'career') CAR.wx = wxState();
   try { localStorage.setItem(KEY, JSON.stringify(CAR)); } catch { /* bez úložiska */ }
 }
 export function careerNew(): void {
@@ -84,6 +86,9 @@ let entered = false;
 export function careerEnter(): void {
   if (entered) return;
   entered = true;
+  wxRestore(CAR.wx);
+  // nájdené lode z easter eggu sú v kariére normálne lode
+  for (const b of fleet) if (!b.npc && (b.type === 'santamaria' || b.type === 'veslica') && owns(b.type)) { b.secret = false; b.hidden = false; }
   for (const b of fleet) {
     const p = CAR.pos[b.type];
     if (!p || b.hidden || b.npc) continue;
@@ -274,6 +279,7 @@ export function cancelJob(): void {
 /** aktuálny cieľ úlohy (bója alebo prístav) */
 export function jobTarget(): { x: number; z: number; name: string; buoy: boolean } | null {
   const j = job.cur;
+  if (!j && G.mode === 'career' && B.type === 'santamaria' && !owns('santamaria')) { const h = HARBORS[SHOP]; return { x: h.x, z: h.z, name: h.name, buoy: false }; }
   if (!j) return null;
   if (j.kind === 'rescue' && j.phase !== 'tow') return { x: j.npc!.x, z: j.npc!.z, name: j.sub === 'fuel' ? 'čln bez paliva' : 'prevrátená loď', buoy: false };
   if (j.idx < j.pts.length) { const p = j.pts[j.idx]; return { x: p[0], z: p[1], name: 'bója', buoy: true }; }
@@ -310,13 +316,8 @@ export function careerUpdate(dt: number): void {
     money(-Math.round((BUMP_COST[B.type] ?? 20) * (hasUp(B.type, 'trup') ? 0.4 : 1)) * (B.bumps - bumpsSeen), 'oprava');
     bumpsSeen = B.bumps;
   }
-  // Santa María: kto ju nájde, má ju
-  if (B.type === 'santamaria' && !owns('santamaria')) {
-    CAR.owned.push('santamaria');
-    CAR.rep += 5;
-    careerSave();
-    setTimeout(() => say('Santa María je teraz tvoja!\nV kariére sa nepotopí. Nájdeš ju medzi svojimi loďami. Reputácia +5.', 7, true), 9000);
-  }
+  // Santa María: kto ju dovezie do domáceho prístavu a zakotví (alebo priviaže), má ju – a k nej aj veslicu
+  if (B.type === 'santamaria' && !owns('santamaria') && (B.anchored || B.moor?.tied) && Math.hypot(B.x - HARBORS[SHOP].x, B.z - HARBORS[SHOP].z) < 400) santaHome();
   saveT += dt;
   if (saveT > 15) { saveT = 0; careerSave(); }
   const j = job.cur;
@@ -523,4 +524,23 @@ export function towLine(): [number[], number[]] | null {
   if (!j || j.phase !== 'tow' || !j.npc) return null;
   const n = j.npc, f = [Math.sin(B.hdg), -Math.cos(B.hdg)], g = [Math.sin(n.hdg), -Math.cos(n.hdg)];
   return [[B.x - f[0] * B.def.stern, 0.6, B.z - f[1] * B.def.stern], [n.x + g[0] * n.def.bow, 0.6, n.z + g[1] * n.def.bow]];
+}
+
+// ---------- Santa María ----------
+/** Santa María dovezená domov: patrí hráčovi, múzeum zaplatí odmenu, posádka daruje veslicu */
+function santaHome(): void {
+  CAR.owned.push('santamaria');
+  CAR.money += 500;
+  CAR.rep += 10;
+  const s = fleet.find((b) => b.type === 'santamaria' && !b.npc);
+  if (s) s.secret = false;
+  const v = fleet.find((b) => b.type === 'veslica' && !b.npc);
+  if (v && !owns('veslica')) {
+    CAR.owned.push('veslica');
+    Object.assign(v, { hidden: false, secret: false, sink: 0, u: 0, v: 0, r: 0, moor: null, anchored: false, x: -3280, z: -330, hdg: Math.PI / 2 });
+    if (!moorNow(v, 1, 0.15, fleet, 1)) dropAnchor(v);
+  }
+  careerSave();
+  horn();
+  say('Santa María je doma – a je tvoja!\nMúzeum ti za nález vyplatilo 500 €, reputácia +10.\nPosádka ti darovala aj svoju veslicu – stojí pri plávajúcom móle v Zátoke.', 10, true);
 }
