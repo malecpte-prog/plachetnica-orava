@@ -1,7 +1,7 @@
 import { clamp, wrapA } from '../core/math';
 import { B, G, KN } from '../game/state';
 import { BEAT, RUN, finIdx, fmtT, reg, sdOf, standings } from '../game/regatta';
-import { navInfo, navUpdate, type NavInfo } from '../game/nav';
+import { layIn, navInfo, navUpdate, type NavInfo } from '../game/nav';
 import { BOARD_S, STOP_S, tour, tourTargetPos } from '../game/tour';
 import { CAR, alarm, flash, job, jobTarget, radio } from '../game/career';
 import { WX, clockText } from '../game/weather';
@@ -698,7 +698,7 @@ function compass(x: number, cy: number, r: number, ni: NavInfo | null) {
 /** cieľ v 3D: krúžok s názvom a vzdialenosťou, layline na vode pri križovaní / plavbe po vetre */
 function navHud(project: (p: number[]) => [number, number] | null, ni: NavInfo) {
   const top = UI.H - UI.panelH, t = ni.t;
-  if ((ni.leg === 'beat' || ni.leg === 'run') && t.kind !== 'line') {
+  if ((ni.leg === 'beat' || ni.leg === 'run') && t.kind !== 'line' && layIn('3d')) {
     const L = Math.min(Math.max(ni.dist * 1.4, 150), 1600);
     ni.hdgs.forEach((h, i) => {
       // layline: z cieľa proti kurzu, ktorým sa k nemu príde

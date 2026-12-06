@@ -1,0 +1,366 @@
+/*
+ * Návod (nie hrateľný tutoriál): kapitoly s obrázkami (SVG) – prístroje, plachtenie, preteky, šampionát, kariéra, ovládanie.
+ * Otvára sa z hlavného menu aj z pauzy. PRI ZMENÁCH PRÍSTROJOV, OVLÁDANIA, PRAVIDIEL ALEBO KARIÉRY TREBA NÁVOD AKTUALIZOVAŤ.
+ */
+type Chapter = { id: string; name: string; html: () => string };
+
+// ---------- pomôcky pre SVG ----------
+const Y = '#ffd23f', G = '#3fbf55', RD = '#e0453a', BL = '#4fa3ff', CY = '#4fd2ff', WH = '#e8eef1', GR = '#9aa6ad';
+const svg = (w: number, h: number, body: string) => `<svg viewBox="0 0 ${w} ${h}" class="gsvg" style="max-width:${Math.round(w * 1.35)}px" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+const t = (x: number, y: number, s: string, size = 13, col = WH, anchor = 'middle', w = 600) =>
+  `<text x="${x}" y="${y}" font-size="${size}" fill="${col}" text-anchor="${anchor}" font-weight="${w}" font-family="system-ui,sans-serif">${s}</text>`;
+const pol = (cx: number, cy: number, r: number, a: number): [number, number] => [cx + Math.sin(a) * r, cy - Math.cos(a) * r];
+const arcP = (cx: number, cy: number, r: number, a0: number, a1: number) => {
+  const [x0, y0] = pol(cx, cy, r, a0), [x1, y1] = pol(cx, cy, r, a1);
+  return `M${x0} ${y0} A${r} ${r} 0 ${Math.abs(a1 - a0) > Math.PI ? 1 : 0} ${a1 > a0 ? 1 : 0} ${x1} ${y1}`;
+};
+const D = Math.PI / 180;
+/** číslo v krúžku (popis) */
+const num = (x: number, y: number, n: number) => `<circle cx="${x}" cy="${y}" r="9" fill="${Y}"/>${t(x, y + 4.5, String(n), 12, '#000', 'middle', 800)}`;
+const line = (x1: number, y1: number, x2: number, y2: number, col = GR, w = 1.2, dash = '') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`;
+const tri = (cx: number, cy: number, r: number, a: number, sz: number, col: string) => {
+  const [tx, ty] = pol(cx, cy, r - sz, a), [bx, by] = pol(cx, cy, r, a), px = Math.cos(a), py = Math.sin(a);
+  return `<polygon points="${tx},${ty} ${bx + px * sz * 0.6},${by + py * sz * 0.6} ${bx - px * sz * 0.6},${by - py * sz * 0.6}" fill="${col}" stroke="#000" stroke-width=".8"/>`;
+};
+const dia = (cx: number, cy: number, r: number, a: number, sz: number) => {
+  const [x, y] = pol(cx, cy, r, a);
+  return `<polygon points="${x},${y - sz} ${x + sz * 0.75},${y} ${x},${y + sz} ${x - sz * 0.75},${y}" fill="${Y}" stroke="#000" stroke-width="1"/>`;
+};
+const dial = (cx: number, cy: number, r: number) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#0b1318" stroke="#4a545c" stroke-width="4"/>`;
+/** loď zhora (prova smeruje podľa uhla a) */
+const boat = (x: number, y: number, a: number, s = 1, col = '#dfe6ea', sail = true) =>
+  `<g transform="translate(${x} ${y}) rotate(${a / D}) scale(${s})"><path d="M0 -16 C7 -6 7 8 4 14 L-4 14 C-7 8 -7 -6 0 -16Z" fill="${col}" stroke="#000" stroke-width=".8"/>${sail ? '<line x1="0" y1="-4" x2="0" y2="12" stroke="#444" stroke-width="2"/>' : ''}</g>`;
+const windArrow = (x: number, y: number, a: number, L = 40, lab = 'vietor') => {
+  const dx = -Math.sin(a), dy = Math.cos(a); // šípka ide v smere, kam vietor fúka (a = odkiaľ)
+  const x0 = x - dx * L / 2, y0 = y - dy * L / 2, x1 = x + dx * L / 2, y1 = y + dy * L / 2;
+  return `${line(x0, y0, x1, y1, BL, 3)}<polygon points="${x1 + dx * 8},${y1 + dy * 8} ${x1 - dy * 6},${y1 + dx * 6} ${x1 + dy * 6},${y1 - dx * 6}" fill="${BL}"/>${t(x0 - dx * 10, y0 - dy * 10 - 4, lab, 12, BL)}`;
+};
+const legend = (items: string[]) => '<ol class="glist">' + items.map((s) => `<li>${s}</li>`).join('') + '</ol>';
+
+// ---------- obrázky ----------
+function instrumentsSvg(): string {
+  let s = '';
+  // rýchlomer
+  const c1 = [90, 100], r = 62;
+  s += dial(c1[0], c1[1], r);
+  for (let v = 0; v <= 12; v++) { const a = (-135 + v * 22.5) * D, [x0, y0] = pol(c1[0], c1[1], r * 0.86, a), [x1, y1] = pol(c1[0], c1[1], r * (v % 2 ? 0.78 : 0.7), a); s += line(x0, y0, x1, y1, '#d8dde0', v % 2 ? 1 : 2); }
+  { const [x, y] = pol(c1[0], c1[1], r * 0.8, -40 * D); s += line(c1[0], c1[1], x, y, Y, 3.5); }
+  { const [x0, y0] = pol(c1[0], c1[1], r * 0.5, -80 * D), [x1, y1] = pol(c1[0], c1[1], r * 0.86, -80 * D); s += line(x0, y0, x1, y1, CY, 3); }
+  s += t(c1[0], c1[1] + 24, '5.0', 18, '#fff', 'middle', 800) + t(c1[0], c1[1] + 42, 'VMC 3.2', 11, CY, 'middle', 700);
+  s += num(c1[0] + 30, c1[1] - 70, 1) + num(c1[0] - 58, c1[1] - 52, 2);
+  s += t(c1[0], 190, 'RÝCHLOMER', 12, GR, 'middle', 800);
+  // ukazovateľ vetra
+  const c2 = [250, 100];
+  s += dial(c2[0], c2[1], r);
+  s += `<path d="${arcP(c2[0], c2[1], r * 0.86, 20 * D, 60 * D)}" stroke="${G}" stroke-width="6" fill="none"/>`;
+  s += `<path d="${arcP(c2[0], c2[1], r * 0.86, -60 * D, -20 * D)}" stroke="${RD}" stroke-width="6" fill="none"/>`;
+  s += `<path d="M${c2[0]} ${c2[1] - 26} Q${c2[0] + 13} ${c2[1] - 3} ${c2[0] + 8} ${c2[1] + 22} L${c2[0] - 8} ${c2[1] + 22} Q${c2[0] - 13} ${c2[1] - 3} ${c2[0]} ${c2[1] - 26}Z" fill="#d9dfe3"/>`;
+  s += `<path d="${arcP(c2[0], c2[1], r * 0.7, 46 * D, 58 * D)}" stroke="${Y}" stroke-width="5" fill="none"/>`;
+  s += tri(c2[0], c2[1], r * 0.98, 46 * D, 8, G) + tri(c2[0], c2[1], r * 0.98, -46 * D, 8, 'rgba(255,255,255,.6)');
+  { const [x0, y0] = pol(c2[0], c2[1], r * 0.92, 58 * D), [x1, y1] = pol(c2[0], c2[1], r * 0.5, 58 * D); s += line(x0, y0, x1, y1, Y, 3.5); }
+  s += dia(c2[0], c2[1], r * 0.86, 100 * D, 7);
+  s += t(c2[0], c2[1] - 36, '34°', 11, Y, 'middle', 700) + t(c2[0], c2[1] + 32, 'ostri 12°', 11, Y, 'middle', 800);
+  s += `<path d="${arcP(c2[0], c2[1], r * 0.72, 148 * D, 212 * D)}" stroke="rgba(255,255,255,.3)" stroke-width="6" fill="none"/>`;
+  { const [x, y] = pol(c2[0], c2[1], r * 0.72, 172 * D); s += `<circle cx="${x}" cy="${y}" r="4.5" fill="${G}"/>`; }
+  s += num(c2[0] + 62, c2[1] - 52, 3) + num(c2[0] + 70, c2[1] + 6, 4) + num(c2[0] + 66, c2[1] + 56, 5) + num(c2[0] - 66, c2[1] - 50, 6) + num(c2[0] - 52, c2[1] + 62, 7);
+  s += t(c2[0], 190, 'VIETOR', 12, GR, 'middle', 800);
+  // kompas
+  const c3 = [430, 100], hd = 220 * D;
+  s += dial(c3[0], c3[1], r);
+  for (let i = 0; i < 36; i++) { const a = i * 10 * D - hd, [x0, y0] = pol(c3[0], c3[1], r * 0.93, a), [x1, y1] = pol(c3[0], c3[1], r * (i % 3 ? 0.87 : 0.8), a); s += line(x0, y0, x1, y1, 'rgba(255,255,255,.55)', i % 3 ? 1 : 1.6); }
+  ['S', 'V', 'J', 'Z'].forEach((n, i) => { const [x, y] = pol(c3[0], c3[1], r * 0.68, i * 90 * D - hd); s += t(x, y + 4, n, 11, i ? '#cfd6da' : '#ff8a78', 'middle', 800); });
+  for (const [h, col] of [[224, G], [316, RD]] as const) { const [x0, y0] = pol(c3[0], c3[1], r * 0.95, h * D - hd), [x1, y1] = pol(c3[0], c3[1], r * 0.76, h * D - hd); s += line(x0, y0, x1, y1, col, 4); }
+  s += tri(c3[0], c3[1], r * 0.99, 270 * D - hd, 10, BL) + dia(c3[0], c3[1], r * 0.86, 290 * D - hd, 8);
+  s += `<polygon points="${c3[0]},${c3[1] - r * 0.78} ${c3[0] - 5},${c3[1] - r} ${c3[0] + 5},${c3[1] - r}" fill="#fff"/>`;
+  s += t(c3[0], c3[1] - 8, '220°', 16, '#fff', 'middle', 800) + t(c3[0], c3[1] + 12, '420 m · 3:15', 10, Y, 'middle', 700) + t(c3[0], c3[1] + 28, 'obrat o 180 m', 10, '#cfd6da', 'middle', 800);
+  { const n = (a: number, k: number) => { const [x, y] = pol(c3[0], c3[1], 80, a * D); return num(x, y, k); }; s += num(c3[0] - 16, c3[1] - 76, 8) + n(45, 9) + n(72, 10) + n(100, 11) + n(150, 12); }
+  s += t(c3[0], 190, 'KOMPAS', 12, GR, 'middle', 800);
+  // trim
+  const tx = 530, ty = 60, tw = 120;
+  s += `<rect x="${tx}" y="${ty - 20}" width="${tw}" height="90" fill="#0b1318" stroke="#4a545c" stroke-width="2"/>`;
+  s += t(tx + 6, ty - 6, 'HLAVNÁ', 10, '#cfd6da', 'start', 700) + t(tx + tw - 6, ty - 6, 'pritiahni', 10, Y, 'end', 600);
+  s += `<rect x="${tx + 6}" y="${ty}" width="${tw - 12}" height="8" fill="#22292e"/><rect x="${tx + 6 + (tw - 12) * 0.42}" y="${ty}" width="${(tw - 12) * 0.16}" height="8" fill="rgba(63,191,85,.6)"/><rect x="${tx + 6 + (tw - 12) * 0.75}" y="${ty - 3}" width="5" height="14" fill="${Y}"/>`;
+  s += t(tx + 6, ty + 34, 'KOSATKA', 10, '#cfd6da', 'start', 700) + t(tx + tw - 6, ty + 34, 'ok', 10, '#7dff9a', 'end', 600);
+  s += `<rect x="${tx + 6}" y="${ty + 40}" width="${tw - 12}" height="8" fill="#22292e"/><rect x="${tx + 6 + (tw - 12) * 0.42}" y="${ty + 40}" width="${(tw - 12) * 0.16}" height="8" fill="rgba(63,191,85,.6)"/><rect x="${tx + 6 + (tw - 12) * 0.49}" y="${ty + 37}" width="5" height="14" fill="#7dff9a"/>`;
+  s += num(tx + tw / 2, ty + 88, 13) + t(tx + tw / 2, 190, 'TRIM PLACHIET', 12, GR, 'middle', 800);
+  return svg(670, 200, s);
+}
+
+function pointsOfSailSvg(): string {
+  const cx = 210, cy = 160;
+  let s = `<circle cx="${cx}" cy="${cy}" r="120" fill="none" stroke="rgba(255,255,255,.12)"/>`;
+  s += `<path d="M${cx} ${cy} L${pol(cx, cy, 125, -42 * D).join(' ')} A125 125 0 0 1 ${pol(cx, cy, 125, 42 * D).join(' ')} Z" fill="rgba(224,69,58,.25)"/>`;
+  s += t(cx, cy - 92, 'mŕtvy uhol', 12, '#ff8a78', 'middle', 800) + t(cx, cy - 78, '(plachty trepocú)', 10, '#ff8a78');
+  s += windArrow(cx, 18, 0, 34, '') + t(cx + 30, 18, 'VIETOR', 12, BL, 'start', 800);
+  const pts: [number, string, string][] = [[46, 'proti vetru (na vetre)', 'šoty pritiahnuté'], [90, 'zboku', 'šoty do polovice'], [135, 'zadobočný', 'povoľ'], [180, 'po vetre', 'povoľ úplne · spinaker']];
+  for (const sd of [1, -1])
+    for (const [a, n, h] of pts) {
+      const [x, y] = pol(cx, cy, 120, sd * a * D);
+      s += boat(x, y, sd * a * D + (sd > 0 ? 0 : 0), 1);
+      if (sd > 0) {
+        const [lx, ly] = pol(cx, cy, 150, a * D);
+        s += t(lx + 6, ly - 2, n, 12, WH, 'start', 700) + t(lx + 6, ly + 12, h, 10, GR, 'start');
+      }
+    }
+  s += t(cx - 150, cy + 175, 'vľavo pravobok: vietor sprava', 11, G, 'middle', 700) + t(cx + 150, cy + 175, 'vpravo ľavobok: vietor zľava', 11, RD, 'middle', 700);
+  s += boat(cx, cy, 0, 1.2, '#ffd23f', false);
+  return svg(520, 345, s);
+}
+
+function tackGybeSvg(): string {
+  let s = windArrow(60, 40, 0, 30, '') + t(84, 40, 'vietor', 11, BL, 'start', 700);
+  // obrat: cik-cak proti vetru
+  const p = [[110, 230], [70, 160], [130, 100], [90, 40]];
+  s += `<polyline points="${p.map((q) => q.join(',')).join(' ')}" fill="none" stroke="${Y}" stroke-width="2" stroke-dasharray="5 4"/>`;
+  s += boat(70, 160, -40 * D, 0.9) + boat(130, 100, 40 * D, 0.9);
+  s += t(100, 262, 'OBRAT (proti vetru)', 12, Y, 'middle', 800) + t(100, 278, 'prova prechádza cez vietor', 10, GR);
+  // prehodenie: po vetre
+  const q = [[260, 40], [300, 110], [250, 170], [290, 240]];
+  s += `<polyline points="${q.map((v) => v.join(',')).join(' ')}" fill="none" stroke="${CY}" stroke-width="2" stroke-dasharray="5 4"/>`;
+  s += boat(300, 110, 150 * D, 0.9) + boat(250, 170, 210 * D, 0.9);
+  s += t(275, 262, 'PREHODENIE (po vetre)', 12, CY, 'middle', 800) + t(275, 278, 'korma prechádza cez vietor', 10, GR);
+  return svg(360, 290, s);
+}
+
+function laylineSvg(): string {
+  const mx = 260, my = 40;
+  let s = windArrow(60, 50, 0, 30, '') + t(84, 50, 'vietor', 11, BL, 'start', 700);
+  s += `<circle cx="${mx}" cy="${my}" r="8" fill="#ff7a1a" stroke="#000"/>` + t(mx + 14, my + 4, 'návetrná bója', 11, '#ff9a3a', 'start', 700);
+  const L = 230, a = 46 * D;
+  s += line(mx, my, mx - Math.sin(a) * L, my + Math.cos(a) * L, RD, 2, '8 6') + line(mx, my, mx + Math.sin(a) * L, my + Math.cos(a) * L, G, 2, '8 6');
+  s += t(mx - 150, my + 190, 'layline ľavobok', 10, RD, 'middle', 700) + t(mx + 150, my + 190, 'layline pravobok', 10, G, 'middle', 700);
+  // dráha: loď ide ľavobokom (vietor zľava) k pravobokovej layline, tam obrat a pravobokom k bóji
+  const lx = mx + Math.sin(a) * 120, ly = my + Math.cos(a) * 120, bx = lx - Math.sin(a) * 170, by = ly + Math.cos(a) * 170;
+  s += `<polyline points="${bx},${by} ${lx},${ly} ${mx},${my + 6}" fill="none" stroke="${Y}" stroke-width="2"/>`;
+  s += boat(bx + Math.sin(a) * 40, by - Math.cos(a) * 40, 46 * D, 0.9) + `<circle cx="${lx}" cy="${ly}" r="10" fill="none" stroke="${Y}" stroke-width="2.5"/>`;
+  s += t(lx + 16, ly + 4, 'OBRAT!', 13, Y, 'start', 800) + t(lx + 16, ly + 18, 'potom „na dosah ✓“', 10, '#7dff9a', 'start', 700);
+  s += t(bx, by + 22, 'ľavobok · „obrat o 180 m“', 10, '#cfd6da', 'middle', 700);
+  return svg(500, 320, s);
+}
+
+function startSvg(): string {
+  let s = windArrow(250, 22, 0, 30, '') + t(274, 22, 'vietor', 11, BL, 'start', 700);
+  const y = 110;
+  s += `<circle cx="80" cy="${y}" r="7" fill="#ff7a1a" stroke="#000"/><circle cx="420" cy="${y}" r="7" fill="#ff7a1a" stroke="#000"/>`;
+  s += line(88, y, 412, y, Y, 2, '8 6') + t(250, y - 10, 'štartová čiara', 11, Y, 'middle', 700);
+  s += t(250, y - 60, 'NAD ČIAROU pred signálom = predčasný štart → vráť sa pod čiaru', 10, '#ff8a78', 'middle', 700);
+  [[130, 150], [200, 165], [270, 150], [340, 160]].forEach(([x, yy], i) => (s += boat(x, yy, (i % 2 ? 1 : -1) * 40 * D, 0.9, i === 2 ? Y : '#dfe6ea')));
+  s += t(270, 190, 'ty', 11, Y, 'middle', 800);
+  s += t(250, 218, 'Odpočet 30 s. Kompas ukazuje vzdialenosť a čas k čiare:', 11, WH) + t(250, 234, '„skoro 5 s“ = spomaľ (povoľ šoty), „neskoro“ = pridaj, „včas ✓“ = ideš dobre', 10, GR);
+  return svg(500, 245, s);
+}
+
+function courseSvg(): string {
+  let s = windArrow(40, 30, 0, 30, '') + t(62, 30, 'vietor', 11, BL, 'start', 700);
+  const B0 = (x: number, y: number, n: string) => `<circle cx="${x}" cy="${y}" r="7" fill="#ff7a1a" stroke="#000"/>${t(x + 12, y + 4, n, 10, '#ff9a3a', 'start', 700)}`;
+  // návetrná–záveterná
+  s += B0(140, 50, 'návetrná') + B0(140, 230, 'záveterná') + line(100, 200, 180, 200, Y, 2, '6 5') + t(140, 216, 'štart / cieľ', 9, Y);
+  s += `<polyline points="140,195 120,130 150,70 140,58" fill="none" stroke="${WH}" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+  s += t(140, 268, 'NÁVETRNÁ–ZÁVETERNÁ', 11, WH, 'middle', 800) + t(140, 282, 'okruhy hore a dole, cieľ po vetre', 9, GR);
+  // trojuholník
+  s += B0(360, 50, 'návetrná') + B0(290, 140, 'bočná') + B0(360, 230, 'záveterná') + line(320, 200, 400, 200, Y, 2, '6 5');
+  s += `<polyline points="360,58 296,134 352,224" fill="none" stroke="${WH}" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+  s += t(360, 268, 'TROJUHOLNÍK', 11, WH, 'middle', 800) + t(360, 282, 'návetrná → bočná → záveterná → návetrná → cieľ', 9, GR);
+  return svg(480, 290, s);
+}
+
+function rightOfWaySvg(): string {
+  let s = windArrow(240, 22, 0, 30, '') + t(264, 22, 'vietor', 11, BL, 'start', 700);
+  s += boat(80, 120, 46 * D, 1.2, '#ff8a78') + boat(150, 120, -46 * D, 1.2, '#7dff9a');
+  s += t(70, 160, 'ľavobok ustupuje', 10, '#ff8a78', 'middle', 800) + t(160, 160, 'pravobok', 10, G, 'middle', 800);
+  s += t(115, 190, 'Opačné boky: ľavobok ustupuje pravoboku', 11, WH);
+  s += boat(330, 100, 46 * D, 1.2, '#ff8a78') + boat(360, 140, 46 * D, 1.2, '#7dff9a');
+  s += t(300, 80, 'návetrná ustupuje', 10, '#ff8a78', 'middle', 800) + t(395, 170, 'záveterná', 10, G, 'middle', 800);
+  s += t(350, 190, 'Rovnaký bok: návetrná ustupuje záveternej', 11, WH);
+  s += t(240, 220, 'Kto spôsobí dotyk, musí sa otočiť o 360° (nesplnená pokuta = +60 s).', 11, Y, 'middle', 700);
+  return svg(480, 232, s);
+}
+
+function careerSvg(): string {
+  const box = (x: number, y: number, w: number, h: string, i: string, col = Y) =>
+    `<rect x="${x}" y="${y}" width="${w}" height="46" rx="8" fill="#0b1318" stroke="${col}" stroke-width="1.5"/>${t(x + w / 2, y + 19, h, 12, col, 'middle', 800)}${t(x + w / 2, y + 35, i, 9.5, GR)}`;
+  const arr = (x1: number, y1: number, x2: number, y2: number) => `${line(x1, y1, x2, y2, WH, 1.5)}<circle cx="${x2}" cy="${y2}" r="3" fill="${WH}"/>`;
+  let s = '';
+  s += box(10, 20, 150, 'Štart', 'jednoplachetnica + 200 €', '#7dff9a');
+  s += box(190, 20, 170, 'Jachtárska škola', '3 lekcie → preukaz vodcu', '#7dff9a');
+  s += box(390, 20, 170, 'Úlohy v prístavoch', 'tlačidlo „Úlohy“ (U)');
+  s += arr(160, 43, 188, 43) + arr(360, 43, 388, 43);
+  s += box(390, 90, 170, 'Doprava · Hostia', 'časový limit · hodnotenie ★');
+  s += box(190, 90, 170, 'Klubové preteky', 'štartovné 30 € · ceny 80–250 €');
+  s += box(10, 90, 150, 'Záchrana 📻', 'rádio (R) · 140–220 €', '#ff8a78');
+  s += arr(475, 66, 475, 88) + arr(390, 113, 362, 113) + arr(190, 113, 162, 113);
+  s += box(10, 160, 150, 'Peniaze + reputácia', 'nárazy stoja opravy', '#ffe48a');
+  s += box(190, 160, 170, 'Lodenica (L)', 'lode · vylepšenia', '#7dd3ff');
+  s += box(390, 160, 170, 'Kapitánsky preukaz', '800 € · reputácia 25 → MP Orava', '#7dd3ff');
+  s += arr(85, 136, 85, 158) + arr(160, 183, 188, 183) + arr(360, 183, 388, 183);
+  return svg(570, 216, s);
+}
+
+function mapBadgesSvg(): string {
+  const b = (x: number, c: string, col: string, d: string) => `<rect x="${x}" y="8" width="18" height="18" rx="4" fill="${col}" stroke="#000"/>${t(x + 9, 22, c, 12, '#000', 'middle', 800)}${t(x + 24, 22, d, 11, WH, 'start', 600)}`;
+  return svg(560, 34, b(4, 'Ú', Y, 'úlohy') + b(84, 'L', '#7dd3ff', 'lodenica') + b(184, 'Š', '#7dff9a', 'škola') + b(264, '★', '#ffb347', 'lepšie platy (+50 %)') + `<circle cx="452" cy="17" r="8" fill="none" stroke="#ff5a46" stroke-width="3"/>` + t(466, 22, 'volanie o pomoc', 11, WH, 'start', 600));
+}
+
+// ---------- kapitoly ----------
+const CH: Chapter[] = [
+  {
+    id: 'pristroje', name: 'Prístroje', html: () => `
+<p>Prístroje dole na obrazovke ukazujú rýchlosť, vietor, kurz a cieľ. Keď je nastavený <b>cieľ</b> (bója regaty, úloha, výhliadková plavba alebo vlastný cieľ z mapy), radia ti, kam plávať a kedy urobiť obrat.</p>
+${instrumentsSvg()}
+${legend([
+  '<b>Žltá ručička</b> – rýchlosť lode v uzloch (kn).',
+  '<b>Modrá ručička VMC</b> – ako rýchlo sa približuješ k cieľu. Bez cieľa VMG – postup proti vetru / po vetre. Proti vetru nie je najlepšie mieriť rovno: rýchla loď pod uhlom má často vyššie VMC.',
+  '<b>Cieľový uhol</b> – trojuholníky ukazujú najlepší uhol k vetru (proti vetru, so spinakrom aj po vetre). Zelený je na tvojom boku.',
+  '<b>Oblúk opravy</b> – od tvojho uhla k cieľovému; v strede „ostri 12°“ (natoč sa k vetru) alebo „odpadni“ (od vetra). Zelený = uhol ✓.',
+  '<b>Žltý kosoštvorec</b> – smer k cieľu voči prove (hore = rovno pred tebou).',
+  '<b>Zdanlivý vietor</b> – žltá šípka a jej uhol hore; biela šípka = skutočný vietor. Zelený oblúk = vietor sprava (pravobok), červený = zľava (ľavobok).',
+  '<b>Náklonomer</b> – guľôčka zelená / žltá / červená. Veľký náklon spomaľuje – povoľ šoty alebo vysedávaj.',
+  '<b>Kurz</b> – ružica sa otáča, tvoj kurz je vždy hore pod bielou značkou. S = sever, V = východ, J = juh, Z = západ.',
+  '<b>Modrá šípka</b> – odkiaľ fúka vietor.',
+  '<b>Žltý kosoštvorec</b> – smer k cieľu.',
+  '<b>Zelená a červená čiarka</b> – kurz na pravoboku a na ľavoboku. Keď sa žltý cieľ dostane na čiarku druhého boku, si na layline – urob obrat.',
+  '<b>Stred kompasu</b> – vzdialenosť a čas k cieľu a pomocník: „obrat o 180 m“ → <b>OBRAT!</b> → „na dosah ✓“. Po vetre so spinakrom „PREHOĎ“. Pri plavbe zboku „◀ 15°“ = otoč sa doľava. Pred štartom: vzdialenosť a čas k čiare, skoro / neskoro.',
+  '<b>Trim plachiet</b> – značka v zelenom pásme = plachta nastavená dobre. „pritiahni“ / „povoľ“ radí, čo urobiť so šotami (pravý okraj obrazovky). Červené „trepoce“ = plachta je povolená priveľa alebo si príliš proti vetru.',
+])}
+<p class="gnote">Hore nad prístrojmi: sila vetra (náraz ▲, útlm ▼, závetrie) a hĺbka vody (červená = plytčina pod kýlom).</p>`,
+  },
+  {
+    id: 'plachtenie', name: 'Plachtenie', html: () => `
+<p>Loď nevie plávať priamo proti vetru – asi 45° na každú stranu je <b>mŕtvy uhol</b>. Čím viac fúka zozadu, tým viac šoty povoľ.</p>
+${pointsOfSailSvg()}
+<h4>Ako na to</h4>
+${legend([
+  'Vytiahni plachty (L, tlačidlo „Plachty ↑“), zdvihni kotvu (K) alebo sa odraz od mola (H).',
+  'Kormidlo: ľavý palec (koleso alebo páka), klávesy A/D. Pri páke: páka doľava = loď doprava.',
+  'Šoty: pravý okraj obrazovky (hore povoliť, dole pritiahnuť), klávesy W/S. Sleduj trim – značka má byť v zelenom.',
+  'Trim „automaticky“ nastavuje šoty za teba, „ručne“ je presnejší.',
+  'Spinaker / genaker (medzerník) – len s vetrom zboku a zozadu; proti vetru kolabuje.',
+  'Jednoplachetnica: vysedávaním drž loď rovno, pri prevrátení „Vzpriamiť“.',
+])}
+${tackGybeSvg()}
+${legend([
+  '<b>Obrat</b> – proti vetru: točíš sa provou cez vietor, loď na chvíľu stratí rýchlosť. Ostri až do mŕtveho uhla a pokračuj na druhú stranu.',
+  '<b>Prehodenie (halza)</b> – po vetre: korma prechádza cez vietor, ráhno preletí na druhú stranu. S automatickým trimom posádka hlavnú plachtu včas pritiahne.',
+])}`,
+  },
+  {
+    id: 'preteky', name: 'Preteky', html: () => `
+<h4>Štart</h4>${startSvg()}
+<h4>Trate</h4>${courseSvg()}
+<p>Bóje obopláv po poradí, ktoré ukazujú prístroje, mapa a horný riadok. Cieľ je štartová čiara prejdená po vetre.</p>
+<h4>Layline a obrat</h4>${laylineSvg()}
+<p>Layline je čiara, z ktorej doplávaš k bóji bez ďalšieho obratu. Kreslí sa na vode (zelená = pravobok, červená = ľavobok) aj do mapy – nastavíš v pauze („Layline“). Keď ju pretneš, kompas zabliká <b>OBRAT!</b>. Ak obrátiš priskoro, nedoplávaš; neskoro – plávaš zbytočne ďaleko.</p>
+<h4>Prednosť</h4>${rightOfWaySvg()}
+${legend([
+  'Pauza (☰ Menu): Reštart, Vzdať preteky, Výber trate.',
+  'Po tvojom dojazde „⏩ Výsledky“ preskočí čakanie na súperov (ich čas sa odhadne).',
+  'Na pretekoch sa neprestupuje, nekotví ani nepláva na motor.',
+])}`,
+  },
+  {
+    id: 'sampionat', name: 'Šampionát', html: () => `
+<p><b>Šampionát</b> je séria regát na rôznych tratiach Oravskej priehrady proti tým istým súperom.</p>
+${legend([
+  'V hlavnom menu vyber „Šampionát“, loď a dĺžku série (3 alebo 5 regát) a stlač Štart.',
+  'Body za poradie: 1. miesto = 1 bod, 2. = 2 body… Nedokončené preteky = počet lodí + 1. <b>Vyhráva najmenej bodov.</b> Pri rovnosti rozhoduje lepšie umiestnenie v poslednej regate.',
+  'Po každej regate: výsledky a priebežná tabuľka. „Ďalšia regata ▶“ pokračuje, priebeh sa ukladá – v menu šampionátu môžeš pokračovať aj neskôr.',
+  'Každá regata má iný vietor (slabý / stredný / silný) podľa rozpisu.',
+  'V šampionáte sa regata nedá reštartovať. „Vzdať preteky“ = nedokončené (body: počet lodí + 1). Odchod cez „← Šampionát“ regatu nezapočíta – pojazdí sa znova.',
+  'Počasie a dennú dobu si zvolíš v menu šampionátu, silu vetra určuje rozpis.',
+])}`,
+  },
+  {
+    id: 'kariera', name: 'Kariéra', html: () => `
+<p>Kariéra začína s jednoplachetnicou a 200 €. Postup sa ukladá v zariadení. Počasie a čas plynú samy, sila vetra je podľa počasia.</p>
+${careerSvg()}
+<h4>Značky na mape</h4>${mapBadgesSvg()}
+${legend([
+  '<b>Úlohy</b>: priviaž loď v prístave (H) a stlač „Úlohy“ (U). Ponuka sa líši podľa prístavu a lode. Cieľ úlohy ukazujú prístroje, mapa a žltý krúžok.',
+  '<b>Jachtárska škola</b> (Zátoka pri Vtáčom ostrove): 3 lekcie – vietor zboku, proti vetru, po vetre a jemné pristátie (pod 0,8 kn, bez nárazu). Odmena: preukaz vodcu → ďalšie úlohy.',
+  '<b>Doprava</b>: dopláv do iného prístavu v časovom limite. <b>Hostia</b>: hodnotí sa náklon, nárazy a pristátie (★). <b>Klubové preteky</b>: štartovné 30 €, ceny 250 / 150 / 80 €.',
+  '<b>Záchrana</b>: počas plavby príde rádiové volanie (📻 Prijať, R). Prevrátenú loď zastav pri nej a pomôž ju postaviť; čln bez paliva odtiahni do najbližšieho prístavu.',
+  '<b>Lodenica</b> (Zátoka pri Vtáčom ostrove): kajutová 1 200 €, motorový čln 2 000 €, plachetnica 8 m 3 500 €, TP52 12 000 €; vylepšenia (plachty +8 %, motor +25 %, spevnený trup – opravy −60 %, hĺbkomer s alarmom).',
+  '<b>Kapitánsky preukaz</b> (800 €, reputácia 25): výhliadkové plavby s MP Orava z Prístavu č. 1 (150–400 € podľa ★).',
+  'Bonusový prístav (★) platí o 50 % viac, v búrke všetky úlohy +50 %. Nárazy stoja peniaze (oprava).',
+  'Prestupuje sa len na vlastné lode (na kotve alebo pri móle, tlačidlo „Prestúpiť“, P).',
+  '<b>Tajomstvo</b>: niekde na priehrade kotví stará karaka… Dopláv ju domov do Zátoky pri Vtáčom ostrove a zakotvi – bude tvoja aj s veslicou.',
+  'Bez úlohy si môžeš nastaviť <b>vlastný cieľ</b>: veľká mapa (N) → ťukni na vodu alebo prístav.',
+])}`,
+  },
+  {
+    id: 'ovladanie', name: 'Ovládanie', html: () => `
+<table class="gtab">
+<tr><th>Čo</th><th>Dotyk</th><th>Klávesnica</th></tr>
+<tr><td>Kormidlo</td><td>ľavý palec (koleso / páka)</td><td>A / D, X = stred</td></tr>
+<tr><td>Šoty</td><td>pravý okraj (ŠOTY)</td><td>W / S (↑ / ↓ predná plachta)</td></tr>
+<tr><td>Plachty hore / dole</td><td>„Plachty ↑/↓“, „Hlavná“, „Kosatka“</td><td>L</td></tr>
+<tr><td>Kosatka ⇄ spinaker</td><td>tlačidlo</td><td>medzerník</td></tr>
+<tr><td>Trim ručne / automaticky</td><td>„Trim“</td><td>T</td></tr>
+<tr><td>Vzpriamiť jednoplachetnicu</td><td>„Vzpriamiť“</td><td>V</td></tr>
+<tr><td>Kotva</td><td>„Kotva“</td><td>K</td></tr>
+<tr><td>Priraziť / odraziť</td><td>„Priraziť“ (pod 1 kn bokom k mólu)</td><td>H</td></tr>
+<tr><td>Prestúpiť</td><td>„Prestúpiť“</td><td>P</td></tr>
+<tr><td>Motor (8 m, MP Orava)</td><td>páky SMER a VÝKON</td><td>E / Q, W / S</td></tr>
+<tr><td>Mapa · vlastný cieľ</td><td>ťukni na mapu, potom na vodu</td><td>N</td></tr>
+<tr><td>Kariéra: úlohy · rádio</td><td>„Úlohy“ · „📻 Prijať“</td><td>U · R</td></tr>
+<tr><td>Výhliadková plavba · siréna</td><td>tlačidlá</td><td>J · B</td></tr>
+<tr><td>Zvuk</td><td>„Zvuk“</td><td>M</td></tr>
+<tr><td>Kamera</td><td>ťahaj prstom, „Kamera“</td><td>C</td></tr>
+<tr><td>Pauza · návod</td><td>„☰ Menu“ → Návod</td><td>Esc</td></tr>
+</table>`,
+  },
+];
+
+let root: HTMLDivElement | null = null, onClose: (() => void) | null = null;
+/** otvorí návod na kapitole (id) */
+export function openGuide(ch = 'pristroje', close: (() => void) | null = null): void {
+  onClose = close;
+  if (!root) {
+    root = document.createElement('div');
+    root.id = 'guide';
+    root.addEventListener('click', (e) => e.stopPropagation());
+    root.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+    root.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
+    document.body.appendChild(root);
+  }
+  const r = root;
+  r.innerHTML = '';
+  const head = document.createElement('div');
+  head.className = 'ghead';
+  const tabs = document.createElement('div');
+  tabs.className = 'gtabs';
+  const body = document.createElement('div');
+  body.className = 'gbody';
+  const show = (id: string) => {
+    const c = CH.find((x) => x.id === id) ?? CH[0];
+    body.innerHTML = '<h3>' + c.name + '</h3>' + c.html();
+    body.scrollTop = 0;
+    tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('cur', b.dataset.id === c.id));
+  };
+  for (const c of CH) {
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.dataset.id = c.id;
+    b.textContent = c.name;
+    b.addEventListener('click', () => show(c.id));
+    tabs.appendChild(b);
+  }
+  const x = document.createElement('button');
+  x.className = 'btn gclose';
+  x.textContent = '✕ Zavrieť';
+  x.addEventListener('click', () => closeGuide());
+  head.appendChild(tabs);
+  head.appendChild(x);
+  r.appendChild(head);
+  r.appendChild(body);
+  r.style.display = '';
+  show(ch);
+}
+export function closeGuide(): void {
+  if (!root || root.style.display === 'none') return;
+  root.style.display = 'none';
+  const f = onClose;
+  onClose = null;
+  f?.();
+}
+export const guideOpen = () => !!root && root.style.display !== 'none';

@@ -71,6 +71,14 @@ V hlavnom menu vyber **Regata**, potom loď (plachetnice) a trať a stlač **▶
 - Počas pretekov sa neprestupuje, nekotví ani nepláva na motor. Pauza (☰ Menu): Reštart, Vzdať preteky, Výber trate.
 - Preteky končia dojazdom poslednej lode výsledkovou obrazovkou (Reštart / Návrat). Po tvojom dojazde môžeš súperov preskočiť tlačidlom „⏩ Výsledky“ (ich čas sa odhadne).
 
+## Šampionát
+
+V hlavnom menu vyber **Šampionát**, loď a sériu: **Oravský pohár** (3 regaty) alebo **Majstrovstvá Oravy** (5 regát). Jazdí sa proti tým istým súperom na pevných tratiach, každá regata má iný vietor. Body za poradie (1. miesto = 1 bod, nedokončené = počet lodí + 1), vyhráva najmenej bodov. Po každej regate výsledky a priebežné poradie; priebeh sa ukladá a dá sa pokračovať neskôr.
+
+## Návod
+
+Hlavné menu alebo pauza → **📖 Návod**: obrázkový popis prístrojov, plachtenia, pretekov, šampionátu, kariéry a ovládania.
+
 ## Aktualizácie
 
 Pri každom nahratí zmien do `main` vytvorí GitHub Actions novú verziu v [Releases](https://github.com/malecpte-prog/plachetnica-orava/releases) (APK, inštalátor a prenosné EXE).

@@ -17,6 +17,19 @@ import { tour, tourTargetPos } from './tour';
 export type NavKind = 'mark' | 'line' | 'buoy' | 'port' | 'manual';
 export interface NavTarget { x: number; z: number; name: string; kind: NavKind }
 
+/** kde kresliť layline: v priestore (na vode), v mape, oboje, nikde */
+export type LayShow = 'both' | '3d' | 'map' | 'off';
+export const LAY_NAME: Record<LayShow, string> = { both: 'na vode aj v mape', '3d': 'na vode', map: 'v mape', off: 'vypnuté' };
+let lay0: LayShow = 'both';
+try { const v = localStorage.getItem('orava.lay') as LayShow | null; if (v && v in LAY_NAME) lay0 = v; } catch { /* bez úložiska */ }
+export const navOpt = { lay: lay0 };
+export function cycleLay(): void {
+  const o: LayShow[] = ['both', '3d', 'map', 'off'];
+  navOpt.lay = o[(o.indexOf(navOpt.lay) + 1) % o.length];
+  try { localStorage.setItem('orava.lay', navOpt.lay); } catch { /* bez úložiska */ }
+}
+export const layIn = (w: '3d' | 'map') => navOpt.lay === 'both' || navOpt.lay === w;
+
 /** ručne zvolený cieľ (voľná plavba, kariéra bez úlohy) */
 export const nav = { manual: null as { x: number; z: number; name: string } | null };
 

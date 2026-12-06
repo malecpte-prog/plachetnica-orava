@@ -35,7 +35,7 @@ export interface Racer {
   sk: { trim: number; steer: number; lay: number; go: number; ph: number }; // „povaha“ súpera
 }
 
-const NAMES = ['Babia hora', 'Pilsko', 'Roháč', 'Choč', 'Rybárka'];
+export const NAMES = ['Babia hora', 'Pilsko', 'Roháč', 'Choč', 'Rybárka'];
 
 export const reg = {
   on: false,
@@ -122,7 +122,9 @@ function findCourse(half: number, setup: number): [number, number, number] | nul
 }
 
 /** postaví hráča a súperov pod štartovú čiaru a spustí odpočet */
-export function regattaStart(course: Course | null = null): boolean {
+/** počet súperov (telefón menej) */
+export const rivalCount = () => (MOBILE ? 3 : 4);
+export function regattaStart(course: Course | null = null, fixedNames: string[] | null = null): boolean {
   const n = MOBILE ? 3 : 4, all = n + 1, L = loa(B);
   const half = Math.round(25 + all * L * 0.8), setup = Math.round(50 + L * 3);
   let c: [number, number, number] | null;
@@ -152,7 +154,7 @@ export function regattaStart(course: Course | null = null): boolean {
   const slots: number[] = [];
   for (let i = 0; i < all; i++) slots.push(-half * 0.75 + (i * 1.5 * half) / (all - 1));
   const mine = slots.splice(Math.floor(all / 2) - (Math.random() < 0.5 ? 1 : 0), 1)[0];
-  const names = NAMES.slice().sort(() => Math.random() - 0.5);
+  const names = fixedNames ?? NAMES.slice().sort(() => Math.random() - 0.5);
   reg.racers = [];
   const place = (b: Boat, slot: number, name: string, me: boolean) => {
     const [x, z] = at(-setup + (Math.random() - 0.5) * 20, slot);
