@@ -43,12 +43,34 @@ export class Pipeline {
     this.reflCam.matrixAutoUpdate = false;
     this.reflCam.matrixWorldAutoUpdate = false;
     this.copyMat = new THREE.ShaderMaterial({
-      uniforms: { tColor: { value: this.sceneRT.texture }, tDepth: { value: this.sceneRT.depthTexture } },
+      uniforms: { tColor: { value: this.sceneRT.texture }, tDepth: { value: this.sceneRT.depthTexture }, uTexel: { value: new THREE.Vector2(1, 1) }, uFxaa: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D tColor; uniform sampler2D tDepth; varying vec2 vUv;
+        uniform sampler2D tColor; uniform sampler2D tDepth; uniform vec2 uTexel; uniform float uFxaa; varying vec2 vUv;
+        // jas pre hľadanie hrán (HDR stlačené do 0..1)
+        float lum(vec3 c){ c = c / (1.0 + c); return dot(c, vec3(0.299, 0.587, 0.114)); }
+        // FXAA (zjednodušené): vyhladí zubaté hrany tam, kde nie je MSAA (telefóny)
+        vec3 fxaa(vec2 uv){
+          vec3 cM = texture2D(tColor, uv).rgb;
+          float lM = lum(cM);
+          float lNW = lum(texture2D(tColor, uv + vec2(-1.0, -1.0) * uTexel).rgb);
+          float lNE = lum(texture2D(tColor, uv + vec2(1.0, -1.0) * uTexel).rgb);
+          float lSW = lum(texture2D(tColor, uv + vec2(-1.0, 1.0) * uTexel).rgb);
+          float lSE = lum(texture2D(tColor, uv + vec2(1.0, 1.0) * uTexel).rgb);
+          float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
+          float lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+          if (lMax - lMin < max(0.0312, lMax * 0.125)) return cM;
+          vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), ((lNW + lSW) - (lNE + lSE)));
+          float red = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
+          float rcp = 1.0 / (min(abs(dir.x), abs(dir.y)) + red);
+          dir = clamp(dir * rcp, -8.0, 8.0) * uTexel;
+          vec3 a = 0.5 * (texture2D(tColor, uv + dir * (1.0 / 3.0 - 0.5)).rgb + texture2D(tColor, uv + dir * (2.0 / 3.0 - 0.5)).rgb);
+          vec3 b = a * 0.5 + 0.25 * (texture2D(tColor, uv - dir * 0.5).rgb + texture2D(tColor, uv + dir * 0.5).rgb);
+          float lB = lum(b);
+          return (lB < lMin || lB > lMax) ? a : b;
+        }
         void main(){
-          gl_FragColor = vec4(texture2D(tColor, vUv).rgb, 1.0);
+          gl_FragColor = vec4(uFxaa > 0.5 ? fxaa(vUv) : texture2D(tColor, vUv).rgb, 1.0);
           gl_FragDepth = texture2D(tDepth, vUv).r;
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -71,6 +93,8 @@ export class Pipeline {
     this.renderer.setSize(w, h, false);
     this.renderer.getDrawingBufferSize(this.bufSize);
     this.sceneRT.setSize(this.bufSize.x, this.bufSize.y);
+    this.copyMat.uniforms.uTexel.value.set(1 / this.bufSize.x, 1 / this.bufSize.y);
+    this.copyMat.uniforms.uFxaa.value = this.q.msaa > 0 ? 0 : 1;
     this.reflRT.setSize(Math.max(1, Math.round(this.bufSize.x * this.q.reflScale)), Math.max(1, Math.round(this.bufSize.y * this.q.reflScale)));
   }
 

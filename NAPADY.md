@@ -4,9 +4,6 @@ Tento súbor zbiera pripomienky a nápady, aby sa nestratili. Pri plánovaní ď
 prejsť a pripomenúť tie, ktoré sa k fáze hodia. Hotové body sa presúvajú dole do „Hotovo“.
 
 ## Pripomienky na opravu (od používateľa, po 0.1.16)
-- **Zvuk je katastrofa** – treba ho vyrobiť úplne inak (nie syntetizovaný šum; skôr skutočné nahrávky vody, vetra, motora a lanovia, prelínané podľa rýchlosti a vetra).
-- **Viditeľné pixely / rozlíšenie:** hra kreslí v rozlíšení obrazovky × 1,5 (max.) a pri pomalých snímkach si ho sama znižuje až na 0,7×; na mobile je vypnuté vyhladzovanie hrán.
-  Riešenie: nastavenie kvality v menu (napr. „Ostrosť pred plynulosťou“), nespúšťať automatické znižovanie pod 1×, vyhladzovanie hrán aj na mobile.
 - **Most pri Námestove chýba** – vymodelovať čo najrealistickejšie (podľa ortofota, výšky z DMP, fotografií).
 - **Krajší model stromov** (smreky, borovice, listnáče) a **krajší model kormidelníka** (jednoplachetnica).
 
@@ -28,6 +25,8 @@ prejsť a pripomenúť tie, ktoré sa k fáze hodia. Hotové body sa presúvajú
 - Počasie a denná doba, nastavenia kvality, ukladanie rekordov.
 
 ## Hotovo
+- (0.1.20) Nový zvuk zo skutočných nahrávok (Freesound CC0): šplechot o trup, vlna pri prove, laná a plachty, vietor slabý/silný, hrkotanie lanovia, trepotanie, motory (čln, diesel, MP Orava), vŕzganie lana pri móle, kotevná reťaz, siréna, klaksón na štarte regaty.
+- (0.1.20) Kvalita obrazu v menu (Ostrosť / Vyvážená / Plynulosť), rozlíšenie už neklesá pod rozlíšenie obrazovky (Vyvážená), vyhladzovanie hrán FXAA na telefóne.
 - (0.1.18) MP Orava prerobená podľa fotografií (modré dno, nápis MP-ORAVA, salón s radom okien, horná paluba s lavicami a záchrannými kruhmi, kormidlovňa so stožiarom), slovenská vlajka so štátnym znakom, funkčný pohľad z kormidlovne.
 - (0.1.18) Menu počas hry = pauza s tlačidlom „▶ Pokračovať“ (Esc).
 - (0.1.18) Automatická aktualizácia z GitHub Releases (Android: stiahne APK a otvorí inštalátor; Windows: stiahne a spustí inštalátor).

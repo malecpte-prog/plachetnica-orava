@@ -1,7 +1,7 @@
 import { HARBORS, harborOf } from './harbors';
 import { B, G, type Boat } from './state';
 import { say } from '../ui/messages';
-import { beep } from '../ui/audio';
+import { beep, horn } from '../ui/audio';
 
 /*
  * Výhliadková plavba s MP Orava (skrátená verzia skutočnej trasy):
@@ -77,6 +77,7 @@ export function tourTied(b: Boat): void {
     say('Slanický ostrov! Cestujúci vystupujú na krátku prehliadku (' + STOP_S + ' s).', 5);
   } else if (tour.phase === 'back' && h === HOME) {
     tour.on = false;
+    horn();
     const bumps = B.bumps - tour.bumps0, vmax = Math.max(0, ...tour.docks);
     const stars = bumps === 0 && vmax < 0.35 ? 3 : bumps <= 1 && vmax < 0.6 ? 2 : 1;
     const m = Math.floor(tour.total / 60), s = Math.round(tour.total % 60);
