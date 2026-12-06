@@ -241,7 +241,8 @@ ${tackGybeSvg()}
 ${legend([
   '<b>Obrat</b> – proti vetru: točíš sa provou cez vietor, loď na chvíľu stratí rýchlosť. Ostri až do mŕtveho uhla a pokračuj na druhú stranu.',
   '<b>Prehodenie (halza)</b> – po vetre: korma prechádza cez vietor, ráhno preletí na druhú stranu. S automatickým trimom posádka hlavnú plachtu včas pritiahne.',
-])}`,
+])}
+<p class="gnote"><b>Most v Námestove</b> má podjazdnú výšku len asi 6–7 m: so stožiarom pod ním neprejdeš (ani jednoplachetnica), popod most sa dostaneš motorovým člnom alebo veslicou. Pozor na piliere.</p>`,
   },
   {
     id: 'preteky', name: 'Preteky', html: () => `

@@ -24,6 +24,7 @@ import { buildBoatView, buildBuoys, type BoatView } from './world/boat';
 import { WL, depthAt, groundH, loadData, maskAt } from './world/data';
 import { buildLandmarks } from './world/landmarks';
 import { buildPiers } from './world/piers';
+import { buildBridge } from './world/bridgeModel';
 import { buildSky } from './world/sky';
 import { buildBuildings, updateBuildingsLod } from './world/buildings';
 import { Trees } from './world/trees';
@@ -107,6 +108,7 @@ async function main() {
   tow.frustumCulled = false;
   scene.add(tow);
   buildPiers(scene);
+  buildBridge(scene);
   setOnTied(tourTied);
   setOnTied(careerTied);
   careerLoad();
