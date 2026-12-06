@@ -7,6 +7,30 @@ prejsť a pripomenúť tie, ktoré sa k fáze hodia. Hotové body sa presúvajú
 - **Most pri Námestove chýba** – vymodelovať čo najrealistickejšie (podľa ortofota, výšky z DMP, fotografií).
 - **Krajší model stromov** (smreky, borovice, listnáče) a **krajší model kormidelníka** (jednoplachetnica).
 
+- **Android: výhliadková plavba sa nedá spustiť klávesom J** – na telefóne slúži tlačidlo „Výhliadková plavba“ (hore, len keď MP Orava stojí priviazaná v Prístave č. 1).
+  Treba ho zviditeľniť: výhliadková plavba aj ako voľba priamo v menu (misia), v nápovede tlačidlo namiesto klávesu.
+
+### Ovládanie a prístroje podľa lode (návrh používateľa)
+Každá loď má vlastné ovládanie a prístroje podľa pohonu, plachiet a vybavenia:
+- **Plachetnica 8 m:** koleso kormidla, šoty hlavnej a kosatky/spinakra, pomocný motor (páka); prístroje rýchlosť, vietor, hĺbka, kompas, náklon.
+- **Kajutová 6 m a jednoplachetnica:** kormidelná páka (tiller) namiesto kolesa; jednoplachetnica navyše vysedávanie a mečová doska.
+- **TP52:** koleso, šoty, genaker, regatové prístroje (VMG, rýchlosť proti poláre, čas a vzdialenosť k štartovej čiare, smer k bóji).
+- **Motorový čln:** volant, plynová páka so spiatočkou, otáčkomer, trim motora (kĺzanie), palivo.
+- **MP Orava:** kormidlovňa – dve plynové páky (dva motory, dá sa točiť na mieste), ukazovateľ uhla kormidla, otáčkomery, radar/mapa, tlačidlo sirény.
+Riešenie: rozloženie ovládania a prístrojov ako konfigurácia pre každý typ lode (HUD + dotykové ovládanie + klávesy).
+
+### Pirátska loď – easter egg (návrh používateľa)
+- Kotví v odľahlej zátoke, **nie je v menu ani na mape**, dá sa len nájsť a prestúpiť na ňu.
+- Návrh: menšia brigantína (~15 m) s ráhnovými plachtami – iná fyzika (výborne po vetre, zle proti vetru), delo na prove (len efekt).
+- Návrh zapojenia: dá sa nájsť kedykoľvek vo voľnej plavbe; prvé nájdenie si hra zapamätá („Objavil si pirátsku loď!“).
+  V kariére potom úloha „hľadanie pokladu“ – indície (staré mapy, odkazy v prístavoch) vedú k zátoke, odmena peniaze.
+
+### Regaty na rôznych miestach (návrh používateľa)
+- Návrh: **kombinácia** – v menu výber **miesta** (Vtáčí ostrov, Slanický ostrov, Námestovo, otvorená priehrada pri hrádzi, Ústie)
+  a **typu trate** (návetrná–záveterná, trojuholník, **okolo Slanického ostrova** ako diaľková regata), dĺžky (krátka/stredná/dlhá) a počtu súperov.
+- Bóje sa vždy postavia podľa **aktuálneho vetra** (pevné bóje by pri inom vetre nedávali zmysel) – na vybranom mieste ich rozmiestni súčasný `findCourse`.
+- Voľba **„Náhodná regata“** vyberie miesto aj trať sama. Pred štartom náhľad trate na mape.
+
 ## Na neskôr – obsah
 
 ### Prístavy a lode
