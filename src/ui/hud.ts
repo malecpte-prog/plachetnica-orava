@@ -579,7 +579,13 @@ function careerHud(project: (p: number[]) => [number, number] | null, W: number)
   if (alarm.on && Math.floor(G.simT * 3) % 3) txt('PLYTČINA · hĺbka ' + alarm.depth.toFixed(1) + ' m', W / 2, 136, 16, '#ff5a46', 'center', 800);
   if (radio.t > 0 && !job.cur) txt('📻 Volanie o pomoc · ' + Math.ceil(radio.t) + ' s', W / 2, 96, 15, '#ffb0a0', 'center', 800);
   const j = job.cur, tg = jobTarget();
-  if (!j || !tg) return;
+  if (!tg) return;
+  if (!j) {
+    // Santa María: cesta domov (zakotviť v Zátoke pri Vtáčom ostrove)
+    const dd = Math.hypot(tg.x - B.x, tg.z - B.z);
+    fitTxt('Santa María domov · zakotvi v: ' + tg.name + ' ' + (dd > 1000 ? (dd / 1000).toFixed(1) + ' km' : Math.round(dd) + ' m'), 96, 16, '#ffe48a');
+    return;
+  }
   if (j.kind === 'rescue' && j.phase === 'help') txt((j.sub === 'fuel' ? 'Uväzujú lano… ' : 'Staviate loď… ') + Math.max(0, Math.ceil((j.sub === 'fuel' ? 4 : 6) - (j.hold ?? 0))) + ' s', W / 2, 136, 15, '#7dff9a', 'center', 800);
   const dd = Math.hypot(tg.x - B.x, tg.z - B.z), dist = dd > 1000 ? (dd / 1000).toFixed(1) + ' km' : Math.round(dd) + ' m';
   const tl = j.limit ? fmtT(Math.max(0, j.limit - j.t)) + (j.t > j.limit ? ' (neskoro)' : '') : fmtT(j.t);

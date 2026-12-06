@@ -16,9 +16,10 @@ import { BoatShadow } from './render/shadow';
 import { audioVisibility, soundDebug, soundUpd } from './ui/audio';
 import { $ } from './ui/dom';
 import { hud, initHud } from './ui/hud';
-import { initInput, keyControls, refreshButtons } from './ui/input';
+import { initInput, keyControls, openSetup, refreshButtons } from './ui/input';
 import { UI, layout } from './ui/layout';
-import { msgUpdate, say, titleMsg } from './ui/messages';
+import { msgUpdate, say } from './ui/messages';
+import { mainMenuLoading, pickFirstMode } from './ui/mainMenu';
 import { buildBoatView, buildBuoys, type BoatView } from './world/boat';
 import { WL, depthAt, groundH, loadData, maskAt } from './world/data';
 import { buildLandmarks } from './world/landmarks';
@@ -41,6 +42,9 @@ const cv = $<HTMLCanvasElement>('gl');
 const ov = $<HTMLCanvasElement>('ov');
 
 async function main() {
+  // hlavné menu: svet sa načíta až po voľbe režimu
+  const first = await pickFirstMode();
+  await new Promise((r) => setTimeout(r, 30)); // nech sa ukáže „Načítavam…“
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !MOBILE, powerPreference: 'high-performance' });
@@ -109,6 +113,7 @@ async function main() {
   const shadow = new BoatShadow(MOBILE ? 1024 : 2048);
   initHud(ov);
   initInput(ov);
+  mainMenuLoading('Hotovo');
 
   const camera = new THREE.PerspectiveCamera(60, 1, 0.4, 32000);
   camera.matrixAutoUpdate = false;
@@ -270,7 +275,7 @@ async function main() {
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
   if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, snd: soundDebug, eggSink, depthAt, maskAt, groundH };
 
-  titleMsg();
+  openSetup(first);
   let last = performance.now(), pA = 0, pN = 0, wasP = false;
   // automatická kvalita: keď snímky trvajú dlho, postupne znižujeme rozlíšenie, odraz a dohľad
   const dpr = devicePixelRatio || 1;
@@ -321,7 +326,7 @@ async function main() {
     if (portrait) {
       if (!wasP) { wasP = true; say('Otoč telefón na šírku', 0); }
     } else {
-      if (wasP) { wasP = false; if (G.state === 'title') titleMsg(); else say(''); }
+      if (wasP) { wasP = false; say(''); }
       if (!G.paused) update(dt);
     }
     frameDt = dt;

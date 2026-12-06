@@ -71,26 +71,38 @@ function announce(w: Wx): void {
   if (w === 'storm') { beep(440, 0.25, 0.08); say('Rádio: od západu sa blíži búrka – asi o 1,5 minúty.\nZrefuj, zmenši plachty alebo sa schovaj v prístave.', 7); }
 }
 
+/** v kariére sa počasie a čas nedajú nastaviť: vždy premenlivé, deň plynie, vietor podľa počasia */
+const isCareer = () => G.mode === 'career';
+export const wxSet = (): WxSet => (isCareer() ? 'auto' : WX.set);
+export const timeSet = (): number => (isCareer() ? -1 : WX.timeSet);
+/** sila vetra pre každé počasie (kariéra) – nová hodnota pri každej zmene počasia */
+function careerWind(w: Wx): number {
+  const r = Math.random();
+  return w === 'storm' ? 10.5 : w === 'fog' ? 1.5 + r : w === 'cloudy' ? 5 + r * 3.5 : 3 + r * 4.5;
+}
+let cWind = 5;
 let flashT = 8;
 /** posun času a počasia; volá sa aj v pauze menu nie (iba počas hry) */
 export function weatherUpdate(dt: number): void {
   // čas
-  if (WX.timeSet < 0) {
+  const ts = timeSet(), ws = wxSet();
+  if (ts < 0) {
     WX.hour += dt / HOUR_S;
     if (WX.hour > DAY1) {
       WX.hour = DAY0;
-      if (WX.set === 'auto' && Math.random() < 0.4) { WX.cur = 'fog'; WX.stateT = 200; WX.next = null; }
+      if (ws === 'auto' && Math.random() < 0.4) { WX.cur = 'fog'; WX.stateT = 200; WX.next = null; cWind = careerWind('fog'); }
       say('Nový deň – ' + (WX.cur === 'fog' ? 'ráno je hmlisté.' : 'svitá.'), 3);
     }
-  } else WX.hour = WX.timeSet;
+  } else WX.hour = ts;
   // premenlivé počasie
-  if (WX.set === 'auto') {
+  if (ws !== 'auto') { WX.cur = ws; WX.next = null; }
+  else {
     if (WX.next) {
       WX.nextT -= dt;
       if (WX.nextT <= 0) {
         if (WX.cur === 'storm' && WX.next !== 'storm') say('Búrka prešla, vietor slabne.', 3);
         if (WX.next === 'storm') say('Búrka! Silné nárazy vetra.', 3);
-        WX.cur = WX.next; WX.next = null; WX.stateT = WX.cur === 'storm' ? 150 + Math.random() * 90 : 240 + Math.random() * 300;
+        WX.cur = WX.next; WX.next = null; cWind = careerWind(WX.cur); WX.stateT = WX.cur === 'storm' ? 150 + Math.random() * 90 : 240 + Math.random() * 300;
       }
     } else {
       WX.stateT -= dt;
@@ -105,8 +117,13 @@ export function weatherUpdate(dt: number): void {
   m.storm = lerp(m.storm, c === 'storm' ? 1 : 0, k);
   WX.rain = clamp((m.storm - 0.4) / 0.5, 0, 1);
   // vietor: búrka silnejšie a nárazovitejšie, hmla bezvetrie
-  const base = WINDS[G.windLvl];
-  G.windBase = Math.round((lerp(lerp(base, 10.5, m.storm), Math.min(base, 2.5), m.fog)) * 4) / 4;
+  if (isCareer()) {
+    // kariéra: vietor podľa počasia, mení sa pomaly
+    G.windBase = Math.round(lerp(G.windBase, cWind, Math.min(1, dt * 0.03)) * 20) / 20;
+  } else {
+    const base = WINDS[G.windLvl];
+    G.windBase = Math.round((lerp(lerp(base, 10.5, m.storm), Math.min(base, 2.5), m.fog)) * 4) / 4;
+  }
   G.gustK = lerp(0.3, 0.55, m.storm);
   // blesky
   WX.flash = Math.max(0, WX.flash - dt * 6);
@@ -176,3 +193,13 @@ export function clockText(): string {
 }
 /** búrka: v kariére vyššie odmeny */
 export const isStorm = () => WX.cur === 'storm';
+
+/** kariéra: stav počasia na uloženie / obnovenie */
+export function wxState(): { hour: number; cur: Wx; wind: number } { return { hour: WX.hour, cur: WX.cur, wind: cWind }; }
+export function wxRestore(st: { hour: number; cur: Wx; wind: number } | undefined): void {
+  if (!st) { cWind = careerWind(WX.cur); return; }
+  WX.hour = st.hour; WX.cur = st.cur; WX.next = null; WX.stateT = 240; cWind = st.wind;
+  const c = st.cur;
+  Object.assign(WX.mix, { cloud: c === 'cloudy' || c === 'storm' ? 1 : c === 'fog' ? 0.6 : 0, fog: c === 'fog' ? 1 : 0, storm: c === 'storm' ? 1 : 0 });
+  G.windBase = cWind;
+}

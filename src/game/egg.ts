@@ -2,6 +2,7 @@ import { B, G, dropAnchor, fleet, setActive, type Boat } from './state';
 import { say } from '../ui/messages';
 import { beep, horn, thud } from '../ui/audio';
 import { clamp } from '../core/math';
+import { owns } from './career';
 
 /*
  * Easter egg: v severovýchodnom cípe priehrady kotví karaka Santa María (nie je v menu ani na mape).
@@ -23,7 +24,7 @@ export function eggUpdate(dt: number): void {
   if (B === s && !found) {
     found = true;
     beep(660, 0.15, 0.08);
-    say('Santa María!\nKaraka Krištofa Kolumba z roku 1492 – na Oravskej priehrade? Posádka ťa víta na palube.\nZdvihni kotvu (K), vytiahni plachty (L). Ráhnové plachty neostria proti vetru – plávaj zboku a po vetre.', 10, true);
+    say('Santa María!\nKaraka Krištofa Kolumba z roku 1492 – na Oravskej priehrade? Posádka ťa víta na palube.\nZdvihni kotvu (K), vytiahni plachty (L). Ráhnové plachty neostria proti vetru – plávaj zboku a po vetre.' + (G.mode === 'career' ? '\nDovez ju do Zátoky pri Vtáčom ostrove a zakotvi tam – potom bude tvoja.' : ''), 10, true);
   }
   if (G.mode !== 'free') return;
   if (B === s && sinkT < 0 && !s.anchored && !s.moor && Math.abs(s.u) > 0.3) {
@@ -78,5 +79,5 @@ export function eggRestore(): void {
     dropAnchor(s);
   }
   sinkT = -1; sailT = 0; warned = 0;
-  if (v && B !== v) v.hidden = true;
+  if (v && B !== v && !(G.mode === 'career' && owns('veslica'))) v.hidden = true;
 }
