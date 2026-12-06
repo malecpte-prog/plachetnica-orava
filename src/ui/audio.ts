@@ -145,7 +145,7 @@ export function soundUpd(): void {
   if (dp < -0.004 && u > 2) splash(Math.min(0.3, 0.06 + u * 0.02 - dp * 8), 300 + Math.random() * 300, 0.5 + Math.random() * 0.3);
   // motorový čln: silnejší motor beží stále (na kotve stojí), otáčky stúpajú s plynom
   const big = B.def.motor === 'main', th = Math.abs(B.thr);
-  const on = big ? !B.anchored : B.motor !== 0 || th > 0.02, k = big ? 2.4 : 1;
+  const ship = B.type === 'orava', on = big ? !B.anchored && !B.moor?.tied : B.motor !== 0 || th > 0.02, k = ship ? 0.75 : big ? 2.4 : 1;
   engG.gain.setTargetAtTime(on ? 0.1 + th * (big ? 0.16 : 0.12) : 0, t, 0.3);
   engO.frequency.setTargetAtTime((36 + th * 34) * k, t, 0.4);
   engO2.frequency.setTargetAtTime((18 + th * 17) * k, t, 0.4);

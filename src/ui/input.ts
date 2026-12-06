@@ -7,6 +7,8 @@ import { $ } from './dom';
 import { canExit, exitApp, keepAwake } from '../platform/system';
 import { UI, mmRect, type Slider } from './layout';
 import { say, titleMsg } from './messages';
+import { findBerth } from '../game/harbors';
+import { cancelTour, canStartTour, startTour, tour, tourDocking, tourHoldsBoat } from '../game/tour';
 import { mapButton, openBig, panBig, zoomBigAt, zoomSmall } from './chart';
 
 /** koleso: celý rozsah kormidla zodpovedá 1,5 otáčky kolesa (±270°) */
@@ -53,10 +55,11 @@ function startTap() {
 }
 
 const HELP: Record<string, string> = {
-  yacht: 'Plachetnica 8 m\nStojíš na kotve. „Kotva ↑“ (K) ju zdvihne, „Plachty ↑“ (L) vytiahne plachty, alebo choď na motor (E/Q).\nĽavý palec: koleso kormidla. Pravý okraj: šoty – hore povoľ, dole pritiahni.\nVietor fúka od západu.',
-  runabout: 'Motorový čln\nStojíš na kotve. „Kotva ↑“ (K) ju zdvihne.\nĽavý palec: volant (drží polohu). Pravý okraj: páka plynu – hore vpred, celkom dole spätný chod, N = neutrál (W/S).\nAž pri vyššom plyne sa čln dostane do kĺzania.',
-  dinghy: 'Okruhová jednoplachetnica\nZdvihni kotvu (K) a vytiahni plachtu (L).\nPravý okraj: HLAVNÁ šota a VYSEDÁVANIE – čím vyššie, tým viac sa kormidelník vykloní cez bok.\nUdržuj loď rovno: pri náraze vetra povoľ šotu alebo viac vysedávaj. Prevrátenú loď postavíš tlačidlom „Vzpriamiť“ (V).',
-  cabin: 'Malá kajutová plachetnica 6 m\nZdvihni kotvu (K) a vytiahni plachty (L). Motor nemá – z kotviska sa vyplávaš pod plachtami.\nĽavý palec: koleso kormidla. Pravý okraj: šoty hlavnej a kosatky.',
+  yacht: 'Plachetnica 8 m\nStojíš pri móle. „Odraziť“ (H) odviaže loď, „Plachty ↑“ (L) vytiahne plachty, alebo choď na motor (E/Q).\nĽavý palec: koleso kormidla. Pravý okraj: šoty – hore povoľ, dole pritiahni.\nVietor fúka od západu.',
+  runabout: 'Motorový čln\nStojíš pri móle. „Odraziť“ (H) odviaže čln.\nĽavý palec: volant (drží polohu). Pravý okraj: páka plynu – hore vpred, celkom dole spätný chod, N = neutrál (W/S).\nAž pri vyššom plyne sa čln dostane do kĺzania.',
+  dinghy: 'Okruhová jednoplachetnica\n„Odraziť“ (H) od mola a vytiahni plachtu (L).\nPravý okraj: HLAVNÁ šota a VYSEDÁVANIE – čím vyššie, tým viac sa kormidelník vykloní cez bok.\nUdržuj loď rovno: pri náraze vetra povoľ šotu alebo viac vysedávaj. Prevrátenú loď postavíš tlačidlom „Vzpriamiť“ (V).',
+  cabin: 'Malá kajutová plachetnica 6 m\n„Odraziť“ (H) od mola a vytiahni plachty (L). Motor nemá – z prístavu vyplávaš pod plachtami.\nĽavý palec: koleso kormidla. Pravý okraj: šoty hlavnej a kosatky.',
+  orava: 'MP Orava – výletná loď 26 m\nStojí priviazaná v Prístave č. 1. „Výhliadková plavba“ (J) spustí okruh na Slanický ostrov a späť.\n„Odraziť“ (H) odviaže loď. Pravý okraj: páka plynu (W/S), ľavý palec: kormidlo. Loď je ťažká – rozbieha sa a zastavuje pomaly, vietor ju tlačí do boku.\nPristávanie: pod 1 uzol bokom k mólu a „Priraziť“ (H).',
   tp52: 'TP52 – pretekárska plachetnica 15,85 m\nZdvihni kotvu (K) a vytiahni plachty (L). Motor nemá.\nKosatka ⇄ genaker (medzerník) – genaker len s vetrom zboku a zozadu. Je rýchla, ale otáča sa pomalšie.\nPonor 3,3 m – pozor na plytčiny pri brehu.',
 };
 /** výber lode v úvodnom menu: voľná plavba = nastúpi na loď na kotvisku, regata = loď na štarte */
@@ -80,7 +83,8 @@ export function chooseBoat(t: BoatType) {
 /** späť do menu: regata sa zruší, loď ostane zakotvená tam, kde je */
 export function backToMenu() {
   if (reg.on) cancelRegatta(true);
-  if (!B.anchored) dropAnchor(B);
+  cancelTour(false);
+  if (!B.anchored && !B.moor) dropAnchor(B);
   G.state = 'title';
   UI.mapBig = false;
   $('menu').style.display = '';
@@ -136,10 +140,10 @@ function buildMenu() {
 
 /** najbližšia iná loď (na kotve) v dosahu prestúpenia */
 function swapTarget(): Boat | null {
-  if (!B.anchored || Math.abs(B.u) > 0.8) return null;
+  if (!(B.anchored || B.moor?.tied) || Math.abs(B.u) > 0.8 || tour.on) return null;
   let best: Boat | null = null, bd = 45;
   for (const b of fleet) {
-    if (b === B || !b.anchored) continue;
+    if (b === B || !(b.anchored || b.moor)) continue;
     const d = Math.hypot(b.x - B.x, b.z - B.z);
     if (d < bd) { bd = d; best = b; }
   }
@@ -147,6 +151,7 @@ function swapTarget(): Boat | null {
 }
 export function toggleAnchor() {
   if (G.state === 'title') return;
+  if (B.moor) { say('Loď je pri móle – najprv „Odraziť“ (H).', 2.5); return; }
   if (B.anchored) {
     B.anchored = false;
     B.u = B.v = 0;
@@ -162,6 +167,46 @@ export function toggleAnchor() {
   refreshButtons();
 }
 /** jednoplachetnica: kormidelník sa postaví na mečovú dosku a loď vzpriami (zatiaľ automaticky, neskôr minihra) */
+/** stav tlačidla mola: 'on' = dá sa priraziť, 'off' = dá sa odraziť, '' = skryté (zisťuje sa 4× za sekundu) */
+let moorT = -1, moorS = '';
+function moorState(): string {
+  if (B.moor) return 'off';
+  if (G.simT - moorT < 0.25 && G.simT >= moorT) return moorS;
+  moorT = G.simT;
+  moorS = !B.anchored && !B.capsized && Math.abs(B.u) < 1.5 && findBerth(B, fleet) ? 'on' : '';
+  return moorS;
+}
+/** Priraziť: loď sa pomaly pritiahne bokom k mólu a priviaže. Odraziť: odviaže sa a odstrčí od mola. */
+export function toggleMoor() {
+  if (G.state === 'title') return;
+  if (B.moor) {
+    const hold = tourHoldsBoat();
+    if (hold) { say(hold, 2.5); return; }
+    const m = B.moor, sd = [Math.cos(B.hdg), Math.sin(B.hdg)];
+    const p = m.side * (B.type === 'orava' ? 0.35 : 0.6);
+    // smer od mola = od cieľa lane: stred lode − bod na hrane mola
+    const ox = B.x - (m.bowP[0] + m.sternP[0]) / 2, oz = B.z - (m.bowP[2] + m.sternP[2]) / 2, ol = Math.hypot(ox, oz) || 1;
+    B.moor = null;
+    B.u = 0;
+    B.v = Math.abs(p) * Math.sign((ox / ol) * sd[0] + (oz / ol) * sd[1]);
+    B.lever = 0.2;
+    beep(450, 0.1, 0.08);
+    say('Laná sú dole, posádka odstrčila loď od mola.' + (B.def.sails ? ' Vytiahni plachty (L) alebo motor (E).' : ' Pridaj plyn.'), 3);
+  } else {
+    if (Math.abs(B.u) > 0.55) { say('Príliš rýchlo na prirazenie – spomaľ pod 1 uzol.', 2.5); return; }
+    const m = findBerth(B, fleet);
+    if (!m) { say('Tu sa nedá priraziť – priplávaj bokom bližšie k mólu.', 2.5); return; }
+    m.v0 = Math.hypot(B.u, B.v);
+    tourDocking(m.v0);
+    B.moor = m;
+    B.sailsUp = false;
+    B.motor = 0;
+    beep(380, 0.1, 0.08);
+    say('Posádka hádže laná, loď sa pritiahne k mólu…', 3);
+  }
+  moorT = -1;
+  refreshButtons();
+}
 export function rightBoat() {
   if (!B.capsized || B.righting) return;
   B.righting = true;
@@ -171,7 +216,7 @@ export function rightBoat() {
 }
 export function swapBoat() {
   const t = swapTarget();
-  if (!t) { say('Prestúpiť sa dá len na kotve, blízko inej zakotvenej lode.', 3); return; }
+  if (!t) { say('Prestúpiť sa dá len na kotve alebo pri móle, blízko inej stojacej lode.', 3); return; }
   setActive(t);
   beep(650, 0.08, 0.08);
   say('Prestúpil si na: ' + t.def.name + '.\n' + (HELP[t.type] ?? '').split('\n').slice(1, 3).join('\n'), 5);
@@ -180,7 +225,8 @@ export function swapBoat() {
 /** tlačidlá podľa typu lode a situácie */
 export function refreshButtons() {
   const d = B.def, swap = G.state !== 'title' && !!swapTarget();
-  const key = [d.type, B.anchored, swap, B.sailsUp, B.motor, G.state, reg.on, B.capsized, B.righting].join();
+  const mo = G.state !== 'title' ? moorState() : '';
+  const key = [d.type, B.anchored, swap, mo, canStartTour(), tour.on, B.sailsUp, B.motor, G.state, reg.on, B.capsized, B.righting].join();
   if (key === lastBtn) return;
   lastBtn = key;
   const play = G.state !== 'title';
@@ -192,8 +238,12 @@ export function refreshButtons() {
   show('down', play && d.sails);
   show('motor', play && d.motor === 'aux');
   show('menuBtn', play);
-  show('anchor', play);
+  show('anchor', play && !B.moor);
   show('swap', swap);
+  show('moor', !!mo);
+  $('moor').textContent = mo === 'off' ? 'Odraziť' : 'Priraziť';
+  $('moor').classList.toggle('hot', mo === 'on');
+  show('tour', play && canStartTour());
   $('anchor').textContent = B.anchored ? 'Kotva ↑' : 'Kotva ↓';
   $('anchor').classList.toggle('hot', B.anchored);
   $('down').textContent = B.sailsUp ? 'Plachty ↓' : 'Plachty ↑';
@@ -384,6 +434,7 @@ export function initInput(ov: HTMLCanvasElement): void {
       if (e.code === 'Digit3') chooseBoat('dinghy');
       if (e.code === 'Digit4') chooseBoat('cabin');
       if (e.code === 'Digit5') chooseBoat('tp52');
+      if (e.code === 'Digit6') chooseBoat('orava');
       if (e.code === 'KeyR') setMode(G.mode === 'free' ? 'regatta' : 'free');
       return;
     }
@@ -391,6 +442,8 @@ export function initInput(ov: HTMLCanvasElement): void {
     if (e.code === 'KeyK') toggleAnchor();
     if (e.code === 'KeyV') rightBoat();
     if (e.code === 'KeyP') swapBoat();
+    if (e.code === 'KeyH') toggleMoor();
+    if (e.code === 'KeyJ') startTour();
     if (e.code === 'Space') { e.preventDefault(); sailChange(); }
     if (e.code === 'KeyT') toggleTrim();
     if (e.code === 'KeyL') toggleSails();
@@ -412,6 +465,8 @@ export function initInput(ov: HTMLCanvasElement): void {
   btn('anchor', () => { startTap(); toggleAnchor(); });
   btn('right', () => { startTap(); rightBoat(); });
   btn('swap', () => { startTap(); swapBoat(); });
+  btn('moor', () => { startTap(); toggleMoor(); });
+  btn('tour', () => { startTap(); startTour(); });
   btn('motor', () => { startTap(); cycleMotor(); });
   btn('cam', () => cycleCam());
   btn('wind', () => {
@@ -426,7 +481,7 @@ export function initInput(ov: HTMLCanvasElement): void {
 export function keyControls(dt: number): void {
   if (keys.KeyA || keys.ArrowLeft) B.rudTarget = Math.max(-1, B.rudTarget - dt * 0.9);
   if (keys.KeyD || keys.ArrowRight) B.rudTarget = Math.min(1, B.rudTarget + dt * 0.9);
-  if (B.type === 'runabout') {
+  if (B.def.motor === 'main') {
     if (keys.KeyW || keys.ArrowUp) B.lever = Math.min(1, B.lever + dt * 0.4);
     if (keys.KeyS || keys.ArrowDown) B.lever = Math.max(0, B.lever - dt * 0.4);
     return;

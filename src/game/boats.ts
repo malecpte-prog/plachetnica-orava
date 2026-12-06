@@ -1,6 +1,6 @@
 // Typy lodí: rozmery a vlastnosti, z ktorých berie fyzika, model aj ovládanie.
 
-export type BoatType = 'yacht' | 'runabout' | 'tp52' | 'cabin' | 'dinghy';
+export type BoatType = 'yacht' | 'runabout' | 'tp52' | 'cabin' | 'dinghy' | 'orava';
 
 export interface BoatDef {
   type: BoatType;
@@ -40,10 +40,14 @@ export const DEFS: Record<BoatType, BoatDef> = {
     type: 'tp52', name: 'TP52', info: 'pretekárska 15,85 m, genaker, bez motora', ready: true,
     bow: 7.9, stern: 7.9, beam: 2.1, sails: true, motor: null, dialMax: 24, camDist: 38, eye: [0.7, 2.6, 6.6], rode: 22, draft: 3.3,
   },
+  orava: {
+    type: 'orava', name: 'MP Orava', info: 'výletná loď 26 m, 160 cestujúcich, Prístav č. 1', ready: true,
+    bow: 13, stern: 13, beam: 3.0, sails: false, motor: 'main', dialMax: 12, camDist: 55, eye: [1.4, 5.6, -6.6], rode: 30, draft: 1.0,
+  },
 };
 
 /** poradie v menu */
-export const MENU: BoatType[] = ['yacht', 'runabout', 'dinghy', 'cabin', 'tp52'];
+export const MENU: BoatType[] = ['yacht', 'runabout', 'dinghy', 'cabin', 'tp52', 'orava'];
 
 /** názov veľkej prednej plachty na vietor zozadu */
 export const spiName = (t: BoatType) => (t === 'tp52' ? 'genaker' : 'spinaker');

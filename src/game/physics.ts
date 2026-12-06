@@ -6,6 +6,7 @@ import { B, G, type Boat } from './state';
 import { reg } from './regatta';
 import { W, waveH } from './waves';
 import { windAt, type WindPt } from './wind';
+import { pierHit } from './harbors';
 
 /** správy a zvuky len pre hráčovu loď */
 const me = (b: Boat) => b === B;
@@ -56,9 +57,17 @@ function appWind(b: Boat) {
 
 /** jeden krok fyziky lode (hráčovej alebo súpera) */
 export function physics(b: Boat, dt: number): void {
-  if (b.anchored) anchorPhysics(b, dt);
+  if (b.moor) mooredPhysics(b, dt);
+  else if (b.anchored) anchorPhysics(b, dt);
   else if (b.def.type === 'runabout') motorboat(b, dt);
+  else if (b.def.type === 'orava') ship(b, dt);
   else sailing(b, dt);
+}
+
+/** loď, na ktorej hráč nie je: na kotve alebo priviazaná pri móle */
+export function idlePhysics(b: Boat, dt: number): void {
+  if (b.moor) mooredPhysics(b, dt);
+  else anchorPhysics(b, dt);
 }
 
 /** fyzikálne vlastnosti plachetníc: plachty, hmotnosť, odpor, vzpriamujúci moment */
@@ -258,10 +267,29 @@ function move(b: Boat, f: number[], s: number[], dt: number): void {
     b.v *= Math.max(0, 1 - dt * 4);
     return;
   }
+  // mólo: rovnako ako breh, loď sa odrazí od jeho hrany
+  let ph: number[] | null = null;
+  for (const p of pts) if ((ph = pierHit(p[0], p[1]))) break;
+  if (ph) {
+    if (b.aground <= 0 && Math.abs(b.u) > 0.3) {
+      me(b) && thud(Math.min(1, 0.25 + Math.abs(b.u) * 0.12));
+      me(b) && say('Náraz do mola! Pristávaj pomaly a potom „Priraziť“ (H).', 2.5);
+      b.bumps++;
+    }
+    b.aground = 1;
+    b.u = -b.u * 0.2;
+    b.v *= -0.2;
+    nx = b.x + ph[0] * 0.25;
+    nz = b.z + ph[1] * 0.25;
+    b.x = nx;
+    b.z = nz;
+    return;
+  }
   if (pts.some((p) => maskAt(p[0], p[1]) < 0.45)) {
     if (b.aground <= 0 && Math.abs(b.u) > 0.6) {
       me(b) && thud(Math.min(1, 0.3 + Math.abs(b.u) * 0.05));
       me(b) && say('Narazil si na breh! Odraz sa kormidlom' + (d.motor ? ' alebo spätným chodom.' : '.'), 2.5);
+      b.bumps++;
     }
     b.aground = 1;
     b.u = -b.u * 0.25;
@@ -363,4 +391,88 @@ export function anchorPhysics(b: Boat, dt: number): void {
   al.hs = 0; al.mLuff = al.hLuff = false;
   b.flapAmt = 0;
   waves(b, f, s, dt);
+}
+
+/**
+ * Pri móle: najprv sa loď pomaly pritiahne bokom k mólu (posádka s lanami), potom je priviazaná –
+ * drží polohu, len sa hojdá na vlnách. Plachty dole, motor na voľnobeh.
+ */
+export function mooredPhysics(b: Boat, dt: number): void {
+  const m = b.moor!;
+  const { f, s } = appWind(b);
+  b.depth = depthAt(b.x, b.z);
+  if (!m.tied) {
+    const dx = m.x - b.x, dz = m.z - b.z, d = Math.hypot(dx, dz), dh = wrapA(m.hdg - b.hdg);
+    const sp = Math.min(0.7, d * 0.3) / Math.max(d, 1e-3);
+    b.x += dx * sp * dt;
+    b.z += dz * sp * dt;
+    b.hdg = wrapA(b.hdg + clamp(dh * 0.35, -0.12, 0.12) * dt);
+    b.u *= Math.max(0, 1 - dt * 2);
+    b.v *= Math.max(0, 1 - dt * 2);
+    if (d < 0.12 && Math.abs(dh) < 0.02) {
+      m.tied = true;
+      if (me(b)) { say('Loď je priviazaná. „Odraziť“ (H) ju odviaže a odstrčí od mola.', 3); thud(0.15); }
+      onTied(b);
+    }
+  } else {
+    b.u = b.v = b.r = 0;
+    b.x += (m.x - b.x) * Math.min(1, dt * 2);
+    b.z += (m.z - b.z) * Math.min(1, dt * 2);
+    b.hdg = wrapA(b.hdg + wrapA(m.hdg - b.hdg) * Math.min(1, dt * 2));
+  }
+  b.sailsUp = false;
+  b.sailUp = clamp(b.sailUp - dt / 6, 0, 1);
+  b.motor = 0;
+  b.lever += (0.2 - b.lever) * Math.min(1, dt * 3);
+  b.thr += clamp(0 - b.thr, -dt, dt);
+  b.rud += clamp(b.rudTarget * 0.61 - b.rud, -1.6 * dt, 1.6 * dt);
+  b.hr += ((0 - b.heel) * 5 - b.hr * 3) * dt;
+  b.heel += b.hr * dt;
+  b.trim += (0 - b.trim) * Math.min(1, dt);
+  b.lift += (0 - b.lift) * Math.min(1, dt);
+  b.knock = 0;
+  b.aground = 0;
+  b.capsized = b.righting = false;
+  const al = b.alphas;
+  al.hs = 0; al.mLuff = al.hLuff = false;
+  b.flapAmt = 0;
+  if (me(b)) G.vmg = 0;
+  waves(b, f, s, dt);
+}
+
+/** volá sa, keď sa loď priviaže (výhliadková plavba) */
+let onTied: (b: Boat) => void = () => {};
+export function setOnTied(fn: (b: Boat) => void): void { onTied = fn; }
+
+/**
+ * Výletná loď MP Orava: ťažký výtlačný trup (~45 t), dva diesely, plyn pákou ako pri člne.
+ * Kormidlo účinkuje aj pri malej rýchlosti (prúd od lodných skrutiek), vietor ju tlačí do boku – pristávanie chce cit.
+ */
+function ship(b: Boat, dt: number): void {
+  const { AWS, awd, f, s } = appWind(b);
+  const lv = b.lever;
+  const thrT = lv < 0.1 ? -0.5 : lv < 0.28 ? 0 : (lv - 0.28) / 0.72;
+  b.thr += clamp(thrT - b.thr, -dt * 0.35, dt * 0.3);
+  const M = 52000, u = b.u;
+  const T = b.thr * 9500 * (b.thr < 0 ? 0.7 : 1);
+  const R = 420 * u * Math.abs(u) + 400 * u + W.A * u * 300;
+  b.u += ((T - R) / M) * dt;
+  b.rud += clamp(b.rudTarget * 0.6 - b.rud, -0.5 * dt, 0.5 * dt);
+  const st = b.rud / 0.6;
+  const rT = st * (0.024 * u + 0.035 * Math.max(0, b.thr) * (1 - clamp(Math.abs(u) / 4, 0, 0.7)));
+  b.r += (rT - b.r) * Math.min(1, dt * 0.45);
+  b.hdg = wrapA(b.hdg + b.r * dt);
+  // bočný posun: vietor do boku nadstavby (~70 m²) a šmyk v zákrute
+  const Fw = 0.5 * 1.2 * AWS * AWS * 70 * awd[1];
+  const vT = Fw / 9000 - b.r * u * 0.12;
+  b.v += (vT - b.v) * Math.min(1, dt * 0.35);
+  const heq = clamp(b.r * u * 0.02 + Fw / 900000, -0.06, 0.06);
+  b.hr += ((heq - b.heel) * 3 - b.hr * 2.5) * dt;
+  b.heel += b.hr * dt;
+  b.trim += (-0.01 * clamp(u / 4, 0, 1) - b.trim) * Math.min(1, dt);
+  move(b, f, s, dt);
+  if (me(b)) G.vmg = b.u * Math.cos(wrapA((G.TW.dir * Math.PI) / 180 - b.hdg));
+  waves(b, f, s, dt);
+  b.pitch *= 0.35;
+  b.rollW *= 0.4;
 }

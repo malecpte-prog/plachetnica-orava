@@ -1,6 +1,8 @@
 import { clamp, hash } from '../core/math';
 import { B, G, fleet } from '../game/state';
 import { reg } from '../game/regatta';
+import { HARBORS, PIERS } from '../game/harbors';
+import { tour, tourTargetPos } from '../game/tour';
 import { windAt, type WindPt } from '../game/wind';
 import { DP, GX0, GZ0, MK, MS, MX, MZ, PLACES, depthAt, maskAt } from '../world/data';
 import { LX0, LX1, LZ0, LZ1, UI, mmRect } from './layout';
@@ -194,6 +196,40 @@ export function drawMap(c2: CanvasRenderingContext2D): void {
     c2.strokeText(n, x, y - 4);
     c2.fillStyle = '#fff';
     c2.fillText(n, x, y - 4);
+  }
+  // móla (hnedé) a prístavy (kotva ⚓ + názov pri väčšom priblížení)
+  c2.strokeStyle = '#6b4a2a';
+  for (const p of PIERS) {
+    c2.lineWidth = Math.max(1.5, p.w * k);
+    c2.beginPath(); c2.moveTo(sx(p.a[0]), sy(p.a[1])); c2.lineTo(sx(p.b[0]), sy(p.b[1])); c2.stroke();
+  }
+  c2.textAlign = 'left';
+  c2.textBaseline = 'middle';
+  for (const hb of HARBORS) {
+    const x = sx(hb.x), y = sy(hb.z);
+    if (x < R.x - 80 || x > R.x + R.w + 80 || y < R.y - 20 || y > R.y + R.h + 20) continue;
+    c2.font = '700 ' + (fs + 2) + 'px system-ui,sans-serif';
+    c2.lineWidth = 3;
+    c2.strokeStyle = 'rgba(0,0,0,.7)';
+    c2.strokeText('⚓', x - 6, y);
+    c2.fillStyle = '#9fe0ff';
+    c2.fillText('⚓', x - 6, y);
+    if (big || k > 0.25) {
+      c2.font = '600 ' + fs + 'px system-ui,sans-serif';
+      c2.strokeText(hb.name, x + 9, y);
+      c2.fillText(hb.name, x + 9, y);
+    }
+  }
+  // výhliadková plavba: cieľ (žltý kruh) a čiara od lode
+  if (tour.on) {
+    const tg = tourTargetPos();
+    c2.strokeStyle = '#ffd23f';
+    c2.lineWidth = 2;
+    c2.setLineDash([5, 4]);
+    c2.beginPath(); c2.moveTo(sx(B.x), sy(B.z)); c2.lineTo(sx(tg.x), sy(tg.z)); c2.stroke();
+    c2.setLineDash([]);
+    c2.lineWidth = 3;
+    c2.beginPath(); c2.arc(sx(tg.x), sy(tg.z), big ? 12 : 8, 0, 7); c2.stroke();
   }
   if (reg.on) {
     const me = reg.me, nx = me ? reg.marks[me.idx] : null;

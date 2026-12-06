@@ -5,20 +5,10 @@ prejsť a pripomenúť tie, ktoré sa k fáze hodia. Hotové body sa presúvajú
 
 ## Na neskôr – obsah
 
-### Prístavy a móla
-- Viac prístavov, **v prvom rade Slanický ostrov** (Ostrov umenia).
-- Ďalej skutočný **Prístav č. 1** – začiatok a koniec výhliadkovej plavby, južný breh pri ceste 520 (Slanická Osada).
-  Potom Námestovo a ďalšie podľa skutočnosti.
-- Pri móle tlačidlo **„Priraziť“**: loď sa automaticky pomaly zrovná s mólom a priviaže.
-  Tlačidlo sa zmení na **„Odraziť“**: loď sa odviaže a malým impulzom odstrčí od mola.
-
-### Ďalšie lode
-- Viac motorových lodí, **vrátane výhliadkovej lode**.
-- Skutočná výhliadková plavba na Orave (podľa mapy od používateľa):
-  - Prístav č. 1 → Slanický ostrov, cca 0,5 h;
-  - na ostrove státie 25 min;
-  - späť do Prístavu č. 1, cca 0,5 h;
-  - trasa vedie okolo východnej strany ostrova.
+### Prístavy a lode
+- Ďalšie prístavy: Námestovo a ďalšie podľa skutočnosti.
+- Viac motorových lodí.
+- Výhliadková plavba: trasa okolo východnej strany ostrova ako vyznačená trasa (bójky/značky), komentár sprievodcu.
 
 ### Kariéra a ekonomika
 - Forma kariéry: **doprava** (cestujúci, náklad), **záchrana** (prevrátené lode, plavci, poruchy), **preteky**.
@@ -31,6 +21,9 @@ prejsť a pripomenúť tie, ktoré sa k fáze hodia. Hotové body sa presúvajú
 - Počasie a denná doba, nastavenia kvality, ukladanie rekordov.
 
 ## Hotovo
+- (0.1.16) Prístavy: Zátoka pri Vtáčom ostrove (dve móla + kotvisko pre TP52), Slanický ostrov (mólo s „T“), Prístav č. 1 (dve plávajúce móla).
+- (0.1.16) „Priraziť“ (H): loď sa pomaly pritiahne bokom k mólu a priviaže; „Odraziť“ ju odviaže a odstrčí od mola.
+- (0.1.16) Výletná loď MP Orava a výhliadková plavba Prístav č. 1 → Slanický ostrov → späť; zastávka skrátená na 45 s (namiesto 25 min), hodnotenie hviezdičkami.
 - (0.1.15) Spinaker/genaker:
   - pri prehadzovaní sa pretočí okolo provy;
   - na jednej strane už nie je opačne vydutý.

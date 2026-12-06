@@ -1,6 +1,7 @@
 import { clamp, wrapA } from '../core/math';
 import { B, G, KN } from '../game/state';
 import { fmtT, reg, sdOf, standings } from '../game/regatta';
+import { BOARD_S, STOP_S, tour, tourTargetPos } from '../game/tour';
 import { WL } from '../world/data';
 import { drawMap, initChart } from './chart';
 import { UI } from './layout';
@@ -160,15 +161,15 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     c2.lineWidth = 2;
     c2.strokeRect(x0, cy - rowH * 1.6, w, rowH * 3.2);
     const bx = x0 + 8, bw = w - 16, yy = cy - rowH * 0.8;
-    const gear = B.anchored ? 'KOTVA' : B.thr < -0.02 ? 'SPÄŤ' : B.thr > 0.02 ? 'VPRED' : 'NEUTRÁL';
+    const gear = B.anchored ? 'KOTVA' : B.moor ? 'PRI MÓLE' : B.thr < -0.02 ? 'SPÄŤ' : B.thr > 0.02 ? 'VPRED' : 'NEUTRÁL';
     txt('PLYN', bx, yy - rowH * 0.38, Math.max(8, rowH * 0.36), '#cfd6da', 'left', 700);
     txt(gear, bx + bw, yy - rowH * 0.38, Math.max(8, rowH * 0.34), B.thr < -0.02 ? '#ffb0a0' : '#7dff9a', 'right', 700);
     c2.fillStyle = '#22292e';
     c2.fillRect(bx, yy, bw, rowH * 0.32);
     c2.fillStyle = B.thr < 0 ? '#ff8a78' : '#ffd23f';
     c2.fillRect(bx, yy, bw * Math.abs(B.thr), rowH * 0.32);
-    const kn = B.u * KN, pl = kn > 16 ? 'KĹŽE PO HLADINE' : kn > 8 ? 'PRECHOD DO KĹZANIA' : 'VÝTLAK';
-    txt(pl, bx, yy + rowH * 1.05, Math.max(8, rowH * 0.36), kn > 16 ? '#7dff9a' : kn > 8 ? '#ffd23f' : '#cfd6da', 'left', 700);
+    const kn = B.u * KN, pl = B.type === 'orava' ? (kn > 7 ? 'PLNÁ RÝCHLOSŤ' : kn > 2 ? 'PLAVBA' : 'MANÉVROVANIE') : kn > 16 ? 'KĹŽE PO HLADINE' : kn > 8 ? 'PRECHOD DO KĹZANIA' : 'VÝTLAK';
+    txt(pl, bx, yy + rowH * 1.05, Math.max(8, rowH * 0.36), B.type === 'orava' ? '#cfd6da' : kn > 16 ? '#7dff9a' : kn > 8 ? '#ffd23f' : '#cfd6da', 'left', 700);
     txt('provou ' + Math.round((B.trim * 180) / Math.PI) + '°', bx + bw, yy + rowH * 1.05, Math.max(8, rowH * 0.32), '#9aa6ad', 'right', 600);
   }
   // indikátory trimu
@@ -249,12 +250,14 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     txt(deg === 0 ? 'kormidlo 0°' : (deg < 0 ? '◀ ' : '') + Math.abs(deg) + '°' + (deg > 0 ? ' ▶' : ''), x, y - r * 1.08 - 10, 11, 'rgba(255,255,255,.8)');
     let info = '';
     if (B.anchored) info = 'na kotve';
+    else if (B.moor) info = B.moor.tied ? 'priviazaná pri móle' : 'priráža k mólu…';
     else if (B.def.motor === 'aux' && (B.motor !== 0 || Math.abs(B.thr) > 0.02)) info += B.motor > 0 ? 'motor ' + '▲'.repeat(B.motor) : B.motor < 0 ? 'motor ▼' : 'motor dobieha';
     if (B.def.sails && !B.anchored && (!B.sailsUp || B.sailUp < 1)) info += (info ? ' · ' : '') + (B.sailsUp ? 'plachty hore…' : B.sailUp > 0 ? 'plachty dole…' : 'plachty stiahnuté');
     if (info) txt(info, x, y - r * 1.08 - 26, 11, '#ffd23f', 'center', 700);
   }
   // regata
   if (reg.on && reg.me) regattaHud(project, W, H);
+  if (tour.on) tourHud(project, W);
   if (B.knock > 0 || B.capsized || B.aground > 0) txt(B.knock > 0 || B.capsized ? 'PREVRÁTENIE' : B.depth < B.def.draft + 0.3 ? 'NA PLYTČINE' : 'NA BREHU', W / 2, reg.on ? 72 : 92, 18, '#ff5a46', 'center', 800);
   if (B.headsail === 'spi' && B.def.sails && B.change === 0 && Math.abs(B.AW.a) < 1.1 && Math.floor(G.simT * 3) % 2)
     txt((B.type === 'tp52' ? 'Genaker' : 'Spinaker') + ' kolabuje – odpadni z vetra', W / 2, y0 - 16, 14, '#ffb0a0', 'center', 700);
@@ -284,6 +287,26 @@ function thrSlider(s: { x: number; w: number; y0: number; y1: number }) {
 }
 
 /** regata: odpočet, poradie, ďalší cieľ, štartová čiara, predčasný štart, pokuta, mená súperov, výsledky */
+/** výhliadková plavba: fáza, čas a vzdialenosť k cieľu, značka cieľa v scéne */
+function tourHud(project: (p: number[]) => [number, number] | null, W: number): void {
+  const tg = tourTargetPos(), dd = Math.hypot(tg.x - B.x, tg.z - B.z);
+  const line =
+    tour.phase === 'board' ? 'Nastupujú cestujúci… ' + Math.ceil(BOARD_S - tour.t) + ' s'
+    : tour.phase === 'stop' ? 'Zastávka na ostrove… ' + Math.ceil(STOP_S - tour.t) + ' s'
+    : (tour.phase === 'out' ? 'Do: ' : 'Späť do: ') + tg.name + ' · ' + (dd > 1000 ? (dd / 1000).toFixed(1) + ' km' : Math.round(dd) + ' m');
+  txt('Výhliadková plavba · ' + fmtT(tour.total) + '  ·  ' + line, W / 2, 96, 16, '#fff', 'center', 700);
+  if (tour.phase === 'out' || tour.phase === 'back') {
+    const pp = project([tg.x, WL + 6, tg.z]);
+    if (pp && pp[1] < UI.H - UI.panelH) {
+      c2.strokeStyle = '#ffd23f';
+      c2.lineWidth = 2;
+      c2.beginPath();
+      c2.arc(pp[0], pp[1], 10, 0, 7);
+      c2.stroke();
+      txt(dd > 1000 ? (dd / 1000).toFixed(1) + ' km' : Math.round(dd) + ' m', pp[0], pp[1] - 18, 12, '#ffd23f');
+    }
+  }
+}
 function regattaHud(project: (p: number[]) => [number, number] | null, W: number, H: number): void {
   const me = reg.me!, st = standings(), pos = st.indexOf(me) + 1, n = st.length;
   const top = H - UI.panelH;
