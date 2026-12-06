@@ -12,9 +12,10 @@ import { say, titleMsg } from './messages';
 import { findBerth } from '../game/harbors';
 import { cancelTour, canStartTour, startTour, tour, tourDocking, tourHoldsBoat } from '../game/tour';
 import { mapButton, openBig, panBig, zoomBigAt, zoomSmall } from './chart';
-import { CAR, KAPITAN, LIC_NAME, PRICE, canUse, cancelJob, careerEnter, careerNew, careerSave, careerStatus, hasLic, hasSave, job, jobsHere, offers, owns, setCareerStarters, shop } from '../game/career';
+import { acceptRadio, radio, CAR, KAPITAN, LIC_NAME, PRICE, canUse, cancelJob, careerEnter, careerNew, careerSave, careerStatus, hasLic, hasSave, job, jobsHere, offers, owns, setCareerStarters, shop } from '../game/career';
 import { HARBORS, harborOf } from '../game/harbors';
 import { eggRestore } from '../game/egg';
+import { TIMES, WX, WXSET_NAME, setTime, setWx, type WxSet } from '../game/weather';
 
 /** koleso: celý rozsah kormidla zodpovedá 1,5 otáčky kolesa (±270°) */
 export const WHEEL_TURN = Math.PI * 1.5;
@@ -260,6 +261,10 @@ function buildMenu() {
     ex.addEventListener('click', (e) => { e.stopPropagation(); exitApp(); });
     m.appendChild(ex);
   }
+  // nastavenia (na telefóne v samostatnom riadku)
+  const br = document.createElement('div');
+  br.className = 'setrow';
+  m.appendChild(br);
   // kvalita obrazu (uloží sa v zariadení)
   const QN: Record<string, string> = { sharp: 'Ostrosť', balanced: 'Vyvážená', smooth: 'Plynulosť' };
   const QI: Record<string, string> = { sharp: 'plné rozlíšenie, môže sa sekať', balanced: 'ostré, šetrí odraz a dohľad', smooth: 'pri sekaní zníži rozlíšenie' };
@@ -275,6 +280,28 @@ function buildMenu() {
     qShow();
   });
   m.appendChild(qb);
+  // počasie a denná doba (uloží sa v zariadení)
+  const mkSet = (cls: string, show: (b: HTMLButtonElement) => void, next: () => void) => {
+    const b = document.createElement('button');
+    b.className = 'btn mb quality ' + cls;
+    b.innerHTML = '<b></b><span></span>';
+    show(b);
+    b.addEventListener('click', (e) => { e.stopPropagation(); next(); show(b); });
+    m.appendChild(b);
+  };
+  const WXS: WxSet[] = ['auto', 'clear', 'cloudy', 'fog', 'storm'];
+  mkSet('wx', (b) => {
+    b.querySelector('b')!.textContent = 'Počasie: ' + WXSET_NAME[WX.set];
+    b.querySelector('span')!.textContent = WX.set === 'auto' ? 'strieda sa, búrku ohlási rádio' : 'stále rovnaké';
+  }, () => setWx(WXS[(WXS.indexOf(WX.set) + 1) % WXS.length]));
+  mkSet('tod', (b) => {
+    const i = Math.max(0, TIMES.findIndex((t) => t[0] === WX.timeSet));
+    b.querySelector('b')!.textContent = 'Čas: ' + TIMES[i][1];
+    b.querySelector('span')!.textContent = WX.timeSet < 0 ? 'deň plynie (hodina = 2 min)' : 'slnko stojí';
+  }, () => {
+    const i = Math.max(0, TIMES.findIndex((t) => t[0] === WX.timeSet));
+    setTime(TIMES[(i + 1) % TIMES.length][0]);
+  });
   // verzia a kontrola aktualizácie (aplikácia Android/Windows)
   const ver = document.createElement('div');
   ver.className = 'ver';
@@ -361,7 +388,7 @@ function swapTarget(): Boat | null {
   if (!(B.anchored || B.moor?.tied) || Math.abs(B.u) > 0.8 || tour.on) return null;
   let best: Boat | null = null, bd = 45;
   for (const b of fleet) {
-    if (b === B || b.hidden || !(b.anchored || b.moor) || !canUse(b)) continue;
+    if (b === B || b.hidden || b.npc || !(b.anchored || b.moor) || !canUse(b)) continue;
     let d = Math.hypot(b.x - B.x, b.z - B.z);
     // v tom istom prístave (obe pri móle) sa dá prejsť po móle aj na vzdialenejšiu loď
     if (d >= 45 && d < 150 && b.moor && B.moor && harborOf(b.x, b.z) >= 0 && harborOf(b.x, b.z) === harborOf(B.x, B.z)) d = 44;
@@ -448,7 +475,7 @@ export function refreshButtons() {
   const d = B.def, swap = G.state !== 'title' && !!swapTarget();
   const mo = G.state !== 'title' ? moorState() : '';
   const jh = jobsHere();
-  const key = [d.type, B.anchored, swap, mo, canStartTour(), tour.on, B.sailsUp, B.mainOn, B.headOn, B.headsail, G.state, reg.on, B.capsized, B.righting, jh, !!job.cur].join();
+  const key = [d.type, B.anchored, swap, mo, canStartTour(), tour.on, B.sailsUp, B.mainOn, B.headOn, B.headsail, G.state, reg.on, B.capsized, B.righting, jh, !!job.cur, radio.t > 0].join();
   if (key === lastBtn) return;
   lastBtn = key;
   layout(); // ovládače sa menia podľa režimu (plachty / motor)
@@ -474,6 +501,7 @@ export function refreshButtons() {
   $('moor').classList.toggle('hot', mo === 'on');
   show('tour', play && canStartTour() && G.mode !== 'career');
   show('jobs', play && (jh >= 0 || !!job.cur));
+  show('radio', play && G.mode === 'career' && radio.t > 0 && !job.cur);
   $('jobs').classList.toggle('hot', jh >= 0);
   $('anchor').textContent = B.anchored ? 'Kotva ↑' : 'Kotva ↓';
   $('anchor').classList.toggle('hot', B.anchored);
@@ -701,6 +729,7 @@ export function initInput(ov: HTMLCanvasElement): void {
     if (e.code === 'KeyH') toggleMoor();
     if (e.code === 'KeyJ' && G.mode !== 'career') startTour();
     if (e.code === 'KeyU') openJobs();
+    if (e.code === 'KeyR') { acceptRadio(); lastBtn = ''; }
     if (e.code === 'Space') { e.preventDefault(); sailChange(); }
     if (e.code === 'KeyT') toggleTrim();
     if (e.code === 'KeyL') toggleSails();
@@ -728,6 +757,7 @@ export function initInput(ov: HTMLCanvasElement): void {
   btn('moor', () => { startTap(); toggleMoor(); });
   btn('tour', () => { startTap(); startTour(); });
   btn('jobs', () => { startTap(); openJobs(); });
+  btn('radio', () => { startTap(); acceptRadio(); lastBtn = ''; });
   setCareerStarters(() => {
     if (!regattaStart()) return false;
     say('Klubové preteky · ' + reg.racers.length + ' lode · štartovné 30 €\nŠtart o 30 s: drž sa pod štartovou čiarou, prejdi ju až po signále.\n2 okruhy: návetrná bója, záveterná, návetrná, cieľ = štartová čiara.', 10, true);

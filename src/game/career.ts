@@ -3,6 +3,10 @@ import { depthAt, maskAt } from '../world/data';
 import { DEFS, type BoatType } from './boats';
 import { HARBORS, PIERS, harborOf, moorNow, pierFrame } from './harbors';
 import { B, G, dropAnchor, fleet, type Boat } from './state';
+import { floatPhysics } from './physics';
+import { reg } from './regatta';
+import { tour } from './tour';
+import { isStorm } from './weather';
 import { say } from '../ui/messages';
 import { beep, horn } from '../ui/audio';
 
@@ -11,6 +15,8 @@ import { beep, horn } from '../ui/audio';
  * V prístavoch sa (po priviazaní) dajú prijať úlohy – jachtárska škola, doprava, plavba s hosťami, klubové preteky,
  * výhliadkové plavby MP Orava (s kapitánskym preukazom). V lodenici (Zátoka pri Vtáčom ostrove) sa kupujú lode.
  * Postup sa ukladá v zariadení (localStorage 'orava.career').
+ * Na vode občas príde rádiové volanie o pomoc (záchrana): prevrátená jednoplachetnica (pomôcť postaviť)
+ * alebo čln bez paliva (odtiahnuť do prístavu). V lodenici sa dajú lode aj vylepšiť (`UPG`).
  */
 
 export type Lic = 'vodca' | 'kapitan';
@@ -31,6 +37,8 @@ const fresh = () => ({
   jobs: 0, // splnené úlohy (mení aj ponuku)
   races: 0, wins: 0,
   pos: {} as Record<string, SavedPos>,
+  up: {} as Record<string, string[]>, // vylepšenia podľa typu lode
+  rescues: 0,
 });
 export const CAR = fresh();
 export function hasSave(): boolean {
@@ -65,7 +73,7 @@ export function canUse(b: Boat | BoatType): boolean {
 // ---------- poloha vlastných lodí medzi spusteniami ----------
 function savePositions(): void {
   for (const b of fleet) {
-    if (!(owns(b.type) || (b.type === 'orava' && hasLic('kapitan'))) || b.hidden) continue;
+    if (!(owns(b.type) || (b.type === 'orava' && hasLic('kapitan'))) || b.hidden || b.npc) continue;
     const m = b.moor;
     if (m?.tied) CAR.pos[b.type] = { x: b.x, z: b.z, hdg: b.hdg, pier: m.pier, s: m.s / pierFrame(PIERS[m.pier]).L, side: m.side };
     else CAR.pos[b.type] = { x: b.x, z: b.z, hdg: b.hdg };
@@ -78,7 +86,7 @@ export function careerEnter(): void {
   entered = true;
   for (const b of fleet) {
     const p = CAR.pos[b.type];
-    if (!p || b.hidden) continue;
+    if (!p || b.hidden || b.npc) continue;
     b.moor = null; b.anchored = false;
     b.x = p.x; b.z = p.z; b.hdg = p.hdg; b.u = b.v = b.r = 0;
     if (p.pier === undefined || !moorNow(b, p.pier, p.s ?? 0.5, fleet, p.side ?? 1)) dropAnchor(b);
@@ -87,7 +95,7 @@ export function careerEnter(): void {
 }
 
 // ---------- úlohy ----------
-export type JobKind = 'school' | 'cargo' | 'guests' | 'race' | 'tour';
+export type JobKind = 'school' | 'cargo' | 'guests' | 'race' | 'tour' | 'rescue';
 export interface Job {
   kind: JobKind;
   title: string;
@@ -100,6 +108,11 @@ export interface Job {
   heel: number; // hostia: nepohodlie (náklon)
   lesson: number;
   boat: Boat;
+  // záchrana
+  sub?: 'capsize' | 'fuel';
+  npc?: Boat;
+  phase?: 'go' | 'help' | 'tow';
+  hold?: number;
 }
 export const job = { cur: null as Job | null };
 
@@ -141,6 +154,12 @@ function begin(j: Omit<Job, 'idx' | 't' | 'bumps0' | 'heel' | 'boat'>): void {
   beep(700, 0.12, 0.08);
 }
 
+/** prístav s lepšou ponukou (★, +50 % za dopravu a hostí); mení sa po každej splnenej úlohe */
+export const bonusHarbor = () => (CAR.jobs * 2 + 1) % HARBORS.length;
+/** násobok odmeny: bonusový prístav, búrka */
+const payK = (h: number) => (h === bonusHarbor() ? 1.5 : 1) * (isStorm() ? 1.5 : 1);
+const tag = (h: number) => (h === bonusHarbor() ? ' ★' : '') + (isStorm() ? ' ⚡' : '');
+
 /** ponuky v prístave h pre aktuálnu loď */
 export function offers(h: number): Offer[] {
   const out: Offer[] = [];
@@ -165,9 +184,9 @@ export function offers(h: number): Offer[] {
     if (j === h) return;
     const d = Math.hypot(hb.x - HARBORS[h].x, hb.z - HARBORS[h].z);
     const what = GOODS[(CAR.jobs * 3 + h * 5 + j) % GOODS.length];
-    const limit = Math.round((d * 1.9) / (VREF[t] ?? 2.5) + 120), pay = Math.round(25 + d * 0.035);
+    const limit = Math.round((d * 1.9) / (VREF[t] ?? 2.5) + 120), pay = Math.round((25 + d * 0.035) * payK(h));
     out.push({
-      kind: 'cargo', title: 'Doprava: ' + what + ' → ' + hb.name, info: fmtD(d) + ' vzdušnou čiarou · limit ' + fmtT(limit) + ' (neskoro = polovica)',
+      kind: 'cargo', title: 'Doprava: ' + what + ' → ' + hb.name + tag(h), info: fmtD(d) + ' vzdušnou čiarou · limit ' + fmtT(limit) + ' (neskoro = polovica)',
       pay: pay + ' € · +1 rep.', ok: needV,
       start: () => {
         begin({ kind: 'cargo', title: 'Doprava → ' + hb.name, pts: [], dest: j, limit, pay, rep: 1, lesson: 0 });
@@ -178,9 +197,9 @@ export function offers(h: number): Offer[] {
   // plavba s hosťami (nie na jednoplachetnici a veslici)
   if (t !== 'dinghy' && t !== 'veslica') {
     const ang = ((CAR.jobs * 2.39 + h) % 6.283), dist = t === 'runabout' ? 1400 : 700;
-    const pay = Math.round((t === 'runabout' ? 110 : 90) + CAR.rep * 0.5);
+    const pay = Math.round(((t === 'runabout' ? 110 : 90) + CAR.rep * 0.5) * payK(h));
     out.push({
-      kind: 'guests', title: 'Plavba s hosťami', info: 'Hostia sa chcú povoziť: okolo bóje a späť. Platia za pohodlie – malý náklon, žiadne nárazy, jemné pristátie.',
+      kind: 'guests', title: 'Plavba s hosťami' + tag(h), info: 'Hostia sa chcú povoziť: okolo bóje a späť. Platia za pohodlie – malý náklon, žiadne nárazy, jemné pristátie.',
       pay: 'do ' + pay * 2 + ' € · +1–4 rep.', ok: needV,
       start: () => {
         const o = OPEN[h], p = waterPt(o[0], o[1], ang, dist, B.def.draft);
@@ -234,8 +253,18 @@ export function careerTourDone(stars: number): string {
   return '\nPlat kapitána: ' + pay + ' € · reputácia +' + rep;
 }
 
+/** loď v núdzi zmizne (odovzdaná / úloha zrušená) */
+function releaseNpc(j: Job | null, delay = 0): void {
+  const n = j?.npc;
+  if (!n) return;
+  n.towed = false;
+  if (delay > 0) { leaving = { b: n, t: delay }; return; }
+  n.hidden = true; n.capsized = false;
+}
+let leaving: { b: Boat; t: number } | null = null;
 export function cancelJob(): void {
   if (!job.cur) return;
+  releaseNpc(job.cur);
   job.cur = null;
   CAR.rep = Math.max(0, CAR.rep - 1);
   careerSave();
@@ -246,6 +275,7 @@ export function cancelJob(): void {
 export function jobTarget(): { x: number; z: number; name: string; buoy: boolean } | null {
   const j = job.cur;
   if (!j) return null;
+  if (j.kind === 'rescue' && j.phase !== 'tow') return { x: j.npc!.x, z: j.npc!.z, name: j.sub === 'fuel' ? 'čln bez paliva' : 'prevrátená loď', buoy: false };
   if (j.idx < j.pts.length) { const p = j.pts[j.idx]; return { x: p[0], z: p[1], name: 'bója', buoy: true }; }
   const h = HARBORS[j.dest];
   return { x: h.x, z: h.z, name: h.name, buoy: false };
@@ -267,11 +297,17 @@ function money(d: number, why: string): void {
 
 export function careerUpdate(dt: number): void {
   if (flash.t > 0) flash.t -= dt;
-  if (G.mode !== 'career') { bumpsSeen = -1; return; }
+  if (leaving) { leaving.t -= dt; floatPhysics(leaving.b, dt); leaving.b.heel *= 1 - Math.min(1, dt * 0.8); if (leaving.t <= 0) { leaving.b.hidden = true; leaving = null; } }
+  if (G.mode !== 'career') { bumpsSeen = -1; B.sailK = B.motorK = 1; alarm.on = false; return; }
+  // vylepšenia aktuálnej lode
+  B.sailK = hasUp(B.type, 'plachty') ? 1.08 : 1;
+  B.motorK = hasUp(B.type, 'motor') ? 1.25 : 1;
+  depthAlarm(dt);
+  radioUpdate(dt);
   // nárazy stoja peniaze (oprava)
   if (bumpBoat !== B) { bumpBoat = B; bumpsSeen = B.bumps; }
   if (B.bumps > bumpsSeen) {
-    money(-(BUMP_COST[B.type] ?? 20) * (B.bumps - bumpsSeen), 'oprava');
+    money(-Math.round((BUMP_COST[B.type] ?? 20) * (hasUp(B.type, 'trup') ? 0.4 : 1)) * (B.bumps - bumpsSeen), 'oprava');
     bumpsSeen = B.bumps;
   }
   // Santa María: kto ju nájde, má ju
@@ -285,8 +321,9 @@ export function careerUpdate(dt: number): void {
   if (saveT > 15) { saveT = 0; careerSave(); }
   const j = job.cur;
   if (!j) return;
-  if (j.boat !== B) { job.cur = null; say('Úloha zrušená – prestúpil si na inú loď.', 3); return; }
+  if (j.boat !== B) { releaseNpc(j); job.cur = null; say('Úloha zrušená – prestúpil si na inú loď.', 3); return; }
   j.t += dt;
+  if (j.kind === 'rescue') { rescueUpdate(j, dt); return; }
   if (j.kind === 'guests') j.heel += Math.max(0, Math.abs(B.heel) - 0.35) * dt;
   if (j.idx < j.pts.length) {
     const p = j.pts[j.idx], R = 14 + B.def.bow + B.def.stern;
@@ -302,9 +339,14 @@ export function careerUpdate(dt: number): void {
 export function careerTied(b: Boat): void {
   const j = job.cur;
   if (G.mode !== 'career' || !j || b !== B || j.idx < j.pts.length || harborOf(b.x, b.z) !== j.dest) return;
+  if (j.kind === 'rescue' && j.phase !== 'tow') return;
   const bumps = B.bumps - j.bumps0, v0 = b.moor?.v0 ?? 0;
   let pay = j.pay, rep = j.rep, txt = '';
-  if (j.kind === 'school') {
+  if (j.kind === 'rescue') {
+    releaseNpc(j);
+    CAR.rescues++;
+    txt = 'Čln je v prístave, posádka ďakuje!';
+  } else if (j.kind === 'school') {
     if (j.lesson === 2 && (bumps > 0 || v0 > 0.42)) {
       job.cur = null;
       beep(300, 0.3, 0.1);
@@ -345,6 +387,16 @@ export function shop(h: number): ShopItem[] {
       buy: () => { CAR.money -= price; CAR.owned.push(t); careerSave(); beep(880, 0.2, 0.1); say('Kúpil si: ' + DEFS[t].name + '!\nStojí tu v zátoke – prestúp na ňu tlačidlom „Prestúpiť“.', 6, true); },
     });
   }
+  // vylepšenia lode, na ktorej hráč práve je
+  if (owns(B.type))
+    for (const u of UPG) {
+      if (!u.for(B.type) || hasUp(B.type, u.id)) continue;
+      const price = Math.round(u.price(BASE[B.type] ?? 1000) / 10) * 10;
+      out.push({
+        name: u.name + ' · ' + DEFS[B.type].name, info: u.info, price, ok: CAR.money < price ? 'chýba ' + (price - CAR.money) + ' €' : null,
+        buy: () => { CAR.money -= price; (CAR.up[B.type] ??= []).push(u.id); careerSave(); beep(880, 0.2, 0.1); say('Vylepšené: ' + u.name + ' (' + DEFS[B.type].name + ').', 4, true); },
+      });
+    }
   if (!hasLic('kapitan'))
     out.push({
       name: LIC_NAME.kapitan, info: 'kurz a skúška · môžeš viesť výletnú loď MP Orava (Prístav č. 1)', price: KAPITAN.price,
@@ -361,4 +413,114 @@ export function jobsHere(): number {
 }
 export function careerStatus(): string {
   return CAR.money + ' € · reputácia ' + CAR.rep + (hasLic('vodca') ? ' · preukaz ✓' : '') + (hasLic('kapitan') ? ' · kapitán ✓' : '');
+}
+
+// ---------- vylepšenia ----------
+const BASE: Partial<Record<BoatType, number>> = { dinghy: 600, cabin: 1200, runabout: 2000, yacht: 3500, tp52: 12000, santamaria: 4000 };
+const UPG: { id: string; name: string; info: string; for: (t: BoatType) => boolean; price: (base: number) => number }[] = [
+  { id: 'plachty', name: 'Nové plachty', info: 'o 8 % viac sily – rýchlejšia loď', for: (t) => DEFS[t].sails, price: (b) => b * 0.25 },
+  { id: 'motor', name: 'Silnejší motor', info: 'o 25 % viac ťahu', for: (t) => t === 'runabout' || t === 'yacht', price: (b) => b * 0.3 },
+  { id: 'trup', name: 'Spevnený trup', info: 'opravy po nárazoch o 60 % lacnejšie', for: () => true, price: (b) => b * 0.15 + 50 },
+  { id: 'hlbkomer', name: 'Hĺbkomer s alarmom', info: 'pípa, keď je pod kýlom málo vody', for: () => true, price: () => 80 },
+];
+export const hasUp = (t: BoatType, id: string) => !!CAR.up[t]?.includes(id);
+export const upgradesOf = (t: BoatType) => UPG.filter((u) => hasUp(t, u.id)).map((u) => u.name);
+
+/** hĺbkomer s alarmom: varovanie pred plytčinou */
+export const alarm = { on: false, depth: 0 };
+let alarmT = 0;
+function depthAlarm(dt: number): void {
+  alarm.on = hasUp(B.type, 'hlbkomer') && !B.moor && !B.anchored && Math.abs(B.u) > 0.3 && B.depth < B.def.draft + 1.3;
+  alarm.depth = B.depth;
+  alarmT -= dt;
+  if (alarm.on && alarmT <= 0) { alarmT = 1; beep(1300, 0.08, 0.06); }
+}
+
+// ---------- záchrana ----------
+/** čakajúce rádiové volanie */
+export const radio = { t: 0, sub: 'capsize' as 'capsize' | 'fuel', x: 0, z: 0, wait: 120, dist: 0 };
+const npcOf = (t: BoatType) => fleet.find((b) => b.npc && b.type === t);
+const DIRS = ['severe', 'severovýchode', 'východe', 'juhovýchode', 'juhu', 'juhozápade', 'západe', 'severozápade'];
+function radioUpdate(dt: number): void {
+  if (radio.t > 0) {
+    radio.t -= dt;
+    if (radio.t <= 0) { radio.wait = 120; say('Rádio: o pomoc sa už postaral niekto iný.', 2.5); }
+    return;
+  }
+  if (job.cur || !hasLic('vodca') || B.moor || B.anchored || reg.on || tour.on || B.type === 'veslica' || B.capsized) return;
+  radio.wait -= dt * (isStorm() ? 2 : 1);
+  if (radio.wait > 0) return;
+  radio.wait = 150 + Math.random() * 150;
+  const tow = B.type !== 'dinghy' && Math.random() < 0.5;
+  const p = waterPt(B.x, B.z, Math.random() * 6.283, 450 + Math.random() * 600, 1.5);
+  if (!p) return;
+  Object.assign(radio, { t: 35, sub: tow ? 'fuel' : 'capsize', x: p[0], z: p[1], dist: Math.hypot(p[0] - B.x, p[1] - B.z) });
+  const a = Math.atan2(p[0] - B.x, -(p[1] - B.z)), dir = DIRS[Math.round(((a + 6.283) % 6.283) / 0.785) % 8];
+  beep(520, 0.15, 0.08); setTimeout(() => beep(620, 0.15, 0.08), 200);
+  say('Rádio: ' + (tow ? 'motorový čln bez paliva' : 'prevrátená jednoplachetnica, jachtár vo vode') + ' – ' + fmtD(radio.dist) + ' na ' + dir + '!\nPomôžeš? Tlačidlo „📻 Prijať“ (R).', 8, true);
+}
+/** prijať rádiové volanie */
+export function acceptRadio(): void {
+  if (radio.t <= 0 || job.cur) return;
+  radio.t = 0;
+  const n = npcOf(radio.sub === 'fuel' ? 'runabout' : 'dinghy');
+  if (!n) return;
+  Object.assign(n, { x: radio.x, z: radio.z, hdg: Math.random() * 6.283, u: 0, v: 0, r: 0, hidden: false, anchored: false, moor: null, towed: false, sink: 0 });
+  if (radio.sub === 'capsize') Object.assign(n, { capsized: true, heel: 1.45, sailsUp: true, mainUp: 1, sailUp: 1, side: 1 });
+  else Object.assign(n, { capsized: false, heel: 0, lever: 0.2 });
+  const limit = Math.round(radio.dist / (VREF[B.type] ?? 2.5) * 1.6 + 90);
+  const k = isStorm() ? 1.5 : 1;
+  begin({ kind: 'rescue', title: radio.sub === 'fuel' ? 'Záchrana: čln bez paliva' : 'Záchrana: prevrátená loď', pts: [], dest: -1, limit, pay: Math.round((radio.sub === 'fuel' ? 220 : 140) * k), rep: radio.sub === 'fuel' ? 5 : 4, lesson: 0 });
+  Object.assign(job.cur!, { sub: radio.sub, npc: n, phase: 'go', hold: 0 });
+  say(radio.sub === 'fuel' ? 'Plav k člnu (značka na mape), spomaľ pri ňom – posádka chytí lano.' : 'Plav k prevrátenej lodi (značka na mape) a zastav pri nej – pomôžeš ju postaviť.', 6, true);
+}
+function rescueUpdate(j: Job, dt: number): void {
+  const n = j.npc!;
+  floatPhysics(n, dt);
+  if (j.sub === 'capsize' && j.phase !== 'tow') n.heel = 1.45;
+  const d = Math.hypot(n.x - B.x, n.z - B.z), near = d < 10 + B.def.bow + B.def.stern;
+  if (j.phase === 'go') {
+    if (near && Math.abs(B.u) < 0.7) { j.phase = 'help'; j.hold = 0; beep(700, 0.1, 0.08); say(j.sub === 'fuel' ? 'Posádka hádže lano… drž sa pri člne.' : 'Pomáhaš jachtárovi postaviť loď… drž sa pri nej.', 3); }
+  } else if (j.phase === 'help') {
+    if (!near || Math.abs(B.u) > 1.2) { j.phase = 'go'; say('Príliš ďaleko – vráť sa k lodi a spomaľ.', 2.5); return; }
+    j.hold! += dt;
+    if (j.sub === 'capsize' && j.hold! >= 6) {
+      const late = j.t > j.limit, pay = late ? Math.round(j.pay * 0.6) : j.pay, rep = late ? 2 : j.rep;
+      n.capsized = false;
+      releaseNpc(j, 25);
+      CAR.money += pay; CAR.rep += rep; CAR.jobs++; CAR.rescues++;
+      job.cur = null;
+      careerSave();
+      horn(false);
+      say('Loď stojí, jachtár je v poriadku a ďakuje!' + (late ? ' (prišiel si neskoro)' : '') + '\n+' + pay + ' € · reputácia +' + rep, 7, true);
+    } else if (j.sub === 'fuel' && j.hold! >= 4) {
+      j.phase = 'tow';
+      n.towed = true;
+      let bi = 0, bd = 1e9;
+      HARBORS.forEach((hb, i) => { const dd = Math.hypot(hb.x - B.x, hb.z - B.z); if (dd < bd) { bd = dd; bi = i; } });
+      j.dest = bi;
+      j.limit = Math.round(j.t + (bd * 2) / Math.min(VREF[B.type] ?? 2.5, 4) + 120);
+      beep(500, 0.15, 0.08);
+      say('Lano je uviazané. Odtiahni čln do prístavu: ' + HARBORS[bi].name + ' a priraz k mólu (H).\nS člnom na lane plávaš pomalšie.', 7, true);
+    }
+  } else {
+    // vlečenie: čln drží za kormou na lane
+    const L = 8 + B.def.stern + n.def.bow, f = [Math.sin(B.hdg), -Math.cos(B.hdg)];
+    const sx = B.x - f[0] * B.def.stern, sz = B.z - f[1] * B.def.stern;
+    let dx = n.x - sx, dz = n.z - sz;
+    const dd = Math.hypot(dx, dz) || 1;
+    if (dd > L) { n.x = sx + (dx / dd) * L; n.z = sz + (dz / dd) * L; }
+    dx = sx - n.x; dz = sz - n.z;
+    n.hdg = Math.atan2(dx, -dz);
+    n.u = Math.max(0, B.u);
+    // odpor vlečeného člna
+    B.u -= dt * 0.03 * B.u * Math.abs(B.u) + dt * 0.04 * B.u;
+  }
+}
+/** lano medzi hráčom a vlečeným člnom (body v svete) alebo null */
+export function towLine(): [number[], number[]] | null {
+  const j = job.cur;
+  if (!j || j.phase !== 'tow' || !j.npc) return null;
+  const n = j.npc, f = [Math.sin(B.hdg), -Math.cos(B.hdg)], g = [Math.sin(n.hdg), -Math.cos(n.hdg)];
+  return [[B.x - f[0] * B.def.stern, 0.6, B.z - f[1] * B.def.stern], [n.x + g[0] * n.def.bow, 0.6, n.z + g[1] * n.def.bow]];
 }

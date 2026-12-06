@@ -113,7 +113,7 @@ export function windAt(x: number, z: number, out: WindPt = { dir: 0, spd: 0, gus
   // v nárazoch sa vietor mierne stáča, v závetrí je nestálejší
   const veer = (6 * Math.sin(c * 0.007 + s * 0.004 + G.gustY * 0.6) + 3 * g) * (1 + 1.5 * (1 - sh));
   out.dir = G.windDirBase + windShift(G.simT) + veer;
-  out.spd = G.windBase * sh * (1 + 0.3 * g);
+  out.spd = G.windBase * sh * (1 + G.gustK * g);
   out.gust = g;
   out.shelter = sh;
   return out;

@@ -176,7 +176,7 @@ function sailing(b: Boat, dt: number): void {
     b.hr += Math.sign(b.boomA) * (P.dinghy ? 0.9 : 0.6 / Math.sqrt(mk));
   }
 
-  let Fx = (m.f + h.f) * kh, Fy = (m.s + h.s) * kh;
+  let Fx = (m.f + h.f) * kh * b.sailK, Fy = (m.s + h.s) * kh * b.sailK;
   const wq = 0.5 * 1.2 * AWS * AWS * P.windage; // odpor trupu a lanoví vo vetre
   Fx += wq * awd[0];
   Fy += wq * awd[1];
@@ -185,7 +185,7 @@ function sailing(b: Boat, dt: number): void {
   if (b.def.motor === 'aux') {
     const thrT = b.gear * clamp((b.rpm - RPM.aux[0]) / RPM.aux[1], 0, 1);
     b.thr += clamp(thrT - b.thr, -dt * 0.8, dt * 0.8);
-    Fx += b.thr * 360 * (b.thr < 0 ? 0.75 : 1);
+    Fx += b.thr * 360 * b.motorK * (b.thr < 0 ? 0.75 : 1);
   }
   b.u += ((Fx - R) / P.mass) * dt;
   const lk = P.lat / 2600;
@@ -302,7 +302,7 @@ export function fleetCollide(dt: number): void {
   };
   const rad = (b: Boat) => Math.max(b.def.beam, loa(b) / 4) + 0.15;
   for (const o of fleet) {
-    if (o === B || o.hidden) continue;
+    if (o === B || o.hidden || o.towed) continue;
     if (Math.abs(o.x - B.x) + Math.abs(o.z - B.z) > loa(o) + loa(B) + 4) continue;
     const ra = rad(B), ro = rad(o);
     let hit = false, nx = 0, nz = 0;
@@ -399,6 +399,13 @@ function move(b: Boat, f: number[], s: number[], dt: number): void {
 }
 
 /** hojdanie na vlnách: výška a sklon z hladiny pod provou, kormou a bokmi */
+/** loď bez vlastného pohybu (v núdzi, na lane): len hojdanie na vlnách */
+export function floatPhysics(b: Boat, dt: number): void {
+  const { f, s } = appWind(b);
+  b.depth = depthAt(b.x, b.z);
+  b.thr = 0; b.knock = 0; b.aground = 0;
+  waves(b, f, s, dt);
+}
 function waves(b: Boat, f: number[], s: number[], dt: number): void {
   const L = (b.def.bow + b.def.stern) * 0.42, Wd = b.def.beam;
   const hb = waveH(b.x + f[0] * L, b.z + f[1] * L), hs_ = waveH(b.x - f[0] * L, b.z - f[1] * L);
@@ -444,7 +451,7 @@ function motorboat(b: Boat, dt: number): void {
   const lv = b.lever;
   const thrT = lv < 0.1 ? -0.45 : lv < 0.28 ? 0 : (lv - 0.28) / 0.72;
   b.thr += clamp(thrT - b.thr, -dt * 1.5, dt * 1.2);
-  const T = b.thr * 4300 * (b.thr < 0 ? 0.6 : 1);
+  const T = b.thr * 4300 * b.motorK * (b.thr < 0 ? 0.6 : 1);
   const u = b.u;
   const hump = 1700 * Math.exp(-(((u - 5.6) / 2.3) ** 2));
   const R = 13.5 * u * Math.abs(u) + 70 * u + hump * Math.sign(u) + W.A * u * 40;

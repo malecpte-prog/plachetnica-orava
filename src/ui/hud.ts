@@ -2,11 +2,12 @@ import { clamp, wrapA } from '../core/math';
 import { B, G, KN } from '../game/state';
 import { BEAT, RUN, fmtT, reg, sdOf, standings } from '../game/regatta';
 import { BOARD_S, STOP_S, tour, tourTargetPos } from '../game/tour';
-import { CAR, flash, job, jobTarget } from '../game/career';
+import { CAR, alarm, flash, job, jobTarget, radio } from '../game/career';
+import { WX, clockText } from '../game/weather';
 import { RPM } from '../game/physics';
 import { WL } from '../world/data';
 import { drawMap, initChart } from './chart';
-import { TILLER, UI, steerKind } from './layout';
+import { TILLER, UI, mmRect, steerKind } from './layout';
 import { WHEEL_TURN } from './input';
 
 // Prístroje v kokpite, šoty, kormidlo, regata a minimapa – kreslené na 2D plátno nad 3D scénou.
@@ -23,6 +24,13 @@ function txt(t: string, x: number, y: number, sz: number, col: string, al: Canva
   c2.textAlign = al;
   c2.textBaseline = 'middle';
   c2.fillText(t, x, y);
+}
+/** text v strede hore: písmo sa zmenší, aby sa zmestil medzi okraj a mapu */
+function fitTxt(t: string, y: number, sz: number, col: string, wt = 700) {
+  const maxW = UI.W - 2 * (mmRect().w + 20);
+  c2.font = wt + ' ' + sz + 'px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+  const w = c2.measureText(t).width;
+  txt(t, UI.W / 2, y, w > maxW ? Math.max(10, Math.floor((sz * maxW) / w)) : sz, col, 'center', wt);
 }
 function dialBg(x: number, y: number, r: number) {
   c2.beginPath();
@@ -41,7 +49,7 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
   const { W, H, dprO } = UI;
   c2.setTransform(dprO, 0, 0, dprO, 0, 0);
   c2.clearRect(0, 0, W, H);
-  if (G.state === 'title') { minimap(); return; }
+  if (G.state === 'title') { minimap(); clock(); return; }
   const y0 = H - UI.panelH, d = UI.d, r = d / 2, cy = y0 + UI.panelH / 2;
   const g = c2.createLinearGradient(0, y0, 0, H);
   g.addColorStop(0, 'rgba(10,16,20,0)');
@@ -303,6 +311,7 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
   if (B.headsail === 'spi' && B.def.sails && B.change === 0 && Math.abs(B.AW.a) < 1.1 && Math.floor(G.simT * 3) % 2)
     txt((B.type === 'tp52' ? 'Genaker' : 'Spinaker') + ' kolabuje – odpadni z vetra', W / 2, y0 - 16, 14, '#ffb0a0', 'center', 700);
   minimap();
+  clock();
 }
 
 /**
@@ -550,15 +559,31 @@ function tourHud(project: (p: number[]) => [number, number] | null, W: number): 
     }
   }
 }
+/** hodiny a počasie v rohu mapy */
+function clock(): void {
+  if (UI.mapBig) return;
+  const mm = mmRect(), t = clockText() + (WX.next === 'storm' ? ' · blíži sa búrka' : '');
+  c2.font = '700 11px system-ui,sans-serif';
+  c2.lineWidth = 3;
+  c2.strokeStyle = 'rgba(0,0,0,.75)';
+  c2.textAlign = 'left';
+  c2.textBaseline = 'middle';
+  c2.strokeText(t, mm.x + 6, mm.y + 11);
+  c2.fillStyle = WX.cur === 'storm' || WX.next === 'storm' ? '#ffb0a0' : '#fff';
+  c2.fillText(t, mm.x + 6, mm.y + 11);
+}
 /** kariéra: peniaze a reputácia, zmena peňazí, aktuálna úloha a jej cieľ */
 function careerHud(project: (p: number[]) => [number, number] | null, W: number): void {
   txt(CAR.money + ' €  ·  ★ ' + CAR.rep, W / 2, reg.on ? 92 : 74, 14, '#ffe48a', 'center', 800);
   if (flash.t > 0) txt(flash.text, W / 2, reg.on ? 110 : 116, 14, flash.good ? '#7dff9a' : '#ff8a78', 'center', 800);
+  if (alarm.on && Math.floor(G.simT * 3) % 3) txt('PLYTČINA · hĺbka ' + alarm.depth.toFixed(1) + ' m', W / 2, 136, 16, '#ff5a46', 'center', 800);
+  if (radio.t > 0 && !job.cur) txt('📻 Volanie o pomoc · ' + Math.ceil(radio.t) + ' s', W / 2, 96, 15, '#ffb0a0', 'center', 800);
   const j = job.cur, tg = jobTarget();
   if (!j || !tg) return;
+  if (j.kind === 'rescue' && j.phase === 'help') txt((j.sub === 'fuel' ? 'Uväzujú lano… ' : 'Staviate loď… ') + Math.max(0, Math.ceil((j.sub === 'fuel' ? 4 : 6) - (j.hold ?? 0))) + ' s', W / 2, 136, 15, '#7dff9a', 'center', 800);
   const dd = Math.hypot(tg.x - B.x, tg.z - B.z), dist = dd > 1000 ? (dd / 1000).toFixed(1) + ' km' : Math.round(dd) + ' m';
   const tl = j.limit ? fmtT(Math.max(0, j.limit - j.t)) + (j.t > j.limit ? ' (neskoro)' : '') : fmtT(j.t);
-  txt(j.title + ' · ' + tl + '  ·  ' + (tg.buoy ? 'k bóji' : 'do: ' + tg.name) + ' ' + dist, W / 2, 96, 16, j.limit && j.t > j.limit ? '#ffb0a0' : '#fff', 'center', 700);
+  fitTxt(j.title + ' · ' + tl + '  ·  ' + (tg.buoy ? 'k bóji' : 'do: ' + tg.name) + ' ' + dist, 96, 16, j.limit && j.t > j.limit ? '#ffb0a0' : '#fff');
   const pp = project([tg.x, WL + (tg.buoy ? 4 : 6), tg.z]);
   if (pp && pp[1] < UI.H - UI.panelH) {
     c2.strokeStyle = tg.buoy ? '#ff9a3a' : '#ffd23f';

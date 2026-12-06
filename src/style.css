@@ -37,4 +37,4 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .btn.mb.job.off i{color:#a9bac2}
 .btn.mb.job.cancel{border-color:#ff8a78}
 .btn.mb.job.closej{align-items:center;padding-right:12px;border-color:rgba(255,255,255,.35)}
-@media (max-height:450px){#jobPanel{max-height:94vh;padding:8px;gap:4px}#jobPanel .btn.mb.job{flex:0 0 auto}.btn.mb.job span{display:block}#menu .btn.mb.carnew{flex:0 0 auto}}
+@media (max-height:450px){#jobPanel{max-height:94vh;padding:8px;gap:4px}#jobPanel .btn.mb.job{flex:0 0 auto}.btn.mb.job span{display:block}#menu .btn.mb.carnew{flex:0 0 auto}#menu .btn.mb.quality{flex:0 1 auto;min-height:30px}#menu .setrow{flex-basis:100%;height:0}}

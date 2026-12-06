@@ -3,7 +3,7 @@ import { B, G, fleet } from '../game/state';
 import { reg } from '../game/regatta';
 import { HARBORS, PIERS } from '../game/harbors';
 import { tour, tourTargetPos } from '../game/tour';
-import { jobTarget } from '../game/career';
+import { CAR, bonusHarbor, hasLic, job, jobTarget, radio } from '../game/career';
 import { windAt, type WindPt } from '../game/wind';
 import { DP, GX0, GZ0, MK, MS, MX, MZ, PLACES, depthAt, maskAt } from '../world/data';
 import { LX0, LX1, LZ0, LZ1, UI, mmRect } from './layout';
@@ -221,7 +221,37 @@ export function drawMap(c2: CanvasRenderingContext2D): void {
       c2.fillText(hb.name, x + 9, y);
     }
   }
-  // výhliadková plavba: cieľ (žltý kruh) a čiara od lode
+  // kariéra: značky aktivít pri prístavoch (Ú úlohy, L lodenica, Š škola, ★ lepšia ponuka) a miesto volania o pomoc
+  if (G.mode === 'career') {
+    const badge = (x: number, y: number, t: string, col: string) => {
+      const r = big ? 8 : 6;
+      c2.fillStyle = col;
+      c2.beginPath(); c2.arc(x, y, r, 0, 7); c2.fill();
+      c2.lineWidth = 1.5; c2.strokeStyle = 'rgba(0,0,0,.7)'; c2.stroke();
+      c2.fillStyle = '#10181c';
+      c2.font = '800 ' + (big ? 10 : 8) + 'px system-ui,sans-serif';
+      c2.textAlign = 'center'; c2.textBaseline = 'middle';
+      c2.fillText(t, x, y + 0.5);
+    };
+    HARBORS.forEach((hb, i) => {
+      const x = sx(hb.x), y = sy(hb.z) - (big ? 16 : 11);
+      if (x < R.x - 20 || x > R.x + R.w + 20 || y < R.y - 10 || y > R.y + R.h + 10) return;
+      const tags: [string, string][] = [];
+      if (hasLic('vodca') || i === 0) tags.push(['Ú', '#ffd23f']);
+      if (i === 0) tags.push(['L', '#7dd3ff']);
+      if (i === 0 && CAR.lessons < 3) tags.push(['Š', '#7dff9a']);
+      if (i === bonusHarbor() && hasLic('vodca')) tags.push(['★', '#ffb347']);
+      const st = big ? 18 : 13;
+      tags.forEach(([t, c], j) => badge(x + (j - (tags.length - 1) / 2) * st, y, t, c));
+    });
+    if (radio.t > 0 && !job.cur) {
+      const x = sx(radio.x), y = sy(radio.z), pr = (big ? 10 : 7) + 3 * Math.sin(G.simT * 6);
+      c2.strokeStyle = '#ff5a46'; c2.lineWidth = 3;
+      c2.beginPath(); c2.arc(x, y, pr, 0, 7); c2.stroke();
+    }
+    c2.textAlign = 'left'; c2.textBaseline = 'middle';
+  }
+  // výhliadková plavba / úloha: cieľ (žltý kruh) a čiara od lode
   const jt = jobTarget();
   if (tour.on || jt) {
     const tg = jt ?? tourTargetPos();
