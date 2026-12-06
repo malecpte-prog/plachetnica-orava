@@ -45,6 +45,7 @@ export function makeBoat(type: BoatType, x: number, z: number, hdg: number) {
     boomA: 0, headA: 0, spiA: 0,
     pitch: 0, bob: 0, rollW: 0, // pohyb na vlnách
     trim: 0, lift: 0, // motorový čln: zdvihnutie provy a vynorenie pri kĺzaní
+    ptrim: 0.3, fuel: 40, porpWarn: false, // motorový čln: trim motora 0 (sklopený) … 1 (vyklopený), palivo [l]
     headsail: 'jib' as Headsail,
     hoist: 1,
     change: 0, // odpočítavanie výmeny kosatka ⇄ spinaker

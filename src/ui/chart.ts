@@ -9,6 +9,8 @@ import { DP, GX0, GZ0, MK, MS, MX, MZ, PLACES, depthAt, maskAt } from '../world/
 import { LX0, LX1, LZ0, LZ1, UI, mmRect } from './layout';
 import { say } from './messages';
 import orthoUrl from '../assets/terrain/orto.webp';
+import { BRIDGE } from '../game/bridge';
+import { RADAR, RANGES, drawRadar, radarActive } from './radar';
 
 /*
  * Mapa v štýle námornej mapy: súš z ortofota (zosvetlená), voda podľa hĺbky v pásmach
@@ -114,14 +116,18 @@ export function panBig(dx: number, dy: number): void {
 export function mapButtons(): [string, number, number, number][] {
   const R = mmRect(), s = UI.mapBig ? 40 : 26, m = 4;
   if (UI.mapBig) return [['x', R.x + R.w - s - m, R.y + m, s], ['+', R.x + R.w - s - m, R.y + s + m * 3, s], ['-', R.x + R.w - s - m, R.y + 2 * s + m * 4, s], ['b', R.x + R.w - s - m, R.y + 3 * s + m * 5, s]];
-  return [['+', R.x + m, R.y + R.h - s - m, s], ['-', R.x + s + m * 2, R.y + R.h - s - m, s]];
+  const small: [string, number, number, number][] = [['+', R.x + m, R.y + R.h - s - m, s], ['-', R.x + s + m * 2, R.y + R.h - s - m, s]];
+  if (B.type === 'orava' && G.state !== 'title') small.push(['r', R.x + 2 * s + m * 3, R.y + R.h - s - m, s]); // radar ⇄ mapa
+  return small;
 }
 /** ťuknutie na tlačidlo mapy; true = vybavené */
 export function mapButton(x: number, y: number): boolean {
   for (const [id, bx, by, s] of mapButtons()) {
     if (x < bx - 4 || x > bx + s + 4 || y < by - 4 || y > by + s + 4) continue;
     const R = mmRect();
-    if (id === 'x') UI.mapBig = false;
+    if (id === 'r') RADAR.on = !RADAR.on;
+    else if (radarActive(UI.mapBig) && (id === '+' || id === '-')) RADAR.ri = clamp(RADAR.ri + (id === '+' ? -1 : 1), 0, RANGES.length - 1);
+    else if (id === 'x') UI.mapBig = false;
     else if (id === 'b') MAP.big = { cx: B.x, cz: B.z, w: MAP.big.w };
     else if (UI.mapBig) zoomBigAt(R.x + R.w / 2, R.y + R.h / 2, id === '+' ? 0.5 : 2);
     else MAP.zi = clamp(MAP.zi + (id === '+' ? 1 : -1), 0, ZOOMS.length - 1);
@@ -136,6 +142,14 @@ const wpt: WindPt = { dir: 0, spd: 0, gust: 0, shelter: 1 };
 export function drawMap(c2: CanvasRenderingContext2D): void {
   const { R, x0, z0, w, h } = view(), k = R.w / w, big = UI.mapBig;
   const sx = (x: number) => R.x + (x - x0) * k, sy = (z: number) => R.y + (z - z0) * k;
+  if (radarActive(big)) {
+    drawRadar(c2, R);
+    mapBtns(c2);
+    c2.strokeStyle = 'rgba(255,255,255,.75)';
+    c2.lineWidth = 1.5;
+    c2.strokeRect(R.x, R.y, R.w, R.h);
+    return;
+  }
   c2.save();
   c2.beginPath();
   c2.rect(R.x, R.y, R.w, R.h);
@@ -204,6 +218,10 @@ export function drawMap(c2: CanvasRenderingContext2D): void {
     c2.lineWidth = Math.max(1.5, p.w * k);
     c2.beginPath(); c2.moveTo(sx(p.a[0]), sy(p.a[1])); c2.lineTo(sx(p.b[0]), sy(p.b[1])); c2.stroke();
   }
+  // most v Námestove
+  c2.strokeStyle = '#5a5a5a';
+  c2.lineWidth = Math.max(2, BRIDGE.w * k);
+  c2.beginPath(); c2.moveTo(sx(BRIDGE.a[0]), sy(BRIDGE.a[1])); c2.lineTo(sx(BRIDGE.b[0]), sy(BRIDGE.b[1])); c2.stroke();
   c2.textAlign = 'left';
   c2.textBaseline = 'middle';
   for (const hb of HARBORS) {
@@ -385,19 +403,7 @@ export function drawMap(c2: CanvasRenderingContext2D): void {
   c2.moveTo(-4, 4); c2.lineTo(0, 10); c2.lineTo(4, 4);
   c2.stroke();
   c2.restore();
-  // tlačidlá
-  for (const [id, bx, by, s] of mapButtons()) {
-    c2.fillStyle = 'rgba(8,14,18,.75)';
-    c2.fillRect(bx, by, s, s);
-    c2.strokeStyle = 'rgba(255,255,255,.6)';
-    c2.lineWidth = 1;
-    c2.strokeRect(bx + 0.5, by + 0.5, s - 1, s - 1);
-    c2.fillStyle = '#fff';
-    c2.textAlign = 'center';
-    c2.textBaseline = 'middle';
-    c2.font = '700 ' + Math.round(s * (id === 'b' ? 0.42 : 0.6)) + 'px system-ui,sans-serif';
-    c2.fillText(id === 'x' ? '✕' : id === '-' ? '−' : id === 'b' ? '⌖' : '+', bx + s / 2, by + s / 2 + 1);
-  }
+  mapBtns(c2);
   if (big) {
     c2.font = '500 11px system-ui,sans-serif';
     c2.fillStyle = 'rgba(20,30,40,.85)';
@@ -423,4 +429,20 @@ export function mapTap(px: number, py: number): void {
   if (!UI.mapBig || G.state === 'title') return;
   const { R, x0, z0, w } = view(), k = R.w / w;
   setManual(x0 + (px - R.x) / k, z0 + (py - R.y) / k, 16 / k);
+}
+
+/** tlačidlá mapy (+, −, zavrieť, na loď, radar) */
+function mapBtns(c2: CanvasRenderingContext2D): void {
+  for (const [id, bx, by, s] of mapButtons()) {
+    c2.fillStyle = 'rgba(8,14,18,.75)';
+    c2.fillRect(bx, by, s, s);
+    c2.strokeStyle = 'rgba(255,255,255,.6)';
+    c2.lineWidth = 1;
+    c2.strokeRect(bx + 0.5, by + 0.5, s - 1, s - 1);
+    c2.fillStyle = '#fff';
+    c2.textAlign = 'center';
+    c2.textBaseline = 'middle';
+    c2.font = '700 ' + Math.round(s * (id === 'b' || id === 'r' ? 0.5 : 0.6)) + 'px system-ui,sans-serif';
+    c2.fillText(id === 'x' ? '✕' : id === '-' ? '−' : id === 'b' ? '⌖' : id === 'r' ? (radarActive(UI.mapBig) ? '🗺' : '📡') : '+', bx + s / 2, by + s / 2 + 1);
+  }
 }

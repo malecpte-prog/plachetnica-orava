@@ -15,6 +15,7 @@ import { say, titleMsg } from './messages';
 import { findBerth } from '../game/harbors';
 import { cancelTour, canStartTour, startTour, tour, tourDocking, tourHoldsBoat } from '../game/tour';
 import { mapButton, mapTap, openBig, panBig, zoomBigAt, zoomSmall } from './chart';
+import { fuelHelp } from '../game/fuel';
 import { acceptRadio, radio, CAR, KAPITAN, LIC_NAME, PRICE, canUse, cancelJob, careerEnter, careerNew, careerSave, careerStatus, hasLic, hasSave, job, jobsHere, offers, owns, setCareerStarters, shop } from '../game/career';
 import { HARBORS, harborOf } from '../game/harbors';
 import { eggRestore } from '../game/egg';
@@ -67,6 +68,7 @@ function setSheet(s: Slider, y: number) {
   if (s.k === 'sheet') { if (B.mainOn) B.main = v; else B.head = v; }
   else if (s.k === 'main') B.main = v;
   else if (s.k === 'head') B.head = v;
+  else if (s.k === 'ptrim') { B.ptrim = v; return; }
   else if (s.k === 'gear') { const g = v > 0.67 ? 1 : v < 0.33 ? -1 : 0; if (g !== B.gear) setGear(g); return; }
   else { B.lever = v; return; }
   if (G.autoTrim) {
@@ -80,12 +82,12 @@ function startTap() {
 
 const HELP: Record<string, string> = {
   yacht: 'Plachetnica 8 m\nStojíš pri móle. „Odraziť“ (H) odviaže loď. Pláva sa buď na motor, alebo pod plachtami – podľa toho sa zmení ovládanie.\nMotor: pravý okraj páka SMER (V / N / S, E/Q) a VÝKON (W/S). „Plachty ↑“ (L) ide len v neutráli – potom motor stojí a vpravo je jeden ovládač ŠOTY (druhú plachtu dolaďuje posádka). „Hlavná ↓“ / „Kosatka ↓“ stiahne jednu plachtu.\nVietor fúka od západu.',
-  runabout: 'Motorový čln\nStojíš pri móle. „Odraziť“ (H) odviaže čln.\nĽavý palec: volant (drží polohu). Pravý okraj: páka plynu – hore vpred, celkom dole spätný chod, N = neutrál (W/S).\nAž pri vyššom plyne sa čln dostane do kĺzania.',
+  runabout: 'Motorový čln\nStojíš pri móle. „Odraziť“ (H) odviaže čln.\nĽavý palec: volant (drží polohu). Pravý okraj: páka plynu – hore vpred, celkom dole spätný chod, N = neutrál (W/S).\nAž pri vyššom plyne sa čln dostane do kĺzania.\nVedľa plynu páka TRIM motora (E/Q): pri rozbehu dolu, v kĺzaní do zeleného pásma. Palivo natankuješ po priviazaní v prístave.',
   dinghy: 'Okruhová jednoplachetnica\n„Odraziť“ (H) od mola a vytiahni plachtu (L). Vľavo dole kormidelná páka – ťahaj ju prstom (páka doľava = loď doprava).\nPravý okraj: HLAVNÁ šota a VYSEDÁVANIE – čím vyššie, tým viac sa kormidelník vykloní cez bok.\nUdržuj loď rovno: pri náraze vetra povoľ šotu alebo viac vysedávaj. Prevrátenú loď postavíš tlačidlom „Vzpriamiť“ (V).',
   cabin: 'Malá kajutová plachetnica 6 m\n„Odraziť“ (H) od mola a vytiahni plachty (L). Motor nemá – z prístavu vyplávaš pod plachtami.\nĽavý palec: kormidelná páka (páka doľava = loď doprava). Pravý okraj: ŠOTY – druhú plachtu dolaďuje posádka.',
   santamaria: 'Santa María – karaka Krištofa Kolumba (1492)\nZdvihni kotvu (K) a vytiahni plachty (L). Ráhnové plachty neostria proti vetru – plávaj zboku a po vetre.\nPravý okraj: ŠOTY (ráhna sa natáčajú samé), ľavý palec kormidlo. Je ťažká a otáča sa pomaly.',
   veslica: 'Veslica\nPravý okraj: páka VESLÁ – hore vpred, stred stoj, dole späť (W/S). Ľavý palec: kormidlo (veslár zaberie viac jedným veslom).',
-  orava: 'MP Orava – výletná loď 26 m, jeden motor\nStojí priviazaná v Prístave č. 1. Tlačidlo „Výhliadková plavba“ (v menu aj na lište) spustí okruh na Slanický ostrov a späť.\n„Odraziť“ (H) odviaže loď. Pravý okraj: páka SMERU (prevodovka VPRED / N / SPÄŤ, E/Q) a páka VÝKONU (W/S). Prerádzaj len pri malom výkone. Ľavý palec: kormidlo.\nLoď je ťažká – rozbieha sa a zastavuje pomaly. Pristávanie: pod 1 uzol bokom k mólu a „Priraziť“ (H).',
+  orava: 'MP Orava – výletná loď 26 m, jeden motor\nStojí priviazaná v Prístave č. 1. Tlačidlo „Výhliadková plavba“ (v menu aj na lište) spustí okruh na Slanický ostrov a späť.\n„Odraziť“ (H) odviaže loď. Pravý okraj: páka SMERU (prevodovka VPRED / N / SPÄŤ, E/Q) a páka VÝKONU (W/S). Prerádzaj len pri malom výkone. Ľavý palec: kormidlo.\nLoď je ťažká – rozbieha sa a zastavuje pomaly. Pristávanie: pod 1 uzol bokom k mólu a „Priraziť“ (H).\nV rohu namiesto mapy je radar (📡 / 🗺 prepína, + / − dosah).',
   tp52: 'TP52 – pretekárska plachetnica 15,85 m\nZdvihni kotvu (K) a vytiahni plachty (L). Motor nemá.\nKosatka ⇄ genaker (medzerník) – genaker len s vetrom zboku a zozadu. Je rýchla, ale otáča sa pomalšie.\nPonor 3,3 m – pozor na plytčiny pri brehu.',
 };
 /** výber lode v úvodnom menu: voľná plavba = nastúpi na loď na kotvisku, regata = loď na štarte */
@@ -673,7 +675,7 @@ export function refreshButtons() {
   const d = B.def, swap = G.state !== 'title' && !!swapTarget();
   const mo = G.state !== 'title' ? moorState() : '';
   const jh = jobsHere();
-  const key = [d.type, B.anchored, swap, mo, canStartTour(), tour.on, B.sailsUp, B.mainOn, B.headOn, B.headsail, G.state, reg.on, B.capsized, B.righting, jh, !!job.cur, radio.t > 0, reg.done, reg.over].join();
+  const key = [d.type, B.fuel <= 1, B.anchored, swap, mo, canStartTour(), tour.on, B.sailsUp, B.mainOn, B.headOn, B.headsail, G.state, reg.on, B.capsized, B.righting, jh, !!job.cur, radio.t > 0, reg.done, reg.over].join();
   if (key === lastBtn) return;
   lastBtn = key;
   layout(); // ovládače sa menia podľa režimu (plachty / motor)
@@ -692,6 +694,7 @@ export function refreshButtons() {
   $('headSail').textContent = (B.headsail === 'spi' ? spiName(d.type).replace(/^./, (c) => c.toUpperCase()) : 'Kosatka') + (B.headOn ? ' ↓' : ' ↑');
   show('motor', false);
   show('horn', play && (d.type === 'orava' || d.type === 'runabout'));
+  show('fuel', play && d.type === 'runabout' && B.fuel <= 1);
   show('menuBtn', play);
   show('anchor', play && !B.moor && !race);
   show('skipRace', play && race && reg.on && reg.done && !reg.over);
@@ -979,6 +982,7 @@ export function initInput(ov: HTMLCanvasElement): void {
     return true;
   }, () => startTour());
   btn('horn', () => { startTap(); sirena(); });
+  btn('fuel', () => { fuelHelp(); refreshButtons(); });
   btn('cam', () => cycleCam());
   btn('wind', () => cycleWind());
   btn('menuBtn', () => backToMenu());
@@ -993,6 +997,9 @@ export function keyControls(dt: number): void {
   if (B.def.motor === 'main' || B.type === 'veslica') {
     if (keys.KeyW || keys.ArrowUp) B.lever = Math.min(1, B.lever + dt * 0.4);
     if (keys.KeyS || keys.ArrowDown) B.lever = Math.max(0, B.lever - dt * 0.4);
+    // trim motora: E vyklopiť, Q sklopiť
+    if (keys.KeyE) B.ptrim = Math.min(1, B.ptrim + dt * 0.35);
+    if (keys.KeyQ) B.ptrim = Math.max(0, B.ptrim - dt * 0.35);
     return;
   }
   if (B.def.motor === 'aux' && !B.sailsUp) {

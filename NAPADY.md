@@ -9,9 +9,9 @@ prejsť a pripomenúť tie, ktoré sa k fáze hodia. Hotové body sa presúvajú
 Každá loď má vlastné ovládanie a prístroje podľa pohonu, plachiet a vybavenia:
 - **Plachetnica 8 m:** koleso kormidla, šoty hlavnej a kosatky/spinakra, pomocný motor (páka); prístroje rýchlosť, vietor, hĺbka, kompas, náklon.
 - **Kajutová 6 m a jednoplachetnica:** ~~kormidelná páka (tiller)~~ hotové; jednoplachetnica navyše mečová doska.
-- **TP52:** ~~regatové prístroje~~ hotové; ešte rýchlosť proti poláre (cieľová rýchlosť).
-- **Motorový čln:** ~~volant, otáčkomer~~ hotové; ešte trim motora (kĺzanie), palivo.
-- **MP Orava:** jeden motor (zachovať). ~~páka výkonu + páka smeru (prevodovka), otáčkomer, uhol kormidla~~ hotové; ešte radar/mapa v kormidlovni.
+- **TP52:** ~~regatové prístroje, cieľová rýchlosť podľa poláry~~ hotové.
+- **Motorový čln:** ~~volant, otáčkomer, trim motora, palivo~~ hotové.
+- **MP Orava:** jeden motor (zachovať). ~~páka výkonu + páka smeru (prevodovka), otáčkomer, uhol kormidla, radar~~ hotové.
 Riešenie: rozloženie ovládania a prístrojov ako konfigurácia pre každý typ lode (HUD + dotykové ovládanie + klávesy).
 
 ### Pirátska loď – easter egg (návrh používateľa)
@@ -81,6 +81,7 @@ Ekonomika (peniaze) je **len v kariére**.
 - Počasie a denná doba, nastavenia kvality, ukladanie rekordov.
 
 ## Hotovo
+- (0.1.35) Prístroje podľa lode: **TP52** – cieľová rýchlosť podľa poláry (vypočítaná z fyziky hry pre uhol a silu vetra, so spinakrom/genakrom zvlášť) ako zelený trojuholník na rýchlomere a „polára 11.2 kn · 96 %“. **Motorový čln** – páka TRIM motora (E/Q): sklopený pomáha do kĺzania, v kĺzaní optimum podľa rýchlosti (zelené pásmo, rada „trim ↑/↓/✓“), priveľa hore = delfínovanie; **palivo** 40 l, spotreba podľa plynu, tankovanie po priviazaní (kariéra 1,8 €/l), pri prázdnej nádrži „⛽ Pomoc“ (10 l, kariéra 60 €). **MP Orava** – radar namiesto minimapy (lúč, brehy, lode, bóje, móla, most; dosah 250 m–4 km). Most je aj na mape.
 - (0.1.34) Most v Námestove: poloha podľa ortofota, výška podľa DMR (cesta ~450 m po zalesnenom násype, potom most ~300 m nad pôvodným korytom Oravy), 9 polí na pilieroch, nosníky, vozovka s chodníkmi, zábradlie, lampy. Piliere sú prekážky; podjazdná výška ~6–7 m – plachetnice so stožiarom a MP Orava pod mostom neprejdú (hra upozorní), motorový čln a veslica áno. Rozpätie polí je odhad (projekt mosta nie je dostupný).
 - (0.1.33) Nový kormidelník jednoplachetnice: tvarované telo s plávacou vestou, tričko, ruky (šota a predĺženie páky), hlava so šiltovkou a okuliarmi; nohy zostávajú v lodi pod popruhom a pri vysedávaní sa nakláňa len trup. Nové stromy: smreky s ovisnutými poschodiami vetiev, borovice (vysoký kmeň, koruna z chumáčov), listnáče s korunou zo zhlukov; zaoblené tieňovanie; blízke a ďaleké modely sa už neprekrývajú. Inštalátor pre Windows: slovenské popisy políčok (odkaz na ploche, odstránenie dát hry pri odinštalovaní) – predtým boli prázdne.
 - (0.1.32) Návod s obrázkami (hlavné menu a pauza → 📖 Návod): prístroje s očíslovaným popisom, plachtenie (kurzy voči vetru, obrat, prehodenie), preteky (štart, trate, layline, prednosť), šampionát, kariéra (postup, značky na mape), ovládanie. Layline aj v mape; v pauze voľba „Layline: na vode aj v mape / na vode / v mape / vypnuté“. Šampionát: Oravský pohár (3 regaty) alebo Majstrovstvá Oravy (5 regát) na pevných tratiach, rovnakí súperi, vietor podľa rozpisu, body za poradie (najmenej vyhráva), priebežná a celková tabuľka, uložený priebeh (pokračovať neskôr).
