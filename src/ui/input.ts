@@ -1,5 +1,6 @@
 import { clamp } from '../core/math';
-import { B, G, WINDS, WNAME } from '../game/state';
+import { B, G, WINDS, WNAME, dropAnchor, fleet, setActive, type Boat } from '../game/state';
+import { DEFS, MENU, type BoatType } from '../game/boats';
 import { cancelRegatta, reg, startRegatta } from '../game/regatta';
 import { audioInit, beep, setMuted } from './audio';
 import { $ } from './dom';
@@ -12,7 +13,7 @@ const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 function wheelGrab(x: number, y: number) {
   const w = UI.wheel, now = performance.now();
   // dvojité ťuknutie na koleso = kormidlo na stred
-  if (Math.hypot(x - w.x, y - w.y) < w.r * 1.2 && now - w.tapT < 320) { G.rudTarget = 0; say('Kormidlo na stred', 1); }
+  if (Math.hypot(x - w.x, y - w.y) < w.r * 1.2 && now - w.tapT < 320) { B.rudTarget = 0; say('Kormidlo na stred', 1); }
   w.tapT = now;
   w.last = Math.atan2(y - w.y, x - w.x);
 }
@@ -20,7 +21,7 @@ function wheelDrag(x: number, y: number) {
   const w = UI.wheel;
   if (Math.hypot(x - w.x, y - w.y) < w.r * 0.18) return; // príliš blízko stredu – uhol je nepresný
   const a = Math.atan2(y - w.y, x - w.x);
-  G.rudTarget = clamp(G.rudTarget + wrapPi(a - w.last) / WHEEL_TURN, -1, 1);
+  B.rudTarget = clamp(B.rudTarget + wrapPi(a - w.last) / WHEEL_TURN, -1, 1);
   w.last = a;
 }
 const nearWheel = (x: number, y: number) => Math.hypot(x - UI.wheel.x, y - UI.wheel.y) < UI.wheel.r * 1.5;
@@ -36,7 +37,8 @@ function sheetAt(x: number, y: number): Slider | null {
 function setSheet(s: Slider, y: number) {
   const v = clamp((s.y1 - y) / (s.y1 - s.y0), 0, 1);
   if (s.k === 'main') B.main = v;
-  else B.head = v;
+  else if (s.k === 'head') B.head = v;
+  else { B.lever = v; return; }
   if (G.autoTrim) {
     G.autoTrim = false;
     $('trim').textContent = 'Trim: ručne';
@@ -44,12 +46,95 @@ function setSheet(s: Slider, y: number) {
 }
 function startTap() {
   audioInit();
-  if (G.state === 'title') {
-    G.state = 'sail';
-    G.st = 0;
-    say('Vietor fúka od západu. Odpadni z vetra a nastav šoty podľa indikátorov trimu.', 5);
-    fsAuto = true;
+}
+
+const HELP: Record<string, string> = {
+  yacht: 'Plachetnica 8 m\nStojíš na kotve. „Kotva ↑“ (K) ju zdvihne, „Plachty ↑“ (L) vytiahne plachty, alebo choď na motor (E/Q).\nĽavý palec: koleso kormidla. Pravý okraj: šoty – hore povoľ, dole pritiahni.\nVietor fúka od západu.',
+  runabout: 'Motorový čln\nStojíš na kotve. „Kotva ↑“ (K) ju zdvihne.\nĽavý palec: volant (drží polohu). Pravý okraj: páka plynu – hore vpred, celkom dole spätný chod, N = neutrál (W/S).\nAž pri vyššom plyne sa čln dostane do kĺzania.',
+};
+/** výber lode v úvodnom menu: hráč nastúpi na loď daného typu na kotvisku */
+export function chooseBoat(t: BoatType) {
+  audioInit();
+  const b = fleet.find((x) => x.type === t);
+  if (!b || G.state !== 'title') return;
+  setActive(b);
+  G.state = 'sail';
+  G.st = 0;
+  $('menu').style.display = 'none';
+  say(HELP[t] ?? DEFS[t].name, 9, true);
+  fsAuto = true;
+}
+function buildMenu() {
+  const m = $('menu');
+  for (const t of MENU) {
+    const d = DEFS[t], el = document.createElement('button');
+    el.className = 'btn mb' + (d.ready ? '' : ' off');
+    el.innerHTML = '<b></b><span></span>';
+    el.querySelector('b')!.textContent = d.name;
+    el.querySelector('span')!.textContent = d.ready ? d.info : 'pripravujeme';
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (d.ready) chooseBoat(t);
+      else say(d.name + ' – ' + d.info, 3);
+    });
+    m.appendChild(el);
   }
+}
+
+/** najbližšia iná loď (na kotve) v dosahu prestúpenia */
+function swapTarget(): Boat | null {
+  if (!B.anchored || Math.abs(B.u) > 0.8) return null;
+  let best: Boat | null = null, bd = 45;
+  for (const b of fleet) {
+    if (b === B || !b.anchored) continue;
+    const d = Math.hypot(b.x - B.x, b.z - B.z);
+    if (d < bd) { bd = d; best = b; }
+  }
+  return best;
+}
+export function toggleAnchor() {
+  if (G.state === 'title') return;
+  if (B.anchored) {
+    B.anchored = false;
+    B.u = B.v = 0;
+    beep(500, 0.1, 0.08);
+    say(B.def.sails ? 'Kotva je hore. Vytiahni plachty alebo naštartuj motor.' : 'Kotva je hore. Pridaj plyn.', 3);
+  } else {
+    if (Math.abs(B.u) > 1.1) { say('Príliš rýchlo – najprv spomaľ (pod 2 kn).', 2.5); return; }
+    dropAnchor(B);
+    beep(300, 0.15, 0.1);
+    say(B.def.sails ? 'Kotvíš. Posádka sťahuje plachty, motor stojí.' : 'Kotvíš. Motor ide na voľnobeh.', 3);
+  }
+  refreshButtons();
+}
+export function swapBoat() {
+  const t = swapTarget();
+  if (!t) { say('Prestúpiť sa dá len na kotve, blízko inej zakotvenej lode.', 3); return; }
+  setActive(t);
+  beep(650, 0.08, 0.08);
+  say('Prestúpil si na: ' + t.def.name + '.\n' + (HELP[t.type] ?? '').split('\n').slice(1, 3).join('\n'), 5);
+}
+
+/** tlačidlá podľa typu lode a situácie */
+let lastBtn = '';
+export function refreshButtons() {
+  const d = B.def, swap = G.state !== 'title' && !!swapTarget();
+  const key = [d.type, B.anchored, swap, B.sailsUp, B.motor, G.state].join();
+  if (key === lastBtn) return;
+  lastBtn = key;
+  const play = G.state !== 'title';
+  const show = (id: string, on: boolean) => { $(id).style.display = on ? '' : 'none'; };
+  show('sail', play && d.sails && d.type === 'yacht');
+  show('trim', play && d.sails);
+  show('down', play && d.sails);
+  show('motor', play && d.motor === 'aux');
+  show('reg', play);
+  show('anchor', play);
+  show('swap', swap);
+  $('anchor').textContent = B.anchored ? 'Kotva ↑' : 'Kotva ↓';
+  $('anchor').classList.toggle('hot', B.anchored);
+  $('down').textContent = B.sailsUp ? 'Plachty ↓' : 'Plachty ↑';
+  setMotor(B.motor);
 }
 function inMap(x: number, y: number, pad: number) {
   const mm = mmRect();
@@ -96,31 +181,36 @@ export function cycleCam() {
   say(['Kamera: za loďou', 'Kamera: z paluby', 'Kamera: zhora'][G.camMode], 1.5);
 }
 export function toggleSails() {
-  G.sailsUp = !G.sailsUp;
+  if (!B.def.sails) return;
+  if (B.anchored && !B.sailsUp) { say('Najprv zdvihni kotvu.', 2); return; }
+  B.sailsUp = !B.sailsUp;
   beep(600, 0.08, 0.08);
-  $('down').textContent = G.sailsUp ? 'Plachty ↓' : 'Plachty ↑';
-  say(G.sailsUp ? 'Posádka vyťahuje plachty…' : 'Posádka sťahuje plachty…', 2.5);
+  $('down').textContent = B.sailsUp ? 'Plachty ↓' : 'Plachty ↑';
+  say(B.sailsUp ? 'Posádka vyťahuje plachty…' : 'Posádka sťahuje plachty…', 2.5);
 }
 const MOTOR_TXT: Record<number, string> = { [-1]: 'Motor ▼', 0: 'Motor', 1: 'Motor ▲', 2: 'Motor ▲▲' };
 export function setMotor(m: number) {
-  G.motor = clamp(m, -1, 2);
-  $('motor').textContent = MOTOR_TXT[G.motor];
-  $('motor').classList.toggle('hot', G.motor !== 0);
+  if (B.def.motor !== 'aux') { B.motor = 0; return; }
+  if (B.anchored && m !== 0) { say('Najprv zdvihni kotvu.', 2); return; }
+  B.motor = clamp(m, -1, 2);
+  $('motor').textContent = MOTOR_TXT[B.motor];
+  $('motor').classList.toggle('hot', B.motor !== 0);
 }
 /** tlačidlo: vyp → pomaly → vpred → späť → vyp */
 export function cycleMotor() {
-  setMotor(G.motor === 0 ? 1 : G.motor === 1 ? 2 : G.motor === 2 ? -1 : 0);
-  beep(G.motor === 0 ? 300 : 420, 0.06, 0.06);
+  setMotor(B.motor === 0 ? 1 : B.motor === 1 ? 2 : B.motor === 2 ? -1 : 0);
+  beep(B.motor === 0 ? 300 : 420, 0.06, 0.06);
 }
 export function sailChange() {
-  if (G.change > 0) return;
-  if (!G.sailsUp) { say('Najprv vytiahni plachty.', 2); return; }
-  G.change = 8;
+  if (B.change > 0 || B.type !== 'yacht') return;
+  if (!B.sailsUp) { say('Najprv vytiahni plachty.', 2); return; }
+  B.change = 8;
   beep(700, 0.08, 0.08);
-  say(G.headsail === 'jib' ? 'Posádka spúšťa kosatku a ťahá spinaker…' : 'Posádka sťahuje spinaker a vytiahne kosatku…', 3);
+  say(B.headsail === 'jib' ? 'Posádka spúšťa kosatku a ťahá spinaker…' : 'Posádka sťahuje spinaker a vytiahne kosatku…', 3);
 }
 
 export function initInput(ov: HTMLCanvasElement): void {
+  buildMenu();
   let camDrag = { x: 0, y: 0 };
   const onBtn = (e: Event) => !!(e.target as HTMLElement).closest?.('.btn');
 
@@ -191,12 +281,19 @@ export function initInput(ov: HTMLCanvasElement): void {
     if (e.repeat) return;
     keys[e.code] = true;
     startTap();
+    if (G.state === 'title') {
+      if (e.code === 'Enter' || e.code === 'Digit1') chooseBoat('yacht');
+      if (e.code === 'Digit2') chooseBoat('runabout');
+      return;
+    }
+    if (e.code === 'KeyK') toggleAnchor();
+    if (e.code === 'KeyP') swapBoat();
     if (e.code === 'Space') { e.preventDefault(); sailChange(); }
     if (e.code === 'KeyT') toggleTrim();
     if (e.code === 'KeyL') toggleSails();
-    if (e.code === 'KeyE') setMotor(G.motor + 1);
-    if (e.code === 'KeyQ') setMotor(G.motor - 1);
-    if (e.code === 'KeyX') G.rudTarget = 0;
+    if (e.code === 'KeyE') setMotor(B.motor + 1);
+    if (e.code === 'KeyQ') setMotor(B.motor - 1);
+    if (e.code === 'KeyX') B.rudTarget = 0;
     if (e.code === 'KeyC') cycleCam();
     if (e.code === 'KeyM') toggleSnd();
     if (e.code === 'F11') { e.preventDefault(); if (isFS()) document.exitFullscreen?.(); else goFS(true); }
@@ -209,6 +306,8 @@ export function initInput(ov: HTMLCanvasElement): void {
   btn('sail', () => { startTap(); sailChange(); });
   btn('trim', () => { startTap(); toggleTrim(); });
   btn('down', () => { startTap(); toggleSails(); });
+  btn('anchor', () => { startTap(); toggleAnchor(); });
+  btn('swap', () => { startTap(); swapBoat(); });
   btn('motor', () => { startTap(); cycleMotor(); });
   btn('cam', () => cycleCam());
   btn('wind', () => {
@@ -221,8 +320,13 @@ export function initInput(ov: HTMLCanvasElement): void {
 
 /** klávesnica počas plavby: A/D (←/→) točia kolesom (drží polohu), X na stred, W/S hlavná, ↑/↓ predná plachta */
 export function keyControls(dt: number): void {
-  if (keys.KeyA || keys.ArrowLeft) G.rudTarget = Math.max(-1, G.rudTarget - dt * 0.9);
-  if (keys.KeyD || keys.ArrowRight) G.rudTarget = Math.min(1, G.rudTarget + dt * 0.9);
+  if (keys.KeyA || keys.ArrowLeft) B.rudTarget = Math.max(-1, B.rudTarget - dt * 0.9);
+  if (keys.KeyD || keys.ArrowRight) B.rudTarget = Math.min(1, B.rudTarget + dt * 0.9);
+  if (B.type === 'runabout') {
+    if (keys.KeyW || keys.ArrowUp) B.lever = Math.min(1, B.lever + dt * 0.4);
+    if (keys.KeyS || keys.ArrowDown) B.lever = Math.max(0, B.lever - dt * 0.4);
+    return;
+  }
   if (keys.KeyW) B.main = Math.min(1, B.main + dt * 0.35);
   if (keys.KeyS) B.main = Math.max(0, B.main - dt * 0.35);
   if (keys.ArrowUp) B.head = Math.min(1, B.head + dt * 0.35);

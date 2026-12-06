@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { LIGHT } from './core/materials';
 import { add, clamp, lerp, lookR, mv3, rot3, type M3, type V3 } from './core/math';
-import { physics } from './game/physics';
+import { anchorPhysics, physics } from './game/physics';
 import { regUpdate } from './game/regatta';
-import { B, G } from './game/state';
+import { B, G, KOTVISKO, dropAnchor, fleet, makeBoat, onBoatSwitch } from './game/state';
 import { W, gustAt, sigHeight } from './game/waves';
 import { createOceanFFT } from './ocean/fft';
 import { buildOcean } from './ocean/ocean';
@@ -13,10 +13,10 @@ import { BoatShadow } from './render/shadow';
 import { audioVisibility, soundUpd } from './ui/audio';
 import { $ } from './ui/dom';
 import { hud, initHud } from './ui/hud';
-import { initInput, keyControls } from './ui/input';
+import { initInput, keyControls, refreshButtons } from './ui/input';
 import { UI, layout } from './ui/layout';
 import { msgUpdate, say, titleMsg } from './ui/messages';
-import { buildBoat } from './world/boat';
+import { buildBoatView, buildBuoys, type BoatView } from './world/boat';
 import { WL, groundH, loadData } from './world/data';
 import { buildLandmarks } from './world/landmarks';
 import { buildSky } from './world/sky';
@@ -71,7 +71,19 @@ async function main() {
   W.comps = fft.components;
   W.A = sigHeight(W.comps) * 0.33;
   const ocean = buildOcean(scene, fft, foamMap, pipe);
-  const boat = buildBoat(scene);
+  // kotvisko: lode stoja provou proti vetru, prvá je tá, na ktorej hráč začína
+  const views: BoatView[] = [];
+  KOTVISKO.forEach((k, i) => {
+    const hdg = (G.TW.dir * Math.PI) / 180 + (i % 2 ? 0.15 : -0.1);
+    const b = i === 0 ? B : makeBoat(k.type, k.x, k.z, hdg);
+    b.x = k.x; b.z = k.z; b.hdg = hdg;
+    dropAnchor(b);
+    b.sailUp = 0;
+    fleet.push(b);
+    views.push(buildBoatView(scene, b));
+  });
+  const buoys = buildBuoys(scene);
+  const activeView = () => views.find((v) => v.boat === B)!;
   const shadow = new BoatShadow(MOBILE ? 1024 : 2048);
   initHud(ov);
   initInput(ov);
@@ -98,6 +110,7 @@ async function main() {
     layout();
   }
   addEventListener('resize', resize);
+  onBoatSwitch(layout);
   resize();
   document.addEventListener('visibilitychange', () => audioVisibility(document.hidden));
 
@@ -122,38 +135,42 @@ async function main() {
     }
     W.A += (sigHeight(W.comps) * 0.33 - W.A) * Math.min(1, dt * 0.3);
     W.time += dt;
-    if (G.change > 0) {
-      const p = G.change;
-      G.change -= dt;
-      if (p > 4 && G.change <= 4) G.headsail = G.headsail === 'jib' ? 'spi' : 'jib';
-      if (G.change <= 0) {
-        G.change = 0;
-        say(G.headsail === 'spi' ? 'Spinaker je hore.' : 'Kosatka je hore.', 2);
+    if (B.change > 0) {
+      const p = B.change;
+      B.change -= dt;
+      if (p > 4 && B.change <= 4) B.headsail = B.headsail === 'jib' ? 'spi' : 'jib';
+      if (B.change <= 0) {
+        B.change = 0;
+        say(B.headsail === 'spi' ? 'Spinaker je hore.' : 'Kosatka je hore.', 2);
       }
     }
-    if (G.state !== 'title') {
-      keyControls(dt);
-      physics(dt);
-      regUpdate(dt);
+    for (const b of fleet) {
+      if (b === B && G.state !== 'title') {
+        keyControls(dt);
+        physics(dt);
+        regUpdate(dt);
+      } else anchorPhysics(b, dt);
     }
     soundUpd();
+    refreshButtons();
   }
 
   /** ladenie: vzdialenosť kamery (window.orava.dbg.dist) */
   const dbg: { dist?: number } = {};
   let frameDt = 0;
   function render() {
-    boat.update();
-    const bp = boat.boatPos();
+    for (const v of views) v.update();
+    buoys();
+    const boat = activeView(), bp = boat.boatPos();
     let Rc: M3;
     if (G.camMode === 1) {
       // z paluby
       const BR = boat.boatR();
-      cam = add(bp, mv3(BR, [0.4, 2.15, 3.3]));
-      Rc = rot3(-B.hdg + G.camYaw, -0.05 + B.pitch * 0.8, -(B.heel + B.rollW) * 0.8);
+      cam = add(bp, mv3(BR, B.def.eye));
+      Rc = rot3(-B.hdg + G.camYaw, -0.05 + (B.pitch + B.trim) * 0.8, -(B.heel + B.rollW) * 0.8);
     } else {
-      const dist = dbg.dist ?? (G.camMode === 2 ? 70 : 24), pt = G.camMode === 2 ? Math.max(0.6, G.camPitch) : G.camPitch, ya = B.hdg + G.camYaw;
-      const tgt = add(bp, [0, G.camMode === 2 ? 0 : 3.2, 0]);
+      const dist = dbg.dist ?? (G.camMode === 2 ? 70 : B.def.camDist), pt = G.camMode === 2 ? Math.max(0.6, G.camPitch) : G.camPitch, ya = B.hdg + G.camYaw;
+      const tgt = add(bp, [0, G.camMode === 2 ? 0 : B.def.camDist * 0.13, 0]);
       let p: V3 = [tgt[0] - Math.sin(ya) * Math.cos(pt) * dist, tgt[1] + Math.sin(pt) * dist, tgt[2] + Math.cos(ya) * Math.cos(pt) * dist];
       if (!camS) camS = p;
       else camS = [lerp(camS[0], p[0], 0.12), lerp(camS[1], p[1], 0.12), lerp(camS[2], p[2], 0.12)];
@@ -193,7 +210,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { B, G, ocean: ocean.uniforms, renderer, ground, dbg, trees };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, G, ocean: ocean.uniforms, renderer, ground, dbg, trees };
 
   titleMsg();
   let last = performance.now(), pA = 0, pN = 0, lowQ = false, wasP = false;

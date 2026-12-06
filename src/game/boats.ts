@@ -1,0 +1,45 @@
+// Typy lodí: rozmery a vlastnosti, z ktorých berie fyzika, model aj ovládanie.
+
+export type BoatType = 'yacht' | 'runabout' | 'tp52' | 'cabin' | 'dinghy';
+
+export interface BoatDef {
+  type: BoatType;
+  name: string; // názov v menu
+  info: string; // krátky popis v menu
+  ready: boolean; // false = pripravujeme
+  /** body trupu pre náraz na breh: vzdialenosť provy, kormy (dozadu) a polovičná šírka [m] */
+  bow: number; stern: number; beam: number;
+  sails: boolean; // má plachty (šoty, výmena, sťahovanie)
+  /** motor: 'aux' = pomocný (stupne), 'main' = hlavný pohon s plynom, null = bez motora */
+  motor: 'aux' | 'main' | null;
+  dialMax: number; // rozsah rýchlomera [kn]
+  camDist: number; // vzdialenosť kamery za loďou
+  eye: number[]; // kamera „z paluby“ (lokálne súradnice)
+  rode: number; // dĺžka kotevného lana (polomer otáčania na kotve)
+}
+
+export const DEFS: Record<BoatType, BoatDef> = {
+  yacht: {
+    type: 'yacht', name: 'Plachetnica 8 m', info: 'kosatka, spinaker, pomocný motor', ready: true,
+    bow: 4.1, stern: 3.9, beam: 1.2, sails: true, motor: 'aux', dialMax: 12, camDist: 24, eye: [0.4, 2.15, 3.3], rode: 14,
+  },
+  runabout: {
+    type: 'runabout', name: 'Motorový čln', info: 'otvorený čln 5,6 m, 115 koní, kĺže po hladine', ready: true,
+    bow: 2.8, stern: 2.6, beam: 1.0, sails: false, motor: 'main', dialMax: 36, camDist: 15, eye: [0.45, 1.55, 0.9], rode: 10,
+  },
+  dinghy: {
+    type: 'dinghy', name: 'Okruhová jednoplachetnica', info: 'pripravujeme – vysedávanie, prevrátenie', ready: false,
+    bow: 2.1, stern: 2.1, beam: 0.7, sails: true, motor: null, dialMax: 12, camDist: 12, eye: [0.3, 1.2, 0.8], rode: 8,
+  },
+  cabin: {
+    type: 'cabin', name: 'Malá kajutová plachetnica', info: 'pripravujeme – 6 m, bez motora', ready: false,
+    bow: 3, stern: 3, beam: 1.0, sails: true, motor: null, dialMax: 12, camDist: 18, eye: [0.3, 1.8, 2.2], rode: 12,
+  },
+  tp52: {
+    type: 'tp52', name: 'TP52', info: 'pripravujeme – pretekárska 15,85 m', ready: false,
+    bow: 7.9, stern: 7.9, beam: 2.1, sails: true, motor: null, dialMax: 20, camDist: 36, eye: [0.6, 2.6, 5.5], rode: 22,
+  },
+};
+
+/** poradie v menu */
+export const MENU: BoatType[] = ['yacht', 'runabout', 'dinghy', 'cabin', 'tp52'];

@@ -27,6 +27,10 @@ APK a EXE sa zostavujú automaticky cez **GitHub Actions**.
 | Výmena kosatka ⇄ spinaker | tlačidlo | medzerník |
 | Stiahnuť / vytiahnuť plachty | tlačidlo „Plachty ↓/↑“ | L |
 | Motor | tlačidlo „Motor“: vyp → ▲ pomaly → ▲▲ vpred → ▼ späť | E plyn hore, Q plyn dole |
+| Výber lode | menu na úvodnej obrazovke | Enter / 1 plachetnica, 2 motorový čln |
+| Kotva | tlačidlo „Kotva ↓/↑“ (len pod 2 kn; spustí plachty, vypne motor) | K |
+| Prestúpiť na inú loď | tlačidlo „Prestúpiť“ (na kotve, do ~45 m od inej zakotvenej lode) | P |
+| Plyn motorového člna | pravý posuvník PLYN: hore vpred, N neutrál, R spätný chod | W / S alebo ↑ / ↓ |
 | Automatický trim | tlačidlo „Trim“ | T |
 | Kamera | tlačidlo, ťahanie po obrazovke | C, ťahanie myšou |
 | Zvuk | tlačidlo | M |
@@ -82,3 +86,6 @@ Android lokálne: Android Studio, potom `npm run android:sync` a `npm run androi
 - [x] Nový model lode (hladký trup, kabína, kokpit, kýl s bulbom, lanovie, zábradlie), plachty s vydutím, skrútením a trepotaním, tieň lode na palube a na vode
 - [x] Terén z DMR 5.0 a ortofoto (dlaždice s úrovňami detailu, podrobné ortofoto pri vode)
 - [x] Skutočné budovy (8 500, pôdorys a výška z leteckého laserového skenovania, farba strechy z ortofota) a stromy (385 000 na skutočných miestach so skutočnou výškou)
+- [x] Viac lodí: kotvisko pri Vtáčom ostrove, výber lode v menu, kotvenie a prestupovanie, motorový čln (kĺzanie, náklon do zákruty)
+- [ ] Okruhová jednoplachetnica (vysedávanie, prevrátenie a vzpriamenie), malá kajutová plachetnica, TP52
+- [ ] Skutočné prístavy
