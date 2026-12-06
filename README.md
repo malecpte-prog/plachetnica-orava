@@ -29,7 +29,7 @@ APK a EXE sa zostavujú automaticky cez **GitHub Actions**.
 | Vzpriamiť prevrátenú jednoplachetnicu | tlačidlo „Vzpriamiť“ | V |
 | Stiahnuť / vytiahnuť plachty | tlačidlo „Plachty ↓/↑“ | L |
 | Motor | tlačidlo „Motor“: vyp → ▲ pomaly → ▲▲ vpred → ▼ späť | E plyn hore, Q plyn dole |
-| Menu (režim a loď) | tlačidlo „☰ Menu“ | Esc |
+| Pauza / menu (režim a loď) | tlačidlo „☰ Menu“, späť „▶ Pokračovať“ | Esc |
 | Režim Voľná plavba / Regata | prepínač v menu | R v menu |
 | Výber lode | menu | Enter / 1 plachetnica 8 m, 2 motorový čln, 3 jednoplachetnica, 4 kajutová, 5 TP52, 6 MP Orava |
 | Kotva | tlačidlo „Kotva ↓/↑“ (len pod 2 kn; spustí plachty, vypne motor) | K |
@@ -60,6 +60,15 @@ V menu vyber **Regata** a plachetnicu. Proti tebe jachtia 4 súperi (na telefón
 - Trať: návetrná bója proti vetru → záveterná bója → návetrná → cieľ = štartová čiara prejdená po vetre.
 - Prednosť: loď na ľavoboku (vietor zľava) ustupuje lodi na pravoboku; na rovnakom boku ustupuje návetrná loď. Kto spôsobí dotyk, musí sa otočiť o 360° (nesplnená pokuta = +60 s).
 - Hore je čas, ďalší cieľ, vzdialenosť a poradie; po dojazde tabuľka výsledkov.
+
+## Aktualizácie
+
+Pri každom nahratí zmien do `main` vytvorí GitHub Actions novú verziu v [Releases](https://github.com/malecpte-prog/plachetnica-orava/releases) (APK, inštalátor a prenosné EXE).
+Aplikácia (Android aj Windows) pri štarte pozrie, či je v Releases novšia verzia, a v menu ponúkne **„⬇ Aktualizovať“**:
+- **Android** stiahne APK a otvorí inštalátor – inštaláciu treba potvrdiť (pri prvom použití aj povoliť „Inštalovať neznáme aplikácie“ pre hru),
+- **Windows** stiahne inštalátor, hru zavrie a inštalátor spustí.
+
+Verzia hry je napísaná dole v menu.
 
 ## Prístavy a výhliadková plavba
 

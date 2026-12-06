@@ -282,7 +282,7 @@ async function main() {
       if (!wasP) { wasP = true; say('Otoč telefón na šírku', 0); }
     } else {
       if (wasP) { wasP = false; if (G.state === 'title') titleMsg(); else say(''); }
-      update(dt);
+      if (!G.paused) update(dt);
     }
     frameDt = dt;
     render();

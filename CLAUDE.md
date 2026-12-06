@@ -2,6 +2,8 @@
 
 - Používateľ nie je vývojár: testuje a rozhoduje. Komunikácia a texty v hre sú **po slovensky**.
 - `NAPADY.md` = zoznam pripomienok a nápadov používateľa. Nové zapisuj, hotové presúvaj do „Hotovo“ a pri plánovaní ďalšej fázy pripomeň body, ktoré sa k nej hodia.
+- Aktualizácie: `src/platform/update.ts` (GitHub Releases `latest`, verzia `__APP_VERSION__` z premennej APP_VERSION v CI), Android `installUpdate` v `OravaAppPlugin.java`, Windows príkaz `aktualizovat` v `lib.rs`. Release vytvára CI pri každom pushi do main. Repo je verejné.
+- Pauza: `G.paused` (menu počas hry, `backToMenu`/`resumeGame` v `input.ts`; `update()` vtedy nebeží).
 - Platforma: `src/platform/system.ts` (neuspávanie obrazovky, ukončenie: Android doplnok `OravaAppPlugin.java`, Windows príkaz `ukoncit` v `src-tauri/src/lib.rs`).
 - Hra: `src/` (Three.js + TypeScript, Vite). Android: `android/` (Capacitor 9, vyžaduje Node 24). Windows: `src-tauri/` (Tauri 2, NSIS).
 - Buildy APK/EXE robí `.github/workflows/build.yml`; lokálne overenie: `npm run build` a hra v Chromiu (Playwright).

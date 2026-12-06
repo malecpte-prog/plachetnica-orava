@@ -42,7 +42,7 @@ export const DEFS: Record<BoatType, BoatDef> = {
   },
   orava: {
     type: 'orava', name: 'MP Orava', info: 'výletná loď 26 m, 160 cestujúcich, Prístav č. 1', ready: true,
-    bow: 13, stern: 13, beam: 3.0, sails: false, motor: 'main', dialMax: 12, camDist: 55, eye: [1.4, 5.6, -6.6], rode: 30, draft: 1.0,
+    bow: 13, stern: 13, beam: 2.6, sails: false, motor: 'main', dialMax: 12, camDist: 50, eye: [0.35, 4.95, -4.7], rode: 30, draft: 1.0,
   },
 };
 
