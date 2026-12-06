@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { MeshBuilder } from '../core/meshBuilder';
 import { flatMaterial, manualMesh, setMatrix } from '../core/materials';
-import { add, clamp, dirR, hx, len, lerp, mulR, mulS, mv3, norm, rot3, sub, type M3, type V3 } from '../core/math';
+import { add, clamp, dirR, hx, len, lerp, mulR, mulS, mv3, norm, rot3, sub, wrapA, type M3, type V3 } from '../core/math';
 import { G, type Boat } from '../game/state';
 import { reg } from '../game/regatta';
 import { waveH } from '../game/waves';
@@ -163,7 +163,7 @@ export function buildYacht(scene: THREE.Object3D, b0: Boat): BoatView {
   const anchor = anchorRope(scene, Hm([0, 0.95, -4.05]));
 
   let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0);
-  let lastT = G.simT, mLuff = 0, hLuff = 0;
+  let lastT = G.simT, mLuff = 0, hLuff = 0, spiTh = NaN;
 
   const rope = (m: THREE.Mesh, a: number[], b: number[], r = 0.011) => {
     const wa = add(bp, mv3(BR, a)), wb = add(bp, mv3(BR, b)), d = sub(wb, wa), l = len(d);
@@ -197,7 +197,7 @@ export function buildYacht(scene: THREE.Object3D, b0: Boat): BoatView {
     const hs = (ch > 0 ? (ch > 4 ? (ch - 4) / 4 : (4 - ch) / 4) : 1) * b0.sailUp;
     // headsail sa prepne v polovici výmeny (main.ts): najprv sa spúšťa stará plachta, potom sa vyťahuje nová
     const showSpi = b0.headsail === 'spi';
-    const b = b0.headA, c = [Math.sin(b), 0, Math.cos(b)], sg = Math.sign(b || 1), lee = [Math.cos(b) * sg, 0, -Math.sin(b) * sg];
+    const b = wrapA(b0.headA), c = [Math.sin(b), 0, Math.cos(b)], sg = Math.sign(b || 1), lee = [Math.cos(b) * sg, 0, -Math.sin(b) * sg];
     jib.mesh.visible = !showSpi && hs > 0.03;
     spi.mesh.visible = showSpi && hs > 0.03;
     ropes[1].visible = ropes[2].visible = false;
@@ -213,9 +213,16 @@ export function buildYacht(scene: THREE.Object3D, b0: Boat): BoatView {
       rope(ropes[1], C, Hm([side * 0.8, 1.2, 1.85]));
     }
     if (spi.mesh.visible) {
+      // spinaker pri prehadzovaní prechádza pred prednou hranou (okolo provy), nie cez stožiar:
+      // uhol sa drží v (0, 2π), kde π = rovno pred loďou
+      const tg = wrapA(b0.headA), tg2 = tg > 0 ? tg : tg + Math.PI * 2;
+      spiTh = Number.isNaN(spiTh) ? tg2 : spiTh + clamp(tg2 - spiTh, -1.8 * dt, 1.8 * dt);
+      const sth = Math.sin(spiTh), cth = Math.cos(spiTh), ss = sth >= 0 ? 1 : -1, reach = 0.55 + 0.45 * Math.min(1, Math.abs(sth) * 1.6);
+      const sLee = [cth * ss, 0, -sth * ss];
       const A = R([0, 1.02, -5.12]), top = R([0, 11.65, -1.05]);
       const H = [lerp(A[0], top[0], hs), lerp(A[1], top[1], hs), lerp(A[2], top[2], hs)];
-      const C = add(A, [c[0] * 7.0 * k, 1.3 * hs * S.sy, c[2] * 6.2 * k - 2.0 * S.sz]);
+      const C = add(A, [sth * 7.0 * k * reach, 1.3 * hs * S.sy, cth * 6.2 * k * reach - 2.0 * S.sz * reach]);
+      const lee = sLee;
       spi.set(shapeFn({
         A, H, C, lee, dep: 0.27 * (0.4 + 0.6 * fill) * hs, dp: 0.45, twist: 0.2, roach: 0, footDep: 0.75, luff: hLuff,
         flutter: flut * 1.5, luffOut: mulS(norm(add([0, 0, -1], mulS(lee, 0.7))), 1.1 * k * hs * fill), leechOut: 0.9 * k * hs * fill,

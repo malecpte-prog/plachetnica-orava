@@ -15,6 +15,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .btn.mb span{font-weight:500;font-size:11px;color:#a9bac2}
 .btn.mb:not(.off){border-color:#ffd23f}
 .btn.mb.off{opacity:.55}
+.btn.mb.exit{border-color:#ff8a78;min-width:0;justify-content:center}
 @media (max-height:450px){#menu{gap:5px}.btn.mode{min-height:30px;padding:5px 12px}.btn.mb{min-width:0;max-width:none;flex:1 1 0;padding:6px 8px;font-size:12px}.btn.mb span{display:none}#msg.box{top:16%}}
 .btn.hot{border-color:#ffd23f;color:#ffe48a}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

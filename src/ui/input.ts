@@ -4,6 +4,7 @@ import { DEFS, MENU, hasSpi, spiName, type BoatType } from '../game/boats';
 import { cancelRegatta, reg, regattaStart } from '../game/regatta';
 import { audioInit, beep, setMuted } from './audio';
 import { $ } from './dom';
+import { canExit, exitApp, keepAwake } from '../platform/system';
 import { UI, mmRect, type Slider } from './layout';
 import { say, titleMsg } from './messages';
 import { mapButton, openBig, panBig, zoomBigAt, zoomSmall } from './chart';
@@ -61,6 +62,7 @@ const HELP: Record<string, string> = {
 /** výber lode v úvodnom menu: voľná plavba = nastúpi na loď na kotvisku, regata = loď na štarte */
 export function chooseBoat(t: BoatType) {
   audioInit();
+  keepAwake();
   const b = fleet.find((x) => x.type === t);
   if (!b || G.state !== 'title') return;
   if (G.mode === 'regatta' && !b.def.sails) { say('Regata je len pre plachetnice.', 2.5); return; }
@@ -121,6 +123,13 @@ function buildMenu() {
     });
     boatBtns.push([t, el]);
     m.appendChild(el);
+  }
+  if (canExit()) {
+    const ex = document.createElement('button');
+    ex.className = 'btn mb exit';
+    ex.innerHTML = '<b>Ukončiť hru</b>';
+    ex.addEventListener('click', (e) => { e.stopPropagation(); exitApp(); });
+    m.appendChild(ex);
   }
   setMode('free');
 }
@@ -324,6 +333,7 @@ export function initInput(ov: HTMLCanvasElement): void {
 
   const tEnd = (e: TouchEvent) => {
     if (fsAuto && !fsTried && !isFS()) { fsTried = true; goFS(false); }
+    keepAwake();
     for (const t of Array.from(e.changedTouches)) {
       mapT.delete(t.identifier);
       if (t.identifier === UI.touchRud) UI.touchRud = null; // koleso ostáva tam, kde ho prst nechal
@@ -395,7 +405,6 @@ export function initInput(ov: HTMLCanvasElement): void {
   addEventListener('keyup', (e) => { keys[e.code] = false; });
 
   const btn = (id: string, fn: () => void) => $(id).addEventListener('click', (e) => { e.stopPropagation(); fn(); });
-  btn('fs', () => { audioInit(); if (isFS()) document.exitFullscreen?.(); else goFS(true); });
   btn('snd', () => { audioInit(); toggleSnd(); });
   btn('sail', () => { startTap(); sailChange(); });
   btn('trim', () => { startTap(); toggleTrim(); });

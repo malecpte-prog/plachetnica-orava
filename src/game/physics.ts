@@ -119,8 +119,8 @@ function sailing(b: Boat, dt: number): void {
   // ráhno a kosatka sa otáčajú k rovnovážnemu uhlu; prehodenie ráhna = buchnutie
   const turn = (a: number, t: number) => a + clamp(wrapA(t - a), -2.2 * dt, 2.2 * dt);
   const ob = b.boomA;
-  b.boomA = turn(b.boomA, m.beta);
-  b.headA = turn(b.headA, h.beta);
+  b.boomA = wrapA(turn(b.boomA, m.beta));
+  b.headA = wrapA(turn(b.headA, h.beta));
   if (Math.sign(ob) !== Math.sign(b.boomA) && Math.abs(ob) > 0.5 && AWS > 4) {
     me(b) && thud(0.4);
     b.hr += Math.sign(b.boomA) * (P.dinghy ? 0.9 : 0.6 / Math.sqrt(mk));

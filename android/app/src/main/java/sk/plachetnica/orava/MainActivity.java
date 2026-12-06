@@ -1,6 +1,7 @@
 package sk.plachetnica.orava;
 
 import android.os.Bundle;
+import android.view.WindowManager;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -9,8 +10,11 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(OravaAppPlugin.class); // tlačidlo „Ukončiť hru“
         super.onCreate(savedInstanceState);
         hideSystemBars();
+        // počas hry sa obrazovka neuspí (hráč často len pozoruje loď)
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     @Override
