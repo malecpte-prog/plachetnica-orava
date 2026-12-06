@@ -6,7 +6,7 @@ import { SUN } from '../core/materials';
  * Používa ju materiál lode, plachiet aj vody – plachty tak vrhajú tieň na palubu a na hladinu.
  */
 export const SHADOW_LAYER = 2;
-const R = 16; // polovičná šírka oblasti tieňa [m]
+let R = 16; // polovičná šírka oblasti tieňa [m]
 
 export const shadowU = {
   uShadow: { value: null as THREE.Texture | null },
@@ -50,6 +50,15 @@ export class BoatShadow {
     shadowU.uShadow.value = this.rt.depthTexture;
     shadowU.uShadowTexel.value = 1 / size;
     shadowU.uShadowOn.value = 1;
+  }
+
+  /** veľkosť oblasti tieňa podľa lode (TP52 potrebuje viac) */
+  setRadius(r: number) {
+    if (r === R) return;
+    R = r;
+    const c = this.cam;
+    c.left = -r; c.right = r; c.top = r; c.bottom = -r;
+    c.updateProjectionMatrix();
   }
 
   render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, center: number[]) {

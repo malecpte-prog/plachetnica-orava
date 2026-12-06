@@ -15,7 +15,16 @@ export class SmoothBuilder {
   pbr: number[] = [];
   idx: number[] = [];
 
+  /** voliteľné pretvarovanie bodov (napr. iná mierka lode); normály sa prepočítajú podľa miestnej mierky */
+  map: ((p: number[]) => number[]) | null = null;
+
   private vert(p: number[], n: number[], mt: Mat): number {
+    if (this.map) {
+      const q = this.map(p), e = 1e-3;
+      const d = [0, 1, 2].map((i) => { const pp = [p[0], p[1], p[2]]; pp[i] += e; return (this.map!(pp)[i] - q[i]) / e || 1; });
+      n = norm([n[0] / d[0], n[1] / d[1], n[2] / d[2]]);
+      p = q;
+    }
     this.pos.push(p[0], p[1], p[2]);
     this.nrm.push(n[0], n[1], n[2]);
     this.col.push(mt.c[0], mt.c[1], mt.c[2]);

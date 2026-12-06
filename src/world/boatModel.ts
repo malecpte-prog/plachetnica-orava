@@ -46,7 +46,7 @@ export function deckY(u: number, x: number): number {
   return sheer(u) + 0.05 * (1 - t * t);
 }
 
-const C = {
+const C0 = {
   white: { c: hx('#f4f4f1'), r: 0.22, band: 1 } as Mat,
   deck: { c: hx('#d6d3c8'), r: 0.8 } as Mat,
   deckLight: { c: hx('#ecebe4'), r: 0.35 } as Mat,
@@ -77,8 +77,25 @@ function stations(): number[] {
   return [...new Set(s.map((x) => +x.toFixed(5)))].sort((a, b) => a - b);
 }
 
-export function buildHullGeometry() {
+/**
+ * Rozmery odvodených lodí: mierka trupu (sx šírka, sy výška, sz dĺžka), výška oplachtenia ry (nad 1,5 m),
+ * hĺbka kýlu ky, výška kabíny cabY a farby. Plachetnica 8 m má všetko 1.
+ */
+export interface YachtSpec { sx: number; sy: number; sz: number; ry: number; ky: number; cabY: number; hull: string; deck: string; trim: string; bowsprit: boolean }
+export const YACHT_SPEC: YachtSpec = { sx: 1, sy: 1, sz: 1, ry: 1, ky: 1, cabY: 1, hull: '#f4f4f1', deck: '#d6d3c8', trim: '#8a6238', bowsprit: true };
+
+/** body oplachtenia: pod 1,5 m sa mení s trupom, vyššie s výškou stožiara */
+export const rigMap = (S: YachtSpec) => (p: number[]) => [p[0] * S.sx, p[1] <= 1.5 ? p[1] * S.sy : 1.5 * S.sy + (p[1] - 1.5) * S.ry, p[2] * S.sz];
+export const hullMap = (S: YachtSpec) => (p: number[]) => [p[0] * S.sx, p[1] * S.sy, p[2] * S.sz];
+const keelMap = (S: YachtSpec) => {
+  const kz = Math.min(S.sz, 1.15);
+  return (p: number[]) => [p[0] * Math.min(S.sx, 1.2), p[1] > -0.3 ? p[1] * S.sy : -0.3 * S.sy + (p[1] + 0.3) * S.ky, (p[2] + 0.2) * kz - 0.2 * S.sz];
+};
+
+export function buildHullGeometry(S: YachtSpec = YACHT_SPEC) {
   const m = new SmoothBuilder();
+  const C = { ...C0, white: { ...C0.white, c: hx(S.hull) }, deck: { ...C0.deck, c: hx(S.deck) }, teak: { ...C0.teak, c: hx(S.trim) } };
+  m.map = hullMap(S);
   const st = stations();
   // --- trup ---
   const NK = 16;
@@ -93,7 +110,7 @@ export function buildHullGeometry() {
   m.grid(P, C.white, (p) => [p[0], (p[1] - 0.35) * 0.8, p[2] < -3.2 ? -1 : p[2] > 3.9 ? 1 : 0]);
   // zrkadlo (korma)
   const tr = P[P.length - 1];
-  m.fan(tr, { c: hx('#f4f4f1'), r: 0.22 }, [0, 0, 1]);
+  m.fan(tr, { c: hx(S.hull), r: 0.22 }, [0, 0, 1]);
   // lišta na hrane paluby (teak)
   for (const s of [-1, 1]) m.tube(st.map((u) => { const p = hullPt(u, 1, s); return [p[0] * 0.985, p[1] + 0.025, p[2]]; }), 0.028, 5, C.teak);
 
@@ -135,6 +152,8 @@ export function buildHullGeometry() {
 
   // --- nadstavba (kabína) ---
   const CAB_Z0 = -2.6, CAB_Z1 = 1.3, ROOF = 1.38;
+  const cy = (y: number) => (y < 0.9 ? y : 0.9 + (y - 0.9) * S.cabY);
+  m.map = (p) => [p[0] * S.sx, cy(p[1]) * S.sy, p[2] * S.sz];
   const NS = 12;
   const secs: number[][][] = [];
   for (let j = 0; j <= NS; j++) {
@@ -172,6 +191,7 @@ export function buildHullGeometry() {
   }
 
   // --- kýl s bulbom ---
+  m.map = keelMap(S);
   const foil = (y0: number, y1: number, c0: number, c1: number, le0: number, le1: number, th: number, mt: Mat) => {
     const rows: number[][][] = [];
     const NI = 14;
@@ -198,8 +218,9 @@ export function buildHullGeometry() {
   m.tube(bulb, br, 14, C.keel);
 
   // --- stožiar, rozpery, lanovie ---
+  m.map = rigMap(S);
   const MZ = -1.0;
-  m.tube([[0, ROOF + 0.03, MZ], [0, 8.0, MZ], [0, 12.65, MZ]], [0.072, 0.07, 0.045], 12, C.alu, true);
+  m.tube([[0, cy(ROOF) + 0.03, MZ], [0, 8.0, MZ], [0, 12.65, MZ]], [0.072, 0.07, 0.045], 12, C.alu, true);
   m.tube([[-0.78, 6.3, MZ - 0.06], [0.78, 6.3, MZ - 0.06]], 0.022, 6, C.alu, true);
   m.box(0, 12.7, MZ - 0.02, 0.06, 0.06, 0.25, C.alu);
   const wire = (pts: number[][], r = 0.007) => m.tube(pts, r, 5, C.wire);
@@ -213,9 +234,10 @@ export function buildHullGeometry() {
     wire([[cp[0] * 0.98, cp[1], -1.4], [s * 0.06, 6.25, MZ]]);
   }
   // bowsprit pre spinaker
-  m.tube([[0, fs(-3.9) + 0.06, -3.85], [0, 1.02, -5.15]], [0.045, 0.035], 8, C.carbon, true);
+  if (S.bowsprit) m.tube([[0, fs(-3.9) + 0.06, -3.85], [0, 1.02, -5.15]], [0.045, 0.035], 8, C.carbon, true);
 
   // --- zábradlie: kôš na prove a korme, stĺpiky, lanká ---
+  m.map = hullMap(S);
   const SH = 0.6;
   const edge = (z: number, s: number, inset = 0.07) => {
     const u = uOf(z), b = halfB(u);
@@ -261,9 +283,10 @@ export function buildHullGeometry() {
   return m.geometry();
 }
 
-export function buildRudderGeometry() {
+export function buildRudderGeometry(S: YachtSpec = YACHT_SPEC) {
   // kormidlo zavesené na zrkadle + kormidlová páka (otáča sa okolo osi y v bode 0)
   const m = new SmoothBuilder();
+  m.map = (p) => [p[0] * Math.min(S.sx, 1.2), p[1] > 0 ? p[1] * S.sy : p[1] * Math.min(S.ky, 1.6), p[2] * Math.min(S.sz, 1.3)];
   const NI = 12;
   const rows: number[][][] = [];
   for (const [y, c] of [[0.92, 0.42], [0.1, 0.5], [-1.25, 0.36]] as [number, number][]) {
@@ -278,21 +301,22 @@ export function buildRudderGeometry() {
   m.grid(rows, { c: hx('#f4f4f1'), r: 0.3 }, (p) => [p[0], 0, 0]);
   m.fan(rows[2], { c: hx('#f4f4f1'), r: 0.3 }, [0, -1, 0]);
   m.fan(rows[0], { c: hx('#f4f4f1'), r: 0.3 }, [0, 1, 0]);
-  m.tube([[0, 0.98, 0.1], [0, 1.02, -0.4], [0, 1.08, -1.3]], [0.03, 0.026, 0.02], 8, C.teak, true);
+  m.tube([[0, 0.98, 0.1], [0, 1.02, -0.4], [0, 1.08, -1.3]], [0.03, 0.026, 0.02], 8, C0.teak, true);
   return m.geometry();
 }
 
-export function buildBoomGeometry() {
+export function buildBoomGeometry(S: YachtSpec = YACHT_SPEC) {
   const m = new SmoothBuilder();
-  m.tube([[0, 0, -0.05], [0, 0, 3.4]], 0.06, 10, C.alu, true);
-  m.tube([[0, -0.32, -0.05], [0, -0.02, 0.85]], 0.022, 6, C.alu, true); // vang
-  m.tube([[0, 0.06, 0.0], [0, 0.07, 3.3]], 0.012, 4, C.blue); // lazy-bag/ lano
+  m.map = (p) => [p[0], p[1], p[2] * S.sz];
+  m.tube([[0, 0, -0.05], [0, 0, 3.4]], 0.06, 10, C0.alu, true);
+  m.tube([[0, -0.32, -0.05], [0, -0.02, 0.85]], 0.022, 6, C0.alu, true); // vang
+  m.tube([[0, 0.06, 0.0], [0, 0.07, 3.3]], 0.012, 4, C0.blue); // lazy-bag/ lano
   return m.geometry();
 }
 
 /** jednotkový valec (os z, dĺžka 1, polomer 1) – šoty */
 export function buildRopeGeometry() {
   const m = new SmoothBuilder();
-  m.tube([[0, 0, -0.5], [0, 0, 0.5]], 1, 5, C.rope);
+  m.tube([[0, 0, -0.5], [0, 0, 0.5]], 1, 5, C0.rope);
   return m.geometry();
 }

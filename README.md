@@ -23,15 +23,20 @@ APK a EXE sa zostavujú automaticky cez **GitHub Actions**.
 |---|---|---|
 | Kormidlo (koleso drží polohu) | otáčaj koleso vľavo dole; dvojité ťuknutie = na stred | A / D alebo ← / → otáča kolesom, X na stred; myšou ťahaj koleso |
 | Hlavná plachta | pravý posuvník HLAVNÁ (hore povoľ, dole pritiahni) | W povoľ / S pritiahni |
-| Kosatka / spinaker | pravý posuvník KOSAT./SPI | ↑ povoľ / ↓ pritiahni |
-| Výmena kosatka ⇄ spinaker | tlačidlo | medzerník |
+| Kosatka / spinaker / genaker | pravý posuvník KOSAT./SPI/GEN. | ↑ povoľ / ↓ pritiahni |
+| Výmena kosatka ⇄ spinaker (8 m) / genaker (TP52) | tlačidlo | medzerník |
+| Vysedávanie (jednoplachetnica) | pravý posuvník VYSED. (hore viac von) | ↑ / ↓ |
+| Vzpriamiť prevrátenú jednoplachetnicu | tlačidlo „Vzpriamiť“ | V |
 | Stiahnuť / vytiahnuť plachty | tlačidlo „Plachty ↓/↑“ | L |
 | Motor | tlačidlo „Motor“: vyp → ▲ pomaly → ▲▲ vpred → ▼ späť | E plyn hore, Q plyn dole |
-| Výber lode | menu na úvodnej obrazovke | Enter / 1 plachetnica, 2 motorový čln |
+| Menu (režim a loď) | tlačidlo „☰ Menu“ | Esc |
+| Režim Voľná plavba / Regata | prepínač v menu | R v menu |
+| Výber lode | menu | Enter / 1 plachetnica 8 m, 2 motorový čln, 3 jednoplachetnica, 4 kajutová, 5 TP52 |
 | Kotva | tlačidlo „Kotva ↓/↑“ (len pod 2 kn; spustí plachty, vypne motor) | K |
 | Prestúpiť na inú loď | tlačidlo „Prestúpiť“ (na kotve, do ~45 m od inej zakotvenej lode) | P |
 | Plyn motorového člna | pravý posuvník PLYN: hore vpred, N neutrál, R spätný chod | W / S alebo ↑ / ↓ |
 | Automatický trim | tlačidlo „Trim“ | T |
+| Mapa | minimapa: + / −; ťuknutie otvorí veľkú mapu (pinch = zoom, ťahanie = posun, ✕ zavrie) | N, koliesko myši, ťahanie |
 | Kamera | tlačidlo, ťahanie po obrazovke | C, ťahanie myšou |
 | Zvuk | tlačidlo | M |
 | Celá obrazovka | tlačidlo „⛶ Celá“ | F11 |
@@ -74,7 +79,7 @@ Android lokálne: Android Studio, potom `npm run android:sync` a `npm run androi
   V Poľsku (mimo DMR) sú výšky z Copernicus DEM GLO-30 (`height.png`, 40 m; modrý kanál = krajinná pokrývka ESA WorldCover pre stromy a domy).
 - Farba terénu: **ortofotomozaika SR 2021** (© ÚGKK SR). Celé územie 5 m/px (`orto.webp`), okolo vody do 1 km dlaždice 640 m po 1 m/px (`orto/t_i_j.webp`, 202 kusov, ~7 MB), ktoré sa načítavajú podľa vzdialenosti kamery.
 - Budovy (`buildings.json`) a stromy (`trees.bin`): z digitálneho modelu povrchu **DMP 1.0** (© ÚGKK SR) mínus terén DMR 5.0; strechy od korún stromov odlišuje rovinnosť povrchu a farba v ortofote.
-- Maska vody (`mask.png`, 10 m) z DMR: súvislá plocha pod hladinou 599 m. Dno jazera je dopočítané (laser vidí len hladinu).
+- Maska vody (`mask.png`, 10 m) z DMR: súvislá plocha pod hladinou 599 m. Dno jazera je **odhadnuté** (laser vidí len hladinu, verejná batymetria neexistuje): sklon brehu × vzdialenosť od brehu, ohraničené hĺbkou údolia od hrádze (42 m) proti prúdu, priemer 15 m. Modrý kanál masky = hĺbka × 5; skript `tools/terrain/bathy.py`. Z hĺbky sú značky na mape aj plytčiny (loď uviazne, ak je hĺbka menšia ako jej ponor).
 - Priehradný múr: koruna 605 m n. m., dĺžka 291,5 m, poloha podľa DMR (v DMR samotný múr chýba, je odfiltrovaný ako stavba).
 - Príprava dát: `tools/terrain/` – sťahovanie len potrebných častí obrovského archívu DMR (HTTP Range a rozbaľovanie od stredu prúdu), prevod S-JTSK → herné súradnice, textúry. Popis v `tools/terrain/README.md`.
 
