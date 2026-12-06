@@ -1,4 +1,5 @@
 import { SmoothBuilder, type Mat } from '../core/smoothBuilder';
+import type * as THREE from 'three';
 import { hx } from '../core/math';
 
 /*
@@ -114,22 +115,83 @@ export function buildDinghyBoom() {
   return m.geometry();
 }
 
+const SK = {
+  vest: { c: hx('#ef5a1c'), r: 0.55 } as Mat,
+  vestDk: { c: hx('#b8401a'), r: 0.6 } as Mat,
+  shirt: { c: hx('#2d5e9a'), r: 0.75 } as Mat,
+  pants: { c: hx('#232a35'), r: 0.85 } as Mat,
+  skin: { c: hx('#d6a07c'), r: 0.65 } as Mat,
+  hair: { c: hx('#4a3424'), r: 0.9 } as Mat,
+  cap: { c: hx('#f2f2ee'), r: 0.6 } as Mat,
+  shoe: { c: hx('#30343a'), r: 0.7 } as Mat,
+  glass: { c: hx('#101418'), r: 0.15 } as Mat,
+};
+
 /**
- * Kormidelník: bod 0 = boky na hrane paluby; trup sa nakláňa von (otáčanie okolo osi z).
- * s = strana (+1 pravobok): nohy smerujú dovnútra lode.
+ * Elipsoidné teleso po zvislej osi: rezy [y, polomer v smere x (pred–za), polomer v smere z (šírka), posun x].
+ * Krajné rezy s polomerom 0 uzavrú tvar. mt môže byť podľa rezu.
  */
-export function buildSailor(s: number) {
-  const m = new SmoothBuilder();
-  m.tube([[0, 0, 0], [s * 0.02, 0.3, 0], [s * 0.03, 0.55, 0.02]], [0.13, 0.16, 0.15], 10, C.vest, true); // trup s vestou
-  m.tube([[s * 0.03, 0.6, 0.02], [s * 0.03, 0.66, 0.02]], 0.05, 6, C.skin, true); // krk
-  m.tube([[s * 0.03, 0.66, 0.02], [s * 0.03, 0.74, 0.03], [s * 0.03, 0.85, 0.02]], [0.08, 0.1, 0.06], 10, C.skin, true); // hlava
-  m.tube([[s * 0.03, 0.8, 0.0], [s * 0.03, 0.84, -0.12]], [0.1, 0.07], 8, C.cap, true); // šiltovka
-  for (const z of [-0.09, 0.09]) {
-    m.tube([[0, 0, z], [-s * 0.42, 0.06, z - 0.05], [-s * 0.5, -0.32, z - 0.08]], [0.075, 0.065, 0.055], 6, C.pants, true); // nohy pod popruh
-    m.tube([[-s * 0.5, -0.32, z - 0.08], [-s * 0.62, -0.33, z - 0.08]], 0.045, 5, C.black, true);
+function loft(m: SmoothBuilder, z0: number, secs: number[][], mt: Mat | ((j: number) => Mat), n = 14) {
+  const P = secs.map(([y, rx, rz, dx]) => {
+    const row: number[][] = [];
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; row.push([dx + Math.cos(a) * rx, y, z0 + Math.sin(a) * rz]); }
+    return row;
+  });
+  m.grid(P, typeof mt === 'function' ? (_i, j) => mt(j) : mt, (p) => {
+    let best = secs[0], bd = 1e9;
+    for (const q of secs) { const d = Math.abs(q[0] - p[1]); if (d < bd) { bd = d; best = q; } }
+    return [p[0] - best[3], (p[1] - best[0]) * 0.3, p[2] - z0];
+  }, true);
+}
+/** guľa / elipsoid so stredom c a polomermi r */
+function ball(m: SmoothBuilder, c: number[], r: number[], mt: Mat, n = 10) {
+  const secs: number[][] = [];
+  for (let k = 0; k <= 6; k++) { const a = -Math.PI / 2 + (k / 6) * Math.PI, ca = Math.cos(a); secs.push([c[1] + Math.sin(a) * r[1], r[0] * ca, r[2] * ca, c[0]]); }
+  loft(m, c[2], secs, mt, n);
+}
+
+/**
+ * Kormidelník (pohľad dovnútra lode, −s·x). Dve časti, obe s bodom 0 v bokoch na hrane paluby:
+ * nohy (pevne v lodi, chodidlá pod popruhom) a trup s hlavou a rukami (nakláňa sa von okolo osi z).
+ * s = strana (+1 pravobok).
+ */
+export function buildSailor(s: number): { legs: THREE.BufferGeometry; body: THREE.BufferGeometry } {
+  const X = (p: number[]) => [s * p[0], p[1], p[2]];
+  // nohy: stehná po palube dovnútra, kolená nad kokpitom, lýtka dolu k popruhu, chodidlá pod popruhom
+  const L = new SmoothBuilder();
+  for (const z of [-0.1, 0.1]) {
+    const hipJ = [0, 0.02, z], knee = [-0.43, 0.08, z * 1.15], ankle = [-0.55, -0.3, z * 1.2], toe = [-0.74, -0.31, z * 1.2];
+    L.tube([hipJ, [-0.22, 0.06, z * 1.05], knee].map(X), [0.09, 0.08, 0.06], 10, SK.pants, true);
+    ball(L, X(knee), [0.062, 0.062, 0.062], SK.pants, 8);
+    L.tube([knee, [-0.5, -0.1, z * 1.18], ankle].map(X), [0.058, 0.055, 0.042], 10, SK.pants, true);
+    L.tube([[-0.53, -0.33, z * 1.2], [-0.62, -0.33, z * 1.2], toe].map(X), [0.05, 0.048, 0.04], 8, SK.shoe, true);
   }
-  // ruky: jedna drží predĺženie páky, druhá šotu
-  m.tube([[s * 0.03, 0.5, -0.1], [-s * 0.12, 0.35, -0.35], [-s * 0.3, 0.25, -0.55]], 0.04, 5, C.vest, true);
-  m.tube([[s * 0.03, 0.5, 0.12], [-s * 0.1, 0.35, 0.35], [-s * 0.25, 0.25, 0.55]], 0.04, 5, C.vest, true);
-  return m.geometry();
+  ball(L, X([0.0, 0.03, 0]), [0.13, 0.08, 0.19], SK.pants, 12); // sedacia časť
+  // trup: plávacia vesta, krk, hlava so šiltovkou a okuliarmi
+  const T = new SmoothBuilder();
+  const tor = [
+    [-0.02, 0, 0, 0.02], [0.02, 0.11, 0.17, 0], [0.16, 0.1, 0.155, -0.01], [0.24, 0.135, 0.175, -0.02],
+    [0.4, 0.145, 0.195, -0.03], [0.5, 0.12, 0.2, -0.02], [0.56, 0.08, 0.13, -0.01], [0.6, 0, 0, -0.01],
+  ];
+  loft(T, 0, tor.map((q) => [q[0], q[1], q[2], s * q[3]]), (j) => (j <= 1 ? SK.pants : j === 2 ? SK.vestDk : SK.vest), 16);
+  T.tube([[0, 0.55, 0], [-0.01, 0.66, 0]].map(X), [0.05, 0.045], 8, SK.skin);
+  // hlava (mierne pretiahnutá dopredu), vlasy vzadu, šiltovka so šiltom dopredu, slnečné okuliare
+  const hc = X([-0.015, 0.74, 0]);
+  ball(T, hc, [0.1, 0.115, 0.088], SK.skin, 14);
+  ball(T, X([0.03, 0.75, 0]), [0.075, 0.1, 0.086], SK.hair, 12);
+  loft(T, 0, [[0.785, 0.106, 0.095, 0], [0.83, 0.1, 0.09, 0], [0.86, 0.06, 0.055, 0], [0.865, 0, 0, 0]].map((q) => [q[0], q[1], q[2], s * (q[3] + 0.005)]), SK.cap, 14);
+  T.quad(X([-0.06, 0.79, -0.08]), X([-0.06, 0.79, 0.08]), X([-0.19, 0.78, 0.065]), X([-0.19, 0.78, -0.065]), SK.cap, [0, 1, 0]);
+  T.tube([[-0.095, 0.745, -0.07], [-0.11, 0.75, 0], [-0.095, 0.745, 0.07]].map(X), 0.018, 6, SK.glass);
+  ball(T, X([-0.11, 0.71, 0]), [0.025, 0.03, 0.02], SK.skin, 6); // nos
+  // ruky: krátky rukáv trička, predlaktie, ruka; predná drží šotu, zadná predĺženie páky
+  const arm = (sh: number[], el: number[], hd: number[]) => {
+    ball(T, X(sh), [0.075, 0.075, 0.075], SK.vest, 8);
+    T.tube([sh, el].map(X), [0.058, 0.048], 8, SK.shirt);
+    const mid = [sh[0] + (el[0] - sh[0]) * 0.5, sh[1] + (el[1] - sh[1]) * 0.5, sh[2] + (el[2] - sh[2]) * 0.5];
+    T.tube([mid, el, hd].map(X), [0.044, 0.042, 0.032], 8, SK.skin, true);
+    ball(T, X(hd), [0.045, 0.04, 0.035], SK.skin, 8);
+  };
+  arm([-0.01, 0.48, -0.2], [-0.1, 0.25, -0.3], [-0.31, 0.15, -0.36]);
+  arm([-0.01, 0.48, 0.2], [-0.08, 0.24, 0.31], [-0.29, 0.1, 0.24]);
+  return { legs: L.geometry(), body: T.geometry() };
 }
