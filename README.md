@@ -62,11 +62,13 @@ Na ukazovateli vetra sa zobrazí „náraz ▲“, „útlm ▼“ alebo „záv
 
 ## Regata
 
-V menu vyber **Regata** a plachetnicu. Proti tebe jachtia 4 súperi (na telefóne 3) na rovnakej lodi a podľa tej istej fyziky.
+V hlavnom menu vyber **Regata**, potom loď (plachetnice) a trať a stlač **▶ Štart** – začínaš rovno pod štartovou čiarou. Proti tebe jachtia 4 súperi (na telefóne 3) na rovnakej lodi a podľa tej istej fyziky.
+- Trate (každá má svoj smer vetra): **Vtáčí ostrov** (krátka návetrná–záveterná, 2 okruhy), **Pri hrádzi** (krátky trojuholník), **Slanický ostrov** (trojuholník), **Severovýchodné rameno** (dlhé stúpanie a späť po vetre), **Veľká voda** (dlhá, 2 okruhy).
 - Štart: 30 s odpočet, drž sa pod štartovou čiarou (prerušovaná čiara medzi dvoma bójami) a prejdi ju až po signále. Kto je pri signále nad čiarou, musí sa vrátiť pod ňu.
-- Trať: návetrná bója proti vetru → záveterná bója → návetrná → cieľ = štartová čiara prejdená po vetre.
+- Trať: návetrná bója proti vetru → (bočná bója → záveterná) … → cieľ = štartová čiara prejdená po vetre. Poradie bójí ukazujú HUD a mapa.
 - Prednosť: loď na ľavoboku (vietor zľava) ustupuje lodi na pravoboku; na rovnakom boku ustupuje návetrná loď. Kto spôsobí dotyk, musí sa otočiť o 360° (nesplnená pokuta = +60 s).
-- Hore je čas, ďalší cieľ, vzdialenosť a poradie; po dojazde tabuľka výsledkov.
+- Počas pretekov sa neprestupuje, nekotví ani nepláva na motor. Pauza (☰ Menu): Reštart, Vzdať preteky, Výber trate.
+- Preteky končia dojazdom poslednej lode výsledkovou obrazovkou (Reštart / Návrat). Po tvojom dojazde môžeš súperov preskočiť tlačidlom „⏩ Výsledky“ (ich čas sa odhadne).
 
 ## Aktualizácie
 
