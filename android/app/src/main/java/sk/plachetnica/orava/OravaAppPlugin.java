@@ -4,14 +4,19 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
-import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.pm.PackageInstaller;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -20,7 +25,8 @@ import java.net.URL;
  * Natívne služby pre hru (JS: registerPlugin('OravaApp')):
  *  - exit(): ukončenie hry z menu,
  *  - installUpdate({ url }): stiahne novú verziu APK z GitHub Releases a otvorí systémový inštalátor
- *    (Android vždy vyžaduje potvrdenie používateľa; pri prvom použití aj povolenie „Inštalovať neznáme aplikácie“).
+ *    a nainštaluje ju cez PackageInstaller (Android vždy vyžaduje potvrdenie používateľa – zobrazí ho UpdateReceiver;
+ *    pri prvom použití aj povolenie „Inštalovať neznáme aplikácie“).
  */
 @CapacitorPlugin(name = "OravaApp")
 public class OravaAppPlugin extends Plugin {
@@ -68,15 +74,34 @@ public class OravaAppPlugin extends Plugin {
                         }
                     }
                 }
-                Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", apk);
-                Intent i = new Intent(Intent.ACTION_VIEW);
-                i.setDataAndType(uri, "application/vnd.android.package-archive");
-                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                getContext().startActivity(i);
+                // inštalácia cez inštalačnú reláciu (PackageInstaller) – rovnako ako aplikácia SAI;
+                // systémový inštalátor cez ACTION_VIEW na niektorých tabletoch (Lenovo Tab M9) zamrzne a zlyhá
+                installSession(apk);
                 call.resolve();
             } catch (Exception ex) {
                 call.reject("chyba sťahovania: " + ex.getMessage());
             }
         }).start();
+    }
+
+    private void installSession(File apk) throws IOException {
+        Context ctx = getContext();
+        PackageInstaller pi = ctx.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(ctx.getPackageName());
+        params.setSize(apk.length());
+        int id = pi.createSession(params);
+        try (PackageInstaller.Session session = pi.openSession(id)) {
+            try (InputStream in = new FileInputStream(apk); OutputStream out = session.openWrite("base.apk", 0, apk.length())) {
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                session.fsync(out);
+            }
+            Intent cb = new Intent(ctx, UpdateReceiver.class).setAction(UpdateReceiver.ACTION);
+            int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0);
+            PendingIntent pend = PendingIntent.getBroadcast(ctx, id, cb, fl);
+            session.commit(pend.getIntentSender());
+        }
     }
 }

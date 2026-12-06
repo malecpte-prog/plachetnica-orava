@@ -13,7 +13,7 @@ APK a EXE sa zostavujú automaticky cez **GitHub Actions**.
    - `Plachetnica-Orava-Windows-…` → v ZIP-e je `…-instalator.exe` a `…-portable.exe` (Windows).
 3. Oficiálne verzie (značka `v0.2.0` a pod.) sa objavia v časti **Releases** – tam sa súbory sťahujú priamo, bez ZIP-u.
 
-**Android:** APK skopíruj do telefónu a otvor. Telefón sa spýta na povolenie „inštalovať z neznámych zdrojov“ – povoľ to pre aplikáciu, z ktorej APK otváraš (Súbory, Chrome…). Nové verzie sa inštalujú cez starú, odinštalovať netreba.
+**Android:** APK skopíruj do telefónu a otvor. Telefón sa spýta na povolenie „inštalovať z neznámych zdrojov“ – povoľ to pre aplikáciu, z ktorej APK otváraš (Súbory, Chrome…). Nové verzie sa inštalujú cez starú, odinštalovať netreba. Ak systémový inštalátor zamrzne a napíše „Aplikácia nebola nainštalovaná“ (stalo sa na Lenovo Tab M9), nainštaluj APK aplikáciou **SAI – Split APKs Installer** z Obchodu Play. Ďalšie verzie potom stiahne a nainštaluje sama hra (Menu → ⬇ Aktualizovať).
 
 **Windows:** `…-instalator.exe` hru nainštaluje (do Štartu aj na plochu). `…-portable.exe` sa spustí priamo bez inštalácie (potrebuje Microsoft Edge WebView2, ktorý je vo Windows 10/11 bežne prítomný). Windows SmartScreen môže upozorniť na „neznámeho vydavateľa“ – klikni na *Ďalšie informácie → Spustiť aj tak* (aplikácia zatiaľ nie je digitálne podpísaná).
 
