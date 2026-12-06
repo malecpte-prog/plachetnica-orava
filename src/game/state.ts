@@ -47,7 +47,7 @@ export function makeBoat(type: BoatType, x: number, z: number, hdg: number) {
     motor: 0, // stupeň motora: 0 vyp, 1 pomaly vpred, 2 vpred, −1 spätný chod
     thr: 0, // plyn −1..1 (plynulo sleduje stupeň / páku)
     lever: 0.2, // páka plynu motorového člna 0..1 (dole spätný chod, 0,2 neutrál); MP Orava: páka výkonu 0..1
-    gear: 1, // MP Orava: páka prevodovky 1 vpred, 0 neutrál, −1 späť
+    gear: DEFS[type].motor === 'aux' ? 0 : 1, // páka prevodovky (MP Orava, pomocný motor): 1 vpred, 0 neutrál, −1 späť
     rpm: 0, // otáčky motora [ot/min]
     knock: 0, // prevrátenie na bok
     capsized: false, righting: false, rightT: 0, // jednoplachetnica: prevrátená, vzpriamuje sa
@@ -77,7 +77,7 @@ export function setActive(b: Boat): void {
 }
 
 /** poloha páky plynu pri voľnobehu: motorový čln 0,2 (neutrál), MP Orava 0 (páka výkonu dole) */
-export function idleLever(b: { type: string }): number { return b.type === 'orava' ? 0 : 0.2; }
+export function idleLever(b: { type: string }): number { return b.type === 'runabout' ? 0.2 : 0; }
 
 /** spustí kotvu: leží pred provou vo vzdialenosti lana */
 export function dropAnchor(b: Boat): void {
@@ -87,6 +87,7 @@ export function dropAnchor(b: Boat): void {
   b.sailsUp = false;
   b.motor = 0;
   b.lever = idleLever(b);
+  if (b.def.motor === 'aux') b.gear = 0;
 }
 
 export const G = {

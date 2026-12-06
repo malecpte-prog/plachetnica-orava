@@ -30,15 +30,30 @@ export function mmRect() {
   return { x: W - w - 8, y: 8, w, h };
 }
 
+/** druh kormidla: páka (malé plachetnice), volant (motorový čln), koleso (ostatné) */
+export function steerKind(): 'tiller' | 'car' | 'wheel' {
+  return B.type === 'dinghy' || B.type === 'cabin' ? 'tiller' : B.type === 'runabout' ? 'car' : 'wheel';
+}
+/** kormidelná páka: otočná os pod stredom ovládača, výchylka páky = −kormidlo × TILLER */
+export const TILLER = 0.6;
+
 export function layout(): void {
   const { W, H } = UI;
   UI.panelH = Math.round(clamp(H * 0.28, 90, 170));
   const sw = clamp(W * 0.055, 38, 56);
   // šoty plachetnice, alebo páka plynu motorového člna
+  const aux = B.def.motor === 'aux';
   UI.sliders = B.def.sails
     ? [
         { k: 'main', x: W - sw * 2.2, w: sw, y0: 0, y1: 0 },
         { k: 'head', x: W - sw * 0.9, w: sw, y0: 0, y1: 0 },
+        // pomocný motor: užšie páky smeru a výkonu vľavo od šôt
+        ...(aux
+          ? ([
+              { k: 'gear', x: W - sw * 4.35, w: sw * 0.72, y0: 0, y1: 0 },
+              { k: 'thr', x: W - sw * 3.4, w: sw * 0.72, y0: 0, y1: 0 },
+            ] as Slider[])
+          : []),
       ]
     : B.type === 'orava'
       ? [
@@ -54,6 +69,6 @@ export function layout(): void {
   UI.wheel.x = Math.max(wr + 14, W * 0.1);
   UI.wheel.y = H - wr - 14;
   UI.px0 = W * 0.2;
-  UI.px1 = W - sw * 3.1 - 10;
+  UI.px1 = W - sw * (aux ? 4.9 : 3.1) - 10;
   UI.d = Math.min(UI.panelH * 0.86, (UI.px1 - UI.px0 - 30) / 4.3);
 }

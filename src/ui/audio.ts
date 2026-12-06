@@ -182,8 +182,8 @@ export function soundUpd(): void {
     set('outHi', on ? ss(0.1, 0.7, th) * 0.85 : 0, 0.7 + th * 0.4, 0.25);
   } else { set('outIdle', 0); set('outHi', 0); }
   if (d.motor === 'aux') {
-    const on = B.motor !== 0 || th > 0.02;
-    set('diesel', on ? 0.4 + 0.35 * th : 0, 0.8 + th * 0.4, 0.4, 900 + th * 1500);
+    const ld = clamp((B.rpm - 850) / 2400, 0, 1);
+    set('diesel', B.rpm > 100 ? Math.min(1, B.rpm / 850) * (0.4 + 0.35 * ld) : 0, 0.8 + ld * 0.4, 0.4, 900 + ld * 1500);
   } else set('diesel', 0);
   if (type === 'orava') {
     const on = !B.anchored && !B.moor?.tied;

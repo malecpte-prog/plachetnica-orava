@@ -7,7 +7,7 @@ import { $ } from './dom';
 import { canExit, exitApp, keepAwake } from '../platform/system';
 import { audioVisibility } from './audio';
 import { APP_VERSION, checkUpdate, installUpdate } from '../platform/update';
-import { UI, mmRect, type Slider } from './layout';
+import { TILLER, UI, mmRect, steerKind, type Slider } from './layout';
 import { say, titleMsg } from './messages';
 import { findBerth } from '../game/harbors';
 import { cancelTour, canStartTour, startTour, tour, tourDocking, tourHoldsBoat } from '../game/tour';
@@ -16,15 +16,25 @@ import { mapButton, openBig, panBig, zoomBigAt, zoomSmall } from './chart';
 /** koleso: celý rozsah kormidla zodpovedá 1,5 otáčky kolesa (±270°) */
 export const WHEEL_TURN = Math.PI * 1.5;
 const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** kormidelná páka: uhol prsta okolo osi páky (0 = páka smeruje hore, kladný = doprava) */
+const tillerAng = (x: number, y: number) => Math.atan2(x - UI.wheel.x, UI.wheel.y + UI.wheel.r * 0.65 - y);
 function wheelGrab(x: number, y: number) {
   const w = UI.wheel, now = performance.now();
   // dvojité ťuknutie na koleso = kormidlo na stred
   if (Math.hypot(x - w.x, y - w.y) < w.r * 1.2 && now - w.tapT < 320) { B.rudTarget = 0; say('Kormidlo na stred', 1); }
   w.tapT = now;
-  w.last = Math.atan2(y - w.y, x - w.x);
+  w.last = steerKind() === 'tiller' ? tillerAng(x, y) : Math.atan2(y - w.y, x - w.x);
 }
 function wheelDrag(x: number, y: number) {
   const w = UI.wheel;
+  if (steerKind() === 'tiller') {
+    // páka ide za prstom: posun páky doľava = loď zatáča doprava (ako na skutočnej lodi)
+    if (Math.hypot(x - w.x, y - w.y - w.r * 0.65) < w.r * 0.3) return;
+    const a = tillerAng(x, y);
+    B.rudTarget = clamp(B.rudTarget - wrapPi(a - w.last) / TILLER, -1, 1);
+    w.last = a;
+    return;
+  }
   if (Math.hypot(x - w.x, y - w.y) < w.r * 0.18) return; // príliš blízko stredu – uhol je nepresný
   const a = Math.atan2(y - w.y, x - w.x);
   B.rudTarget = clamp(B.rudTarget + wrapPi(a - w.last) / WHEEL_TURN, -1, 1);
@@ -58,10 +68,10 @@ function startTap() {
 }
 
 const HELP: Record<string, string> = {
-  yacht: 'Plachetnica 8 m\nStojíš pri móle. „Odraziť“ (H) odviaže loď, „Plachty ↑“ (L) vytiahne plachty, alebo choď na motor (E/Q).\nĽavý palec: koleso kormidla. Pravý okraj: šoty – hore povoľ, dole pritiahni.\nVietor fúka od západu.',
+  yacht: 'Plachetnica 8 m\nStojíš pri móle. „Odraziť“ (H) odviaže loď, „Plachty ↑“ (L) vytiahne plachty, alebo choď na motor.\nĽavý palec: koleso kormidla. Pravý okraj: šoty (hore povoľ, dole pritiahni) a vedľa nich motor – páka SMER (V/N/S, E/Q) a páka VÝKON (+/−).\nVietor fúka od západu.',
   runabout: 'Motorový čln\nStojíš pri móle. „Odraziť“ (H) odviaže čln.\nĽavý palec: volant (drží polohu). Pravý okraj: páka plynu – hore vpred, celkom dole spätný chod, N = neutrál (W/S).\nAž pri vyššom plyne sa čln dostane do kĺzania.',
-  dinghy: 'Okruhová jednoplachetnica\n„Odraziť“ (H) od mola a vytiahni plachtu (L).\nPravý okraj: HLAVNÁ šota a VYSEDÁVANIE – čím vyššie, tým viac sa kormidelník vykloní cez bok.\nUdržuj loď rovno: pri náraze vetra povoľ šotu alebo viac vysedávaj. Prevrátenú loď postavíš tlačidlom „Vzpriamiť“ (V).',
-  cabin: 'Malá kajutová plachetnica 6 m\n„Odraziť“ (H) od mola a vytiahni plachty (L). Motor nemá – z prístavu vyplávaš pod plachtami.\nĽavý palec: koleso kormidla. Pravý okraj: šoty hlavnej a kosatky.',
+  dinghy: 'Okruhová jednoplachetnica\n„Odraziť“ (H) od mola a vytiahni plachtu (L). Vľavo dole kormidelná páka – ťahaj ju prstom (páka doľava = loď doprava).\nPravý okraj: HLAVNÁ šota a VYSEDÁVANIE – čím vyššie, tým viac sa kormidelník vykloní cez bok.\nUdržuj loď rovno: pri náraze vetra povoľ šotu alebo viac vysedávaj. Prevrátenú loď postavíš tlačidlom „Vzpriamiť“ (V).',
+  cabin: 'Malá kajutová plachetnica 6 m\n„Odraziť“ (H) od mola a vytiahni plachty (L). Motor nemá – z prístavu vyplávaš pod plachtami.\nĽavý palec: kormidelná páka (páka doľava = loď doprava). Pravý okraj: šoty hlavnej a kosatky.',
   orava: 'MP Orava – výletná loď 26 m, jeden motor\nStojí priviazaná v Prístave č. 1. Tlačidlo „Výhliadková plavba“ (v menu aj na lište) spustí okruh na Slanický ostrov a späť.\n„Odraziť“ (H) odviaže loď. Pravý okraj: páka SMERU (prevodovka VPRED / N / SPÄŤ, E/Q) a páka VÝKONU (W/S). Prerádzaj len pri malom výkone. Ľavý palec: kormidlo.\nLoď je ťažká – rozbieha sa a zastavuje pomaly. Pristávanie: pod 1 uzol bokom k mólu a „Priraziť“ (H).',
   tp52: 'TP52 – pretekárska plachetnica 15,85 m\nZdvihni kotvu (K) a vytiahni plachty (L). Motor nemá.\nKosatka ⇄ genaker (medzerník) – genaker len s vetrom zboku a zozadu. Je rýchla, ale otáča sa pomalšie.\nPonor 3,3 m – pozor na plytčiny pri brehu.',
 };
@@ -279,7 +289,7 @@ export function toggleMoor() {
     B.v = Math.abs(p) * Math.sign((ox / ol) * sd[0] + (oz / ol) * sd[1]);
     B.lever = idleLever(B);
     if (B.type === 'orava') horn(); else beep(450, 0.1, 0.08);
-    say('Laná sú dole, posádka odstrčila loď od mola.' + (B.def.sails ? ' Vytiahni plachty (L) alebo motor (E).' : ' Pridaj plyn.'), 3);
+    say('Laná sú dole, posádka odstrčila loď od mola.' + (B.def.sails ? ' Vytiahni plachty (L) alebo zaraď motor (páka SMER).' : ' Pridaj plyn.'), 3);
   } else {
     if (Math.abs(B.u) > 0.55) { say('Príliš rýchlo na prirazenie – spomaľ pod 1 uzol.', 2.5); return; }
     const m = findBerth(B, fleet);
@@ -289,6 +299,7 @@ export function toggleMoor() {
     B.moor = m;
     B.sailsUp = false;
     B.motor = 0;
+    if (B.def.motor === 'aux') { B.gear = 0; B.lever = 0; }
     beep(380, 0.1, 0.08);
     say('Posádka hádže laná, loď sa pritiahne k mólu…', 3);
   }
@@ -314,7 +325,7 @@ export function swapBoat() {
 export function refreshButtons() {
   const d = B.def, swap = G.state !== 'title' && !!swapTarget();
   const mo = G.state !== 'title' ? moorState() : '';
-  const key = [d.type, B.anchored, swap, mo, canStartTour(), tour.on, B.sailsUp, B.motor, G.state, reg.on, B.capsized, B.righting].join();
+  const key = [d.type, B.anchored, swap, mo, canStartTour(), tour.on, B.sailsUp, G.state, reg.on, B.capsized, B.righting].join();
   if (key === lastBtn) return;
   lastBtn = key;
   const play = G.state !== 'title';
@@ -324,7 +335,8 @@ export function refreshButtons() {
   $('sail').textContent = 'Kosatka ⇄ ' + (d.type === 'tp52' ? 'Genaker' : 'Spinaker');
   show('trim', play && d.sails);
   show('down', play && d.sails);
-  show('motor', play && d.motor === 'aux');
+  show('motor', false);
+  show('horn', play && (d.type === 'orava' || d.type === 'runabout'));
   show('menuBtn', play);
   show('anchor', play && !B.moor);
   show('swap', swap);
@@ -335,7 +347,6 @@ export function refreshButtons() {
   $('anchor').textContent = B.anchored ? 'Kotva ↑' : 'Kotva ↓';
   $('anchor').classList.toggle('hot', B.anchored);
   $('down').textContent = B.sailsUp ? 'Plachty ↓' : 'Plachty ↑';
-  setMotor(B.motor);
 }
 function inMap(x: number, y: number, pad: number) {
   const mm = mmRect();
@@ -389,27 +400,25 @@ export function toggleSails() {
   $('down').textContent = B.sailsUp ? 'Plachty ↓' : 'Plachty ↑';
   say(B.sailsUp ? 'Posádka vyťahuje plachty…' : 'Posádka sťahuje plachty…', 2.5);
 }
-const MOTOR_TXT: Record<number, string> = { [-1]: 'Motor ▼', 0: 'Motor', 1: 'Motor ▲', 2: 'Motor ▲▲' };
-export function setMotor(m: number) {
-  if (B.def.motor !== 'aux') { B.motor = 0; return; }
-  if (B.anchored && m !== 0) { say('Najprv zdvihni kotvu.', 2); return; }
-  B.motor = clamp(m, -1, 2);
-  $('motor').textContent = MOTOR_TXT[B.motor];
-  $('motor').classList.toggle('hot', B.motor !== 0);
-}
-/** MP Orava: páka prevodovky; preradiť sa dá len pri nízkom výkone (inak by trpela prevodovka) */
+/** páka prevodovky (MP Orava, pomocný motor plachetnice); preradiť sa dá len pri nízkom výkone (inak by trpela prevodovka) */
 export function setGear(g: number) {
   g = clamp(g, -1, 1);
-  if (g === B.gear) return;
+  if (g === B.gear || !(B.type === 'orava' || B.def.motor === 'aux')) return;
+  if (B.anchored && g !== 0) { say('Najprv zdvihni kotvu.', 2); return; }
+  if (B.moor?.tied && g !== 0) { say('Loď je priviazaná – najprv „Odraziť“ (H).', 2); return; }
   if (B.lever > 0.25) { say('Najprv uber výkon (pod 25 %), potom preraď.', 2.5); beep(220, 0.15, 0.08); return; }
   B.gear = g;
   beep(g === 0 ? 260 : 330, 0.07, 0.08);
   say('Prevodovka: ' + (g > 0 ? 'VPRED' : g < 0 ? 'SPÄŤ' : 'NEUTRÁL'), 1.5);
 }
-/** tlačidlo: vyp → pomaly → vpred → späť → vyp */
-export function cycleMotor() {
-  setMotor(B.motor === 0 ? 1 : B.motor === 1 ? 2 : B.motor === 2 ? -1 : 0);
-  beep(B.motor === 0 ? 300 : 420, 0.06, 0.06);
+let hornT = 0;
+/** siréna MP Orava / klaksón motorového člna */
+export function sirena() {
+  if (G.state === 'title' || !(B.type === 'orava' || B.type === 'runabout')) return;
+  const t = performance.now();
+  if (t - hornT < 1500) return;
+  hornT = t;
+  horn(B.type === 'orava');
 }
 export function sailChange() {
   if (B.change > 0 || !hasSpi(B.type)) return;
@@ -545,8 +554,9 @@ export function initInput(ov: HTMLCanvasElement): void {
     if (e.code === 'Space') { e.preventDefault(); sailChange(); }
     if (e.code === 'KeyT') toggleTrim();
     if (e.code === 'KeyL') toggleSails();
-    if (e.code === 'KeyE') { if (B.type === 'orava') setGear(B.gear + 1); else setMotor(B.motor + 1); }
-    if (e.code === 'KeyQ') { if (B.type === 'orava') setGear(B.gear - 1); else setMotor(B.motor - 1); }
+    if (e.code === 'KeyE') setGear(B.gear + 1);
+    if (e.code === 'KeyQ') setGear(B.gear - 1);
+    if (e.code === 'KeyB') sirena();
     if (e.code === 'KeyX') B.rudTarget = 0;
     if (e.code === 'KeyC') cycleCam();
     if (e.code === 'KeyM') toggleSnd();
@@ -565,7 +575,7 @@ export function initInput(ov: HTMLCanvasElement): void {
   btn('swap', () => { startTap(); swapBoat(); });
   btn('moor', () => { startTap(); toggleMoor(); });
   btn('tour', () => { startTap(); startTour(); });
-  btn('motor', () => { startTap(); cycleMotor(); });
+  btn('horn', () => { startTap(); sirena(); });
   btn('cam', () => cycleCam());
   btn('wind', () => {
     G.windLvl = (G.windLvl + 1) % 3;
@@ -583,6 +593,10 @@ export function keyControls(dt: number): void {
     if (keys.KeyW || keys.ArrowUp) B.lever = Math.min(1, B.lever + dt * 0.4);
     if (keys.KeyS || keys.ArrowDown) B.lever = Math.max(0, B.lever - dt * 0.4);
     return;
+  }
+  if (B.def.motor === 'aux') {
+    if (keys.Equal || keys.NumpadAdd || keys.PageUp) B.lever = Math.min(1, B.lever + dt * 0.4);
+    if (keys.Minus || keys.NumpadSubtract || keys.PageDown) B.lever = Math.max(0, B.lever - dt * 0.4);
   }
   if (keys.KeyW) B.main = Math.min(1, B.main + dt * 0.35);
   if (keys.KeyS) B.main = Math.max(0, B.main - dt * 0.35);

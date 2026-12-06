@@ -11,9 +11,9 @@ prejsť a pripomenúť tie, ktoré sa k fáze hodia. Hotové body sa presúvajú
 Každá loď má vlastné ovládanie a prístroje podľa pohonu, plachiet a vybavenia:
 - **Plachetnica 8 m:** koleso kormidla, šoty hlavnej a kosatky/spinakra, pomocný motor (páka); prístroje rýchlosť, vietor, hĺbka, kompas, náklon.
 - **Kajutová 6 m a jednoplachetnica:** ~~kormidelná páka (tiller)~~ hotové; jednoplachetnica navyše mečová doska.
-- **TP52:** koleso, šoty, genaker, regatové prístroje (VMG, rýchlosť proti poláre, čas a vzdialenosť k štartovej čiare, smer k bóji).
+- **TP52:** ~~regatové prístroje~~ hotové; ešte rýchlosť proti poláre (cieľová rýchlosť).
 - **Motorový čln:** ~~volant, otáčkomer~~ hotové; ešte trim motora (kĺzanie), palivo.
-- **MP Orava:** jeden motor (zachovať). ~~páka výkonu + páka smeru (prevodovka), otáčkomer, uhol kormidla~~ hotové; ešte radar/mapa v kormidlovni, tlačidlo sirény.
+- **MP Orava:** jeden motor (zachovať). ~~páka výkonu + páka smeru (prevodovka), otáčkomer, uhol kormidla~~ hotové; ešte radar/mapa v kormidlovni.
 Riešenie: rozloženie ovládania a prístrojov ako konfigurácia pre každý typ lode (HUD + dotykové ovládanie + klávesy).
 
 ### Pirátska loď – easter egg (návrh používateľa)
@@ -46,6 +46,7 @@ Riešenie: rozloženie ovládania a prístrojov ako konfigurácia pre každý ty
 - Počasie a denná doba, nastavenia kvality, ukladanie rekordov.
 
 ## Hotovo
+- (0.1.23) Kormidelná páka (jednoplachetnica, kajutová) ide za prstom ako na obrázku: páka doľava = loď doprava. Plachetnica 8 m: kormidlo pri motore už nie je prehnane ostré (prúd od vrtule pomáha len pri malej rýchlosti), celkovo o niečo pokojnejšie otáčanie. Motor plachetnice ako na MP Orava: páka SMER (V/N/S) a páka VÝKON vedľa šôt, otáčkomer pri stiahnutých plachtách, tlačidlo Motor zrušené. Regatové prístroje (TP52 vždy, ostatné na regate): odpočet, vzdialenosť a čas k čiare, skoro/neskoro, vzdialenosť a smer k bóji, VMG k bóji a odhad času, layline, skutočný vietor, uhol k vetru s cieľovým uhlom (ostri/odpadni). Siréna MP Orava / klaksón motorového člna (tlačidlo, kláves B).
 - (0.1.22) Prístroje podľa lode: otáčkomer pre motorové lode (MP Orava, motorový čln), MP Orava má páku VÝKONU a páku SMERU (prevodovka VPRED / N / SPÄŤ, prerádza sa len pri malom výkone) a panel s prevodovkou, výkonom a uhlom kormidla; kormidelná páka na jednoplachetnici a kajutovej, volant na motorovom člne. Výhliadková plavba ako voľba v menu (Android bez klávesu J).
 - (0.1.20) Nový zvuk zo skutočných nahrávok (Freesound CC0): šplechot o trup, vlna pri prove, laná a plachty, vietor slabý/silný, hrkotanie lanovia, trepotanie, motory (čln, diesel, MP Orava), vŕzganie lana pri móle, kotevná reťaz, siréna, klaksón na štarte regaty.
 - (0.1.20) Kvalita obrazu v menu (Ostrosť / Vyvážená / Plynulosť), rozlíšenie už neklesá pod rozlíšenie obrazovky (Vyvážená), vyhladzovanie hrán FXAA na telefóne.

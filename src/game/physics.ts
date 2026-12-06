@@ -64,7 +64,7 @@ function engine(b: Boat, dt: number): void {
   let on = false, load = 0, k: [number, number] | null = null;
   if (b.type === 'orava') { on = !b.anchored && !b.moor?.tied; load = b.lever; k = RPM.orava; }
   else if (d.motor === 'main') { on = !b.anchored && !b.moor?.tied; load = Math.abs(b.thr); k = RPM.runabout; }
-  else if (d.motor === 'aux') { on = b.motor !== 0 || Math.abs(b.thr) > 0.02; load = Math.abs(b.thr); k = RPM.aux; }
+  else if (d.motor === 'aux') { on = !b.anchored && !b.moor?.tied && (b.gear !== 0 || b.lever > 0.03); load = b.lever; k = RPM.aux; }
   const tgt = on && k ? k[0] + k[1] * load : 0;
   b.rpm += (tgt - b.rpm) * Math.min(1, dt * (tgt > b.rpm ? 1.6 : 2.5));
 }
@@ -94,7 +94,7 @@ interface Phys {
   dinghy?: boolean; // náklon vyrovnáva kormidelník vysedávaním, môže sa prevrátiť
 }
 export const PHYS: Record<string, Phys> = {
-  yacht: { main: SAIL.main, jib: SAIL.jib, spi: SAIL.spi, mass: 1900, lat: 2600, drag: 28, knee: 2.9, kneeK: 950, RM: 17000, ce: 3.8, turn: 1, windage: 2.2 },
+  yacht: { main: SAIL.main, jib: SAIL.jib, spi: SAIL.spi, mass: 1900, lat: 2600, drag: 28, knee: 2.9, kneeK: 950, RM: 17000, ce: 3.8, turn: 0.8, windage: 2.2 },
   cabin: {
     main: { A: 10, bmin: 0.06, brng: 1.5, ao: 0.29 }, jib: { A: 7, bmin: 0.12, brng: 1.2, ao: 0.31 },
     mass: 1000, lat: 1400, drag: 17, knee: 2.7, kneeK: 650, RM: 7600, ce: 2.9, turn: 1.15, windage: 1.4,
@@ -154,9 +154,9 @@ function sailing(b: Boat, dt: number): void {
   Fx += wq * awd[0];
   Fy += wq * awd[1];
   const R = P.drag * b.u * Math.abs(b.u) + P.kneeK * Math.max(0, b.u - P.knee) ** 2 * Math.sign(b.u) + (Math.abs(b.heel) * 60 * b.u + W.A * b.u * 80) * mk;
-  // motor: plyn plynulo k zvolenému stupňu; spätný chod ťahá slabšie
+  // pomocný motor: ako MP Orava – páka výkonu (otáčky) a prevodovka; ťah podľa otáčok nad voľnobehom
   if (b.def.motor === 'aux') {
-    const thrT = [-0.6, 0, 0.45, 1][b.motor + 1];
+    const thrT = b.gear * clamp((b.rpm - RPM.aux[0]) / RPM.aux[1], 0, 1);
     b.thr += clamp(thrT - b.thr, -dt * 0.8, dt * 0.8);
     Fx += b.thr * 360 * (b.thr < 0 ? 0.75 : 1);
   }
@@ -168,7 +168,8 @@ function sailing(b: Boat, dt: number): void {
   const wh = Math.sign(AWA) * 0.035 * Math.abs(b.heel) * Math.min(3, Math.abs(b.u));
   b.rud += clamp(b.rudTarget * 0.61 - b.rud, -1.6 * dt, 1.6 * dt);
   // prúd od vrtule obteká kormidlo – loď sa dá otáčať motorom aj z miesta
-  const ue = b.u + Math.max(0, b.thr) * 1.6;
+  // (prúd od vrtuly pomáha hlavne pri malej rýchlosti; v plavbe už kormidlo obteká voda od pohybu lode)
+  const ue = b.u + Math.max(0, b.thr) * 0.9 * clamp(1 - Math.abs(b.u) / 2.5, 0, 1);
   b.r += ((0.5 * ue * Math.abs(ue) + 0.25 * ue) * b.rud * P.turn + wh - 1.1 * b.r * (Math.abs(b.u) + 0.45)) * dt * 1.6;
   b.hdg = wrapA(b.hdg + b.r * dt);
 
@@ -437,6 +438,7 @@ export function mooredPhysics(b: Boat, dt: number): void {
   b.sailsUp = false;
   b.sailUp = clamp(b.sailUp - dt / 6, 0, 1);
   b.motor = 0;
+  if (b.def.motor === 'aux') b.gear = 0;
   b.lever += (idleLever(b) - b.lever) * Math.min(1, dt * 3);
   b.thr += clamp(0 - b.thr, -dt, dt);
   b.rud += clamp(b.rudTarget * 0.61 - b.rud, -1.6 * dt, 1.6 * dt);
