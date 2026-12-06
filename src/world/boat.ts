@@ -4,6 +4,7 @@ import { flatMaterial, manualMesh, setMatrix } from '../core/materials';
 import { add, clamp, dirR, hx, len, lerp, mulR, mulS, mv3, norm, rot3, sub, wrapA, type M3, type V3 } from '../core/math';
 import { G, type Boat } from '../game/state';
 import { reg } from '../game/regatta';
+import { jobBuoys } from '../game/career';
 import { waveH } from '../game/waves';
 import { SHADOW_LAYER } from '../render/shadow';
 import { boatMaterial, sailMaterial } from './boatMaterials';
@@ -278,7 +279,7 @@ export function buildBuoys(scene: THREE.Object3D): () => void {
   scene.add(...buoys);
   return () => {
     for (let i = 0; i < buoys.length; i++) {
-      const mk = reg.on ? reg.buoys[i] : null;
+      const mk = reg.on ? reg.buoys[i] : jobBuoys()[i];
       buoys[i].visible = !!mk;
       if (mk) setMatrix(buoys[i], [mk[0], WL + waveH(mk[0], mk[1]), mk[1]], rot3(0, 0, 0), 1.6, 1.6, 1.6);
     }

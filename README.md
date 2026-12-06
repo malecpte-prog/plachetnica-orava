@@ -32,7 +32,8 @@ APK a EXE sa zostavujú automaticky cez **GitHub Actions**.
 | Jedna plachta | tlačidlá „Hlavná ↓“ / „Kosatka ↓“ stiahnu jednu plachtu | – |
 | Siréna (MP Orava) / klaksón (čln) | tlačidlo „📯 Siréna“ | B |
 | Pauza / menu (režim a loď) | tlačidlo „☰ Menu“, späť „▶ Pokračovať“ | Esc |
-| Režim Voľná plavba / Regata | prepínač v menu | R v menu |
+| Režim Kariéra / Voľná plavba / Regata | prepínač v menu | U kariéra, R voľná plavba ⇄ regata (v menu) |
+| Kariéra: úlohy a lodenica | tlačidlo „Úlohy“ (loď priviazaná v prístave; počas úlohy jej zrušenie) | U |
 | Výber lode | menu | Enter / 1 plachetnica 8 m, 2 motorový čln, 3 jednoplachetnica, 4 kajutová, 5 TP52, 6 MP Orava |
 | Kotva | tlačidlo „Kotva ↓/↑“ (len pod 2 kn; spustí plachty, vypne motor) | K |
 | Prestúpiť na inú loď | tlačidlo „Prestúpiť“ (na kotve alebo pri móle, do ~45 m od inej stojacej lode) | P |

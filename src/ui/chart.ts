@@ -3,6 +3,7 @@ import { B, G, fleet } from '../game/state';
 import { reg } from '../game/regatta';
 import { HARBORS, PIERS } from '../game/harbors';
 import { tour, tourTargetPos } from '../game/tour';
+import { jobTarget } from '../game/career';
 import { windAt, type WindPt } from '../game/wind';
 import { DP, GX0, GZ0, MK, MS, MX, MZ, PLACES, depthAt, maskAt } from '../world/data';
 import { LX0, LX1, LZ0, LZ1, UI, mmRect } from './layout';
@@ -221,8 +222,9 @@ export function drawMap(c2: CanvasRenderingContext2D): void {
     }
   }
   // výhliadková plavba: cieľ (žltý kruh) a čiara od lode
-  if (tour.on) {
-    const tg = tourTargetPos();
+  const jt = jobTarget();
+  if (tour.on || jt) {
+    const tg = jt ?? tourTargetPos();
     c2.strokeStyle = '#ffd23f';
     c2.lineWidth = 2;
     c2.setLineDash([5, 4]);

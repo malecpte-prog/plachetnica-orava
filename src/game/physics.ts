@@ -561,8 +561,10 @@ export function mooredPhysics(b: Boat, dt: number): void {
 }
 
 /** volá sa, keď sa loď priviaže (výhliadková plavba) */
-let onTied: (b: Boat) => void = () => {};
-export function setOnTied(fn: (b: Boat) => void): void { onTied = fn; }
+const tiedFns: ((b: Boat) => void)[] = [];
+const onTied = (b: Boat) => { for (const f of tiedFns) f(b); };
+/** zavolá fn vždy, keď sa niektorá loď priviaže k mólu (výhliadková plavba, úlohy kariéry) */
+export function setOnTied(fn: (b: Boat) => void): void { tiedFns.push(fn); }
 
 /**
  * Výletná loď MP Orava: ťažký výtlačný trup (~45 t), dva diesely, plyn pákou ako pri člne.

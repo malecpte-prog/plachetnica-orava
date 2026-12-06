@@ -2,6 +2,7 @@ import { clamp, wrapA } from '../core/math';
 import { B, G, KN } from '../game/state';
 import { BEAT, RUN, fmtT, reg, sdOf, standings } from '../game/regatta';
 import { BOARD_S, STOP_S, tour, tourTargetPos } from '../game/tour';
+import { CAR, flash, job, jobTarget } from '../game/career';
 import { RPM } from '../game/physics';
 import { WL } from '../world/data';
 import { drawMap, initChart } from './chart';
@@ -297,6 +298,7 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
   if (reg.on && reg.me) regattaHud(project, W, H);
   if (B.def.sails && ((reg.on && reg.me && !reg.me.fin) || B.type === 'tp52') && !UI.mapBig) racePanel();
   if (tour.on) tourHud(project, W);
+  if (G.mode === 'career') careerHud(project, W);
   if (B.knock > 0 || B.capsized || B.aground > 0) txt(B.knock > 0 || B.capsized ? 'PREVRÁTENIE' : B.depth < B.def.draft + 0.3 ? 'NA PLYTČINE' : 'NA BREHU', W / 2, reg.on ? 72 : 92, 18, '#ff5a46', 'center', 800);
   if (B.headsail === 'spi' && B.def.sails && B.change === 0 && Math.abs(B.AW.a) < 1.1 && Math.floor(G.simT * 3) % 2)
     txt((B.type === 'tp52' ? 'Genaker' : 'Spinaker') + ' kolabuje – odpadni z vetra', W / 2, y0 - 16, 14, '#ffb0a0', 'center', 700);
@@ -546,6 +548,25 @@ function tourHud(project: (p: number[]) => [number, number] | null, W: number): 
       c2.stroke();
       txt(dd > 1000 ? (dd / 1000).toFixed(1) + ' km' : Math.round(dd) + ' m', pp[0], pp[1] - 18, 12, '#ffd23f');
     }
+  }
+}
+/** kariéra: peniaze a reputácia, zmena peňazí, aktuálna úloha a jej cieľ */
+function careerHud(project: (p: number[]) => [number, number] | null, W: number): void {
+  txt(CAR.money + ' €  ·  ★ ' + CAR.rep, W / 2, reg.on ? 92 : 74, 14, '#ffe48a', 'center', 800);
+  if (flash.t > 0) txt(flash.text, W / 2, reg.on ? 110 : 116, 14, flash.good ? '#7dff9a' : '#ff8a78', 'center', 800);
+  const j = job.cur, tg = jobTarget();
+  if (!j || !tg) return;
+  const dd = Math.hypot(tg.x - B.x, tg.z - B.z), dist = dd > 1000 ? (dd / 1000).toFixed(1) + ' km' : Math.round(dd) + ' m';
+  const tl = j.limit ? fmtT(Math.max(0, j.limit - j.t)) + (j.t > j.limit ? ' (neskoro)' : '') : fmtT(j.t);
+  txt(j.title + ' · ' + tl + '  ·  ' + (tg.buoy ? 'k bóji' : 'do: ' + tg.name) + ' ' + dist, W / 2, 96, 16, j.limit && j.t > j.limit ? '#ffb0a0' : '#fff', 'center', 700);
+  const pp = project([tg.x, WL + (tg.buoy ? 4 : 6), tg.z]);
+  if (pp && pp[1] < UI.H - UI.panelH) {
+    c2.strokeStyle = tg.buoy ? '#ff9a3a' : '#ffd23f';
+    c2.lineWidth = 2;
+    c2.beginPath();
+    c2.arc(pp[0], pp[1], 10, 0, 7);
+    c2.stroke();
+    txt(dist, pp[0], pp[1] - 18, 12, tg.buoy ? '#ff9a3a' : '#ffd23f');
   }
 }
 function regattaHud(project: (p: number[]) => [number, number] | null, W: number, H: number): void {
