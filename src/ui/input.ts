@@ -5,6 +5,8 @@ import { cancelRegatta, reg, regattaStart } from '../game/regatta';
 import { audioInit, beep, setMuted } from './audio';
 import { $ } from './dom';
 import { canExit, exitApp, keepAwake } from '../platform/system';
+import { audioVisibility } from './audio';
+import { APP_VERSION, checkUpdate, installUpdate } from '../platform/update';
 import { UI, mmRect, type Slider } from './layout';
 import { say, titleMsg } from './messages';
 import { findBerth } from '../game/harbors';
@@ -69,10 +71,16 @@ export function chooseBoat(t: BoatType) {
   const b = fleet.find((x) => x.type === t);
   if (!b || G.state !== 'title') return;
   if (G.mode === 'regatta' && !b.def.sails) { say('Regata je len pre plachetnice.', 2.5); return; }
+  // z pauzy: tá istá loď vo voľnej plavbe = pokračovať, inak sa doterajšia plavba ukončí
+  if (G.paused) {
+    if (b === B && G.mode === 'free' && !reg.on) { resumeGame(); return; }
+    endGame();
+  }
   setActive(b);
   G.state = 'sail';
   G.st = 0;
   $('menu').style.display = 'none';
+  $('resume').style.display = 'none';
   if (G.mode === 'regatta') {
     if (regattaStart())
       say('Regata · ' + DEFS[t].name + ' · ' + reg.racers.length + ' lode\nŠtart o 30 s: drž sa pod štartovou čiarou (medzi dvoma bójami), prejdi ju až po signále.\n2 okruhy: návetrná bója proti vetru, záveterná, znova návetrná, cieľ = štartová čiara po vetre.\nPrednosť: ľavobok ustupuje pravoboku, návetrná loď záveternej. Kto spôsobí dotyk, otočí sa o 360°.', 12, true);
@@ -80,16 +88,36 @@ export function chooseBoat(t: BoatType) {
   fsAuto = true;
   lastBtn = '';
 }
-/** späť do menu: regata sa zruší, loď ostane zakotvená tam, kde je */
-export function backToMenu() {
+/** ukončí rozbehnutú plavbu: regata sa zruší, loď ostane zakotvená (alebo priviazaná) tam, kde je */
+function endGame() {
   if (reg.on) cancelRegatta(true);
   cancelTour(false);
   if (!B.anchored && !B.moor) dropAnchor(B);
+  G.paused = false;
+  audioVisibility(false);
+}
+/** pauza: hra stojí, menu s tlačidlom „Pokračovať“ (Esc), výberom inej lode a režimu */
+export function backToMenu() {
+  if (G.state === 'title') return;
   G.state = 'title';
+  G.paused = true;
   UI.mapBig = false;
+  audioVisibility(true);
   $('menu').style.display = '';
-  titleMsg();
+  $('resume').style.display = '';
+  say('Pauza\n„▶ Pokračovať“ (Esc) ťa vráti späť do hry.\nVýber inej lode alebo režimu doterajšiu plavbu ukončí.', 0, true);
   lastBtn = '';
+  refreshButtons();
+}
+export function resumeGame() {
+  if (!G.paused) return;
+  G.paused = false;
+  G.state = 'sail';
+  audioVisibility(false);
+  $('menu').style.display = 'none';
+  say('', 0);
+  lastBtn = '';
+  refreshButtons();
 }
 const modeBtns: Record<string, HTMLButtonElement> = {};
 const boatBtns: [BoatType, HTMLButtonElement][] = [];
@@ -114,6 +142,13 @@ function buildMenu() {
     modeBtns[k] = el;
     row.appendChild(el);
   }
+  const res = document.createElement('button');
+  res.id = 'resume';
+  res.className = 'btn mb resume';
+  res.innerHTML = '<b>▶ Pokračovať</b><span>späť do hry (Esc)</span>';
+  res.style.display = 'none';
+  res.addEventListener('click', (e) => { e.stopPropagation(); resumeGame(); });
+  m.appendChild(res);
   m.appendChild(row);
   for (const t of MENU) {
     const d = DEFS[t], el = document.createElement('button');
@@ -135,6 +170,27 @@ function buildMenu() {
     ex.addEventListener('click', (e) => { e.stopPropagation(); exitApp(); });
     m.appendChild(ex);
   }
+  // verzia a kontrola aktualizácie (aplikácia Android/Windows)
+  const ver = document.createElement('div');
+  ver.className = 'ver';
+  ver.textContent = 'verzia ' + APP_VERSION;
+  m.appendChild(ver);
+  checkUpdate().then((u) => {
+    if (!u) return;
+    const up = document.createElement('button');
+    up.className = 'btn mb update';
+    up.innerHTML = '<b></b><span></span>';
+    up.querySelector('b')!.textContent = '⬇ Aktualizovať na ' + u.ver;
+    up.querySelector('span')!.textContent = 'nová verzia na GitHube (' + u.mb.toFixed(0) + ' MB)';
+    let busy = false;
+    up.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (busy) return;
+      busy = true;
+      installUpdate(u, (t) => say(t, 0, true)).finally(() => { busy = false; });
+    });
+    m.insertBefore(up, ver);
+  });
   setMode('free');
 }
 
@@ -436,6 +492,7 @@ export function initInput(ov: HTMLCanvasElement): void {
       if (e.code === 'Digit5') chooseBoat('tp52');
       if (e.code === 'Digit6') chooseBoat('orava');
       if (e.code === 'KeyR') setMode(G.mode === 'free' ? 'regatta' : 'free');
+      if (e.code === 'Escape') resumeGame();
       return;
     }
     if (e.code === 'Escape') { if (UI.mapBig) UI.mapBig = false; else backToMenu(); return; }

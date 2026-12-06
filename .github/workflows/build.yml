@@ -1,7 +1,8 @@
 name: Build APK a EXE
 
 # Spúšťa sa pri každom pushnutí do main, pri pull requeste, ručne (Actions → Run workflow)
-# a pri značke v* (napr. v0.2.0) – vtedy sa navyše vytvorí GitHub Release so súbormi na stiahnutie.
+# a pri značke v*. Pri každom nahratí do main (aj pri značke) sa vytvorí GitHub Release v<verzia> s APK a EXE –
+# z neho si hra stiahne aktualizáciu (src/platform/update.ts).
 on:
   push:
     branches: [main]
@@ -54,6 +55,8 @@ jobs:
           cache: gradle
       - run: npm ci
       - name: Build webu a synchronizácia do Android projektu
+        env:
+          APP_VERSION: ${{ needs.version.outputs.name }}
         run: npm run build && npx cap sync android
       # Android SDK je na runneri ubuntu-latest predinštalované (ANDROID_HOME); chýbajúcu platformu si Gradle stiahne sám.
       - name: Gradle assembleDebug
@@ -88,6 +91,8 @@ jobs:
           workspaces: src-tauri -> target
       - run: npm ci
       - name: Tauri build (web + Rust + NSIS inštalátor)
+        env:
+          APP_VERSION: ${{ needs.version.outputs.name }}
         run: npx tauri build --config "{\"version\":\"${{ needs.version.outputs.name }}\"}"
       - name: Zbalenie výstupov
         run: |
@@ -103,7 +108,7 @@ jobs:
 
   release:
     name: GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: [version, android, windows]
     runs-on: ubuntu-latest
     permissions:
@@ -115,6 +120,9 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ needs.version.outputs.name }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
           name: Plachetnica Orava ${{ needs.version.outputs.name }}
           files: out/*
           generate_release_notes: true
