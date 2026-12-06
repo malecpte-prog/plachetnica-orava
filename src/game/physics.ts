@@ -2,7 +2,7 @@ import { clamp, wrapA } from '../core/math';
 import { depthAt, maskAt } from '../world/data';
 import { thud } from '../ui/audio';
 import { say } from '../ui/messages';
-import { B, G, type Boat } from './state';
+import { B, G, idleLever, type Boat } from './state';
 import { reg } from './regatta';
 import { W, waveH } from './waves';
 import { windAt, type WindPt } from './wind';
@@ -56,7 +56,21 @@ function appWind(b: Boat) {
 }
 
 /** jeden krok fyziky lode (hráčovej alebo súpera) */
+/** otáčky motorov: voľnobeh a rozsah [ot/min] */
+export const RPM: Record<string, [number, number]> = { orava: [650, 1450], runabout: [900, 5100], aux: [850, 2400] };
+/** otáčky plynulo sledujú páku / stupeň; motor stojí na kotve a pri móle (MP Orava a čln), pomocný motor podľa stupňa */
+function engine(b: Boat, dt: number): void {
+  const d = b.def;
+  let on = false, load = 0, k: [number, number] | null = null;
+  if (b.type === 'orava') { on = !b.anchored && !b.moor?.tied; load = b.lever; k = RPM.orava; }
+  else if (d.motor === 'main') { on = !b.anchored && !b.moor?.tied; load = Math.abs(b.thr); k = RPM.runabout; }
+  else if (d.motor === 'aux') { on = b.motor !== 0 || Math.abs(b.thr) > 0.02; load = Math.abs(b.thr); k = RPM.aux; }
+  const tgt = on && k ? k[0] + k[1] * load : 0;
+  b.rpm += (tgt - b.rpm) * Math.min(1, dt * (tgt > b.rpm ? 1.6 : 2.5));
+}
+
 export function physics(b: Boat, dt: number): void {
+  engine(b, dt);
   if (b.moor) mooredPhysics(b, dt);
   else if (b.anchored) anchorPhysics(b, dt);
   else if (b.def.type === 'runabout') motorboat(b, dt);
@@ -423,7 +437,7 @@ export function mooredPhysics(b: Boat, dt: number): void {
   b.sailsUp = false;
   b.sailUp = clamp(b.sailUp - dt / 6, 0, 1);
   b.motor = 0;
-  b.lever += (0.2 - b.lever) * Math.min(1, dt * 3);
+  b.lever += (idleLever(b) - b.lever) * Math.min(1, dt * 3);
   b.thr += clamp(0 - b.thr, -dt, dt);
   b.rud += clamp(b.rudTarget * 0.61 - b.rud, -1.6 * dt, 1.6 * dt);
   b.hr += ((0 - b.heel) * 5 - b.hr * 3) * dt;
@@ -450,9 +464,9 @@ export function setOnTied(fn: (b: Boat) => void): void { onTied = fn; }
  */
 function ship(b: Boat, dt: number): void {
   const { AWS, awd, f, s } = appWind(b);
-  const lv = b.lever;
-  const thrT = lv < 0.1 ? -0.5 : lv < 0.28 ? 0 : (lv - 0.28) / 0.72;
-  b.thr += clamp(thrT - b.thr, -dt * 0.35, dt * 0.3);
+  // jeden motor: páka výkonu (otáčky) a páka prevodovky (vpred / neutrál / späť); ťah podľa otáčok nad voľnobehom
+  const thrT = b.gear * clamp((b.rpm - RPM.orava[0]) / RPM.orava[1], 0, 1);
+  b.thr += clamp(thrT - b.thr, -dt * 0.6, dt * 0.6);
   const M = 52000, u = b.u;
   const T = b.thr * 9500 * (b.thr < 0 ? 0.7 : 1);
   const R = 420 * u * Math.abs(u) + 400 * u + W.A * u * 300;
