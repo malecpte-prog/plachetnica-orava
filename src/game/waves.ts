@@ -21,9 +21,3 @@ export function sigHeight(comps: Component[]): number {
   for (const c of comps) e += 2 * (c.re * c.re + c.im * c.im);
   return 4 * Math.sqrt(e);
 }
-
-/** nárazy vetra (tmavšie škvrny na vode) */
-export function gustAt(x: number, z: number, gx: number, gy: number): number {
-  const s = x * W.dir[0] + z * W.dir[1] - gx, c = x * -W.dir[1] + z * W.dir[0];
-  return 0.5 * Math.sin(s * 0.006 + Math.sin(c * 0.004) * 2) * Math.sin(c * 0.005 + 1.3) + 0.5 * Math.sin(s * 0.011 + c * 0.007 + gy);
-}

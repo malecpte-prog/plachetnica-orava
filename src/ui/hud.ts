@@ -1,6 +1,6 @@
 import { clamp, wrapA } from '../core/math';
 import { B, G, KN } from '../game/state';
-import { fmtT, reg } from '../game/regatta';
+import { fmtT, reg, sdOf, standings } from '../game/regatta';
 import { WL } from '../world/data';
 import { drawMap, initChart } from './chart';
 import { UI } from './layout';
@@ -119,6 +119,11 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     arrow(B.AW.a, '#ffd23f', 0.42);
     txt(Math.round((Math.abs(B.AW.a) * 180) / Math.PI) + '°', x, cy + r * 0.58, Math.max(9, r * 0.17), '#ffd23f', 'center', 700);
     txt('vietor ' + (G.TW.spd * KN).toFixed(0) + ' kn', x, y0 + 8, Math.max(9, r * 0.15), '#cfe6f5');
+    // miestny vietor: náraz / útlm / závetrie a smer
+    const tag = G.shelter < 0.8 ? ['závetrie', '#9fb4c0'] : G.gust > 0.4 ? ['náraz ▲', '#7dff9a'] : G.gust < -0.4 ? ['útlm ▼', '#ffb0a0'] : null;
+    const wd = Math.round(((G.TW.dir % 360) + 360) % 360);
+    txt('z ' + String(wd).padStart(3, '0') + '°', x, cy + r * 0.78, Math.max(8, r * 0.13), '#9aa6ad');
+    if (tag) txt(tag[0], x, y0 - 6, Math.max(9, r * 0.15), tag[1], 'center', 700);
   }
   // kurz, náklon, VMG
   {
@@ -249,21 +254,8 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     if (info) txt(info, x, y - r * 1.08 - 26, 11, '#ffd23f', 'center', 700);
   }
   // regata
-  if (reg.on) {
-    const m = reg.marks[reg.idx], dd = Math.hypot(m[0] - B.x, m[1] - B.z);
-    if (reg.cd > 0) txt('Štart za ' + Math.ceil(reg.cd) + ' s', W / 2, H * 0.42, 26, '#ffd23f', 'center', 800);
-    else txt(fmtT(reg.t) + '  ·  ' + reg.names[reg.idx] + ' ' + Math.round(dd) + ' m', W / 2, 96, 16, '#fff', 'center', 700);
-    const pp = project([m[0], WL + 5, m[1]]);
-    if (pp && pp[1] < H - UI.panelH) {
-      c2.strokeStyle = '#ffd23f';
-      c2.lineWidth = 2;
-      c2.beginPath();
-      c2.arc(pp[0], pp[1], 10, 0, 7);
-      c2.stroke();
-      txt(Math.round(dd) + ' m', pp[0], pp[1] - 18, 12, '#ffd23f');
-    }
-  }
-  if (B.knock > 0 || B.capsized || B.aground > 0) txt(B.knock > 0 || B.capsized ? 'PREVRÁTENIE' : B.depth < B.def.draft + 0.3 ? 'NA PLYTČINE' : 'NA BREHU', W / 2, 92, 18, '#ff5a46', 'center', 800);
+  if (reg.on && reg.me) regattaHud(project, W, H);
+  if (B.knock > 0 || B.capsized || B.aground > 0) txt(B.knock > 0 || B.capsized ? 'PREVRÁTENIE' : B.depth < B.def.draft + 0.3 ? 'NA PLYTČINE' : 'NA BREHU', W / 2, reg.on ? 72 : 92, 18, '#ff5a46', 'center', 800);
   if (B.headsail === 'spi' && B.def.sails && B.change === 0 && Math.abs(B.AW.a) < 1.1 && Math.floor(G.simT * 3) % 2)
     txt((B.type === 'tp52' ? 'Genaker' : 'Spinaker') + ' kolabuje – odpadni z vetra', W / 2, y0 - 16, 14, '#ffb0a0', 'center', 700);
   minimap();
@@ -289,4 +281,69 @@ function thrSlider(s: { x: number; w: number; y0: number; y1: number }) {
   txt(B.thr < -0.02 ? 'späť' : p + '%', s.x, s.y0 - 12, 10, '#b8c4ca');
   txt('vpred ↑', s.x - s.w * 0.6, s.y0 + 8, 10, 'rgba(255,255,255,.55)', 'right');
   txt('späť ↓', s.x - s.w * 0.6, s.y1 - 8, 10, 'rgba(255,255,255,.55)', 'right');
+}
+
+/** regata: odpočet, poradie, ďalší cieľ, štartová čiara, predčasný štart, pokuta, mená súperov, výsledky */
+function regattaHud(project: (p: number[]) => [number, number] | null, W: number, H: number): void {
+  const me = reg.me!, st = standings(), pos = st.indexOf(me) + 1, n = st.length;
+  const top = H - UI.panelH;
+  const mark = (p: [number, number], label: string, col: string) => {
+    const pp = project([p[0], WL + 4, p[1]]);
+    if (!pp || pp[1] > top) return;
+    c2.strokeStyle = col;
+    c2.lineWidth = 2;
+    c2.beginPath();
+    c2.arc(pp[0], pp[1], 10, 0, 7);
+    c2.stroke();
+    txt(label, pp[0], pp[1] - 18, 12, col);
+  };
+  // štartová / cieľová čiara: prerušovaná čiara medzi bójami
+  const lineOn = reg.cd > 0 || me.ocs || me.idx === 3;
+  if (lineOn) {
+    const a = project([reg.buoys[2][0], WL + 1, reg.buoys[2][1]]), b = project([reg.buoys[3][0], WL + 1, reg.buoys[3][1]]);
+    if (a && b) {
+      c2.setLineDash([8, 6]);
+      c2.strokeStyle = me.idx === 3 ? '#7dff9a' : '#ffd23f';
+      c2.lineWidth = 2;
+      c2.beginPath();
+      c2.moveTo(a[0], a[1]);
+      c2.lineTo(b[0], b[1]);
+      c2.stroke();
+      c2.setLineDash([]);
+    }
+  }
+  if (reg.cd > 0) {
+    const sd = sdOf(B);
+    txt('Štart za ' + Math.ceil(reg.cd) + ' s', W / 2, H * 0.36, 26, '#ffd23f', 'center', 800);
+    txt(sd < 0 ? 'pod čiarou · ' + Math.round(-sd) + ' m k čiare' : 'NAD ČIAROU – vráť sa pod ňu!', W / 2, H * 0.36 + 26, 14, sd < 0 ? '#fff' : '#ff8a78', 'center', 700);
+  } else if (!me.fin) {
+    const m = reg.marks[me.idx], dd = Math.hypot(m[0] - B.x, m[1] - B.z);
+    txt(fmtT(reg.t) + '  ·  ' + (me.ocs ? 'späť pod čiaru' : reg.names[me.idx] + ' ' + Math.round(dd) + ' m') + '  ·  ' + pos + '. z ' + n, W / 2, 96, 16, '#fff', 'center', 700);
+    if (!me.ocs && me.idx < 3) mark(m, Math.round(dd) + ' m', '#ffd23f');
+  }
+  let y = 118;
+  if (me.ocs && reg.cd <= 0) { txt('PREDČASNÝ ŠTART – vráť sa pod štartovú čiaru', W / 2, y, 15, '#ff5a46', 'center', 800); y += 20; }
+  if (me.pen) txt('POKUTA: otoč sa o 360° (zostáva ' + Math.max(0, Math.round(360 - (Math.abs(me.penAcc) * 180) / Math.PI)) + '°)', W / 2, y, 15, '#ff5a46', 'center', 800);
+  // mená súperov nad loďami
+  for (const r of reg.racers) {
+    if (r.me) continue;
+    const d = Math.hypot(r.b.x - B.x, r.b.z - B.z);
+    if (d > 900) continue;
+    const pp = project([r.b.x, WL + (r.b.def.bow + r.b.def.stern) * 0.9 + 2, r.b.z]);
+    if (!pp || pp[1] > top) continue;
+    const p = st.indexOf(r) + 1;
+    txt(p + '. ' + r.name + (r.pen ? ' ⟲' : '') + (r.ocs && reg.cd <= 0 ? ' (predčasne)' : ''), pp[0], pp[1], 11, r.pen || r.ocs ? '#ffb0a0' : '#e8eef1', 'center', 700);
+  }
+  // výsledky po dojazde
+  if (reg.done && reg.doneT > 3) {
+    const w = 250, h = 34 + n * 20, x0 = W / 2 - w / 2, y0 = 130;
+    c2.fillStyle = 'rgba(10,20,28,.78)';
+    c2.fillRect(x0, y0, w, h);
+    txt('Výsledky', W / 2, y0 + 16, 14, '#ffd23f', 'center', 800);
+    st.forEach((r, i) => {
+      const yy = y0 + 36 + i * 20;
+      txt(i + 1 + '. ' + r.name, x0 + 14, yy, 13, r.me ? '#ffd23f' : '#fff', 'left', r.me ? 800 : 600);
+      txt(r.fin ? fmtT(r.fin) : 'na trati', x0 + w - 14, yy, 13, r.fin ? '#fff' : '#9aa6ad', 'right', 600);
+    });
+  }
 }

@@ -69,15 +69,15 @@ export function chooseBoat(t: BoatType) {
   G.st = 0;
   $('menu').style.display = 'none';
   if (G.mode === 'regatta') {
-    regattaStart();
-    say('Regata · ' + DEFS[t].name + '\n2 okruhy: návetrná bója proti vetru a späť. Štart o 10 s.\nMinimapu zväčšíš ťuknutím, bóje sú na nej oranžové.', 7, true);
+    if (regattaStart())
+      say('Regata · ' + DEFS[t].name + ' · ' + reg.racers.length + ' lode\nŠtart o 30 s: drž sa pod štartovou čiarou (medzi dvoma bójami), prejdi ju až po signále.\n2 okruhy: návetrná bója proti vetru, záveterná, znova návetrná, cieľ = štartová čiara po vetre.\nPrednosť: ľavobok ustupuje pravoboku, návetrná loď záveternej. Kto spôsobí dotyk, otočí sa o 360°.', 12, true);
   } else say(HELP[t] ?? DEFS[t].name, 9, true);
   fsAuto = true;
   lastBtn = '';
 }
 /** späť do menu: regata sa zruší, loď ostane zakotvená tam, kde je */
 export function backToMenu() {
-  if (reg.on) cancelRegatta();
+  if (reg.on) cancelRegatta(true);
   if (!B.anchored) dropAnchor(B);
   G.state = 'title';
   UI.mapBig = false;

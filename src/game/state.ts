@@ -80,6 +80,7 @@ export const G = {
   muted: false,
   simT: 0, st: 0,
   gustX: 0, gustY: 0,
+  gust: 0, shelter: 1, // náraz (−1..1) a závetrie (0..1) pri hráčovej lodi
   windBase: 6,
   windDirBase: 270,
   TW: { dir: 270, spd: 6 }, // skutočný vietor (odkiaľ fúka [°], m/s)

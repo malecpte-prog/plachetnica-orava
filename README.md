@@ -41,6 +41,23 @@ APK a EXE sa zostavujú automaticky cez **GitHub Actions**.
 | Zvuk | tlačidlo | M |
 | Celá obrazovka | tlačidlo „⛶ Celá“ | F11 |
 
+## Vietor
+
+Vietor nie je všade rovnaký:
+- **nárazy a útlmy** – tmavšie zvlnené škvrny na vode sa posúvajú s vetrom; v náraze fúka až o 30 % silnejšie a mierne sa stáča,
+- **otáčanie** – celkový smer sa pomaly mení o niekoľko stupňov sem a tam (smer „z 270°“ na ukazovateli vetra),
+- **závetrie** – za kopcami a lesom na návetrnom brehu je vietor slabší a nestálejší, hladina je tam hladšia.
+
+Na ukazovateli vetra sa zobrazí „náraz ▲“, „útlm ▼“ alebo „závetrie“. Veľká mapa ukazuje šípky miestneho vetra.
+
+## Regata
+
+V menu vyber **Regata** a plachetnicu. Proti tebe jachtia 4 súperi (na telefóne 3) na rovnakej lodi a podľa tej istej fyziky.
+- Štart: 30 s odpočet, drž sa pod štartovou čiarou (prerušovaná čiara medzi dvoma bójami) a prejdi ju až po signále. Kto je pri signále nad čiarou, musí sa vrátiť pod ňu.
+- Trať: návetrná bója proti vetru → záveterná bója → návetrná → cieľ = štartová čiara prejdená po vetre.
+- Prednosť: loď na ľavoboku (vietor zľava) ustupuje lodi na pravoboku; na rovnakom boku ustupuje návetrná loď. Kto spôsobí dotyk, musí sa otočiť o 360° (nesplnená pokuta = +60 s).
+- Hore je čas, ďalší cieľ, vzdialenosť a poradie; po dojazde tabuľka výsledkov.
+
 ## Štruktúra projektu
 
 ```

@@ -1,6 +1,7 @@
 import { clamp, hash } from '../core/math';
 import { B, G, fleet } from '../game/state';
 import { reg } from '../game/regatta';
+import { windAt, type WindPt } from '../game/wind';
 import { DP, GX0, GZ0, MK, MS, MX, MZ, PLACES, depthAt, maskAt } from '../world/data';
 import { LX0, LX1, LZ0, LZ1, UI, mmRect } from './layout';
 import { say } from './messages';
@@ -128,6 +129,7 @@ export function mapButton(x: number, y: number): boolean {
 export function zoomSmall(d: number): void { MAP.zi = clamp(MAP.zi + d, 0, ZOOMS.length - 1); }
 
 // --- kreslenie ---
+const wpt: WindPt = { dir: 0, spd: 0, gust: 0, shelter: 1 };
 export function drawMap(c2: CanvasRenderingContext2D): void {
   const { R, x0, z0, w, h } = view(), k = R.w / w, big = UI.mapBig;
   const sx = (x: number) => R.x + (x - x0) * k, sy = (z: number) => R.y + (z - z0) * k;
@@ -193,9 +195,17 @@ export function drawMap(c2: CanvasRenderingContext2D): void {
     c2.fillStyle = '#fff';
     c2.fillText(n, x, y - 4);
   }
-  if (reg.on)
-    reg.marks.forEach((m, i) => {
-      c2.fillStyle = i === reg.idx ? '#ffd23f' : '#ff7a1a';
+  if (reg.on) {
+    const me = reg.me, nx = me ? reg.marks[me.idx] : null;
+    // štartová / cieľová čiara
+    const [p1, p2] = [reg.buoys[2], reg.buoys[3]];
+    c2.strokeStyle = '#ff7a1a';
+    c2.lineWidth = 1.5;
+    c2.setLineDash([4, 3]);
+    c2.beginPath(); c2.moveTo(sx(p1[0]), sy(p1[1])); c2.lineTo(sx(p2[0]), sy(p2[1])); c2.stroke();
+    c2.setLineDash([]);
+    reg.buoys.forEach((m) => {
+      c2.fillStyle = nx && Math.hypot(nx[0] - m[0], nx[1] - m[1]) < 1 ? '#ffd23f' : '#ff7a1a';
       c2.strokeStyle = '#000';
       c2.lineWidth = 1;
       c2.beginPath();
@@ -203,6 +213,23 @@ export function drawMap(c2: CanvasRenderingContext2D): void {
       c2.fill();
       c2.stroke();
     });
+  }
+  // veľká mapa: šípky miestneho vetra (dlhšia a tmavšia = silnejší, nárazy sa posúvajú s vetrom)
+  if (big) {
+    const ws = [50, 100, 200, 300, 500, 1000].find((v) => v * k >= 56) ?? 1000;
+    for (let gz = Math.floor(z0 / ws); gz <= Math.ceil((z0 + h) / ws); gz++)
+      for (let gx = Math.floor(x0 / ws); gx <= Math.ceil((x0 + w) / ws); gx++) {
+        const x = (gx + 0.5) * ws, z = (gz + 0.5) * ws;
+        if (maskAt(x, z) < 0.6) continue;
+        const wv = windAt(x, z, wpt), rel = wv.spd / Math.max(0.5, G.windBase);
+        const a = (wv.dir * Math.PI) / 180, dx = -Math.sin(a), dz = Math.cos(a), L = 7 + rel * 13;
+        const cx = sx(x), cy = sy(z), ex = cx + dx * L * 0.5, ey = cy + dz * L * 0.5;
+        c2.strokeStyle = c2.fillStyle = rel > 1.12 ? 'rgba(10,40,110,.85)' : rel < 0.85 ? 'rgba(90,110,130,.55)' : 'rgba(30,70,140,.7)';
+        c2.lineWidth = rel > 1.12 ? 2.2 : 1.4;
+        c2.beginPath(); c2.moveTo(cx - dx * L * 0.5, cy - dz * L * 0.5); c2.lineTo(ex, ey); c2.stroke();
+        c2.beginPath(); c2.moveTo(ex + dx * 4, ey + dz * 4); c2.lineTo(ex - dz * 3, ey + dx * 3); c2.lineTo(ex + dz * 3, ey - dx * 3); c2.fill();
+      }
+  }
   // ostatné lode (žlté), vlastná loď (biela šípka)
   const bs = Math.max(big ? 9 : 6, Math.min(16, 8 * k));
   const boat = (x: number, z: number, hdg: number, s: number, col: string) => {
@@ -222,6 +249,22 @@ export function drawMap(c2: CanvasRenderingContext2D): void {
     c2.restore();
   };
   for (const b of fleet) if (b !== B) boat(b.x, b.z, b.hdg, bs * 0.65, '#ffd23f');
+  // súperi v regate (oranžové) s menami na veľkej mape
+  if (reg.on)
+    for (const r of reg.racers) {
+      if (r.me) continue;
+      boat(r.b.x, r.b.z, r.b.hdg, bs * 0.7, '#ff9a3a');
+      if (big) {
+        c2.font = '600 11px system-ui,sans-serif';
+        c2.textAlign = 'left';
+        c2.textBaseline = 'middle';
+        c2.lineWidth = 3;
+        c2.strokeStyle = 'rgba(0,0,0,.6)';
+        c2.strokeText(r.name, sx(r.b.x) + 9, sy(r.b.z));
+        c2.fillStyle = '#fff';
+        c2.fillText(r.name, sx(r.b.x) + 9, sy(r.b.z));
+      }
+    }
   boat(B.x, B.z, B.hdg, bs, '#ffffff');
   // mierka
   if (big || MAP.zi > 0) {
@@ -266,7 +309,7 @@ export function drawMap(c2: CanvasRenderingContext2D): void {
     c2.fillStyle = 'rgba(20,30,40,.85)';
     c2.textAlign = 'right';
     c2.textBaseline = 'bottom';
-    c2.fillText('hĺbky v metroch (odhad dna) · dva prsty / koliesko = zväčšenie, ťahaj = posun', R.x + R.w - 50, R.y + R.h - 4);
+    c2.fillText('hĺbky v metroch (odhad dna) · šípky = miestny vietor · dva prsty / koliesko = zväčšenie, ťahaj = posun', R.x + R.w - 50, R.y + R.h - 4);
   }
   c2.restore();
   c2.strokeStyle = 'rgba(255,255,255,.75)';
