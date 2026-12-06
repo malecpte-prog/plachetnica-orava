@@ -4,7 +4,6 @@ Tento súbor zbiera pripomienky a nápady, aby sa nestratili. Pri plánovaní ď
 prejsť a pripomenúť tie, ktoré sa k fáze hodia. Hotové body sa presúvajú dole do „Hotovo“.
 
 ## Pripomienky na opravu (od používateľa, po 0.1.16)
-- **Most pri Námestove chýba** – vymodelovať čo najrealistickejšie (podľa ortofota, výšky z DMP, fotografií).
 
 ### Ovládanie a prístroje podľa lode (návrh používateľa)
 Každá loď má vlastné ovládanie a prístroje podľa pohonu, plachiet a vybavenia:
@@ -82,6 +81,7 @@ Ekonomika (peniaze) je **len v kariére**.
 - Počasie a denná doba, nastavenia kvality, ukladanie rekordov.
 
 ## Hotovo
+- (0.1.34) Most v Námestove: poloha podľa ortofota, výška podľa DMR (cesta ~450 m po zalesnenom násype, potom most ~300 m nad pôvodným korytom Oravy), 9 polí na pilieroch, nosníky, vozovka s chodníkmi, zábradlie, lampy. Piliere sú prekážky; podjazdná výška ~6–7 m – plachetnice so stožiarom a MP Orava pod mostom neprejdú (hra upozorní), motorový čln a veslica áno. Rozpätie polí je odhad (projekt mosta nie je dostupný).
 - (0.1.33) Nový kormidelník jednoplachetnice: tvarované telo s plávacou vestou, tričko, ruky (šota a predĺženie páky), hlava so šiltovkou a okuliarmi; nohy zostávajú v lodi pod popruhom a pri vysedávaní sa nakláňa len trup. Nové stromy: smreky s ovisnutými poschodiami vetiev, borovice (vysoký kmeň, koruna z chumáčov), listnáče s korunou zo zhlukov; zaoblené tieňovanie; blízke a ďaleké modely sa už neprekrývajú. Inštalátor pre Windows: slovenské popisy políčok (odkaz na ploche, odstránenie dát hry pri odinštalovaní) – predtým boli prázdne.
 - (0.1.32) Návod s obrázkami (hlavné menu a pauza → 📖 Návod): prístroje s očíslovaným popisom, plachtenie (kurzy voči vetru, obrat, prehodenie), preteky (štart, trate, layline, prednosť), šampionát, kariéra (postup, značky na mape), ovládanie. Layline aj v mape; v pauze voľba „Layline: na vode aj v mape / na vode / v mape / vypnuté“. Šampionát: Oravský pohár (3 regaty) alebo Majstrovstvá Oravy (5 regát) na pevných tratiach, rovnakí súperi, vietor podľa rozpisu, body za poradie (najmenej vyhráva), priebežná a celková tabuľka, uložený priebeh (pokračovať neskôr).
 - (0.1.31) Jachtárske prístroje bez textového poľa – všetko v ciferníkoch: rýchlomer s druhou (modrou) ručičkou VMC = rýchlosť k cieľu (bez cieľa VMG); ukazovateľ vetra so značkami cieľového uhla proti vetru / po vetre, oblúkom opravy (ostri / odpadni), smerom k cieľu (žltý kosoštvorec) a náklonomerom; kompas s otočnou ružicou – kurz hore, vietor (modrá šípka), cieľ (žltý), kurzy na oboch bokoch po obrate (zelená / červená), v strede vzdialenosť a čas k cieľu a pomocník: „obrat o 350 m“ → „OBRAT!“ → „na dosah ✓“ (po vetre so spinakrom „PREHOĎ“), pri štarte vzdialenosť a čas k čiare, skoro / neskoro. Layline na vode (zelená / červená prerušovaná čiara od cieľa). Pomocník funguje pri každom cieli: regata, úloha v kariére, výhliadková plavba aj vlastný cieľ – ťuknutím na vodu alebo prístav vo veľkej mape (voľná plavba, kariéra bez úlohy); zrušenie ťuknutím na cieľ, po dosiahnutí sa zruší sám.

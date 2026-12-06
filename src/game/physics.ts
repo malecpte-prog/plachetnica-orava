@@ -7,6 +7,7 @@ import { reg } from './regatta';
 import { W, waveH } from './waves';
 import { windAt, type WindPt } from './wind';
 import { pierHit } from './harbors';
+import { AIR, bridgeHit, clearance, toBridge } from './bridge';
 
 /** správy a zvuky len pre hráčovu loď */
 const me = (b: Boat) => b === B;
@@ -355,6 +356,25 @@ function move(b: Boat, f: number[], s: number[], dt: number): void {
     // dno brzdí; pohyb do hlbšej vody je voľný
     b.u *= Math.max(0, 1 - dt * 4);
     b.v *= Math.max(0, 1 - dt * 4);
+    return;
+  }
+  // most v Námestove: piliere, a pre vysoké lode (stožiar) aj mostovka
+  let bh: { dir: number[]; mast: boolean } | null = null;
+  for (const p of pts) if ((bh = bridgeHit(b, p[0], p[1]))) break;
+  if (bh) {
+    if (b.aground <= 0 && Math.abs(b.u) > 0.3) {
+      me(b) && thud(Math.min(1, 0.25 + Math.abs(b.u) * 0.12));
+      if (me(b)) {
+        if (bh.mast) say('Stožiar sa pod most nezmestí! Podjazdná výška je tu ' + clearance(toBridge(b.x, b.z).s).toFixed(1) + ' m, tvoja loď má ' + AIR[b.type].toFixed(1) + ' m.\nPod mostom prejde len motorový čln alebo veslica.', 3.5);
+        else say('Náraz do piliera mosta!', 2.5);
+      }
+      b.bumps++;
+    }
+    b.aground = 1;
+    b.u = -b.u * 0.2;
+    b.v *= -0.2;
+    b.x += bh.dir[0] * 0.25;
+    b.z += bh.dir[1] * 0.25;
     return;
   }
   // mólo: rovnako ako breh, loď sa odrazí od jeho hrany
