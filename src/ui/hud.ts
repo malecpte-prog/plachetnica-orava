@@ -168,9 +168,9 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
   }
   // indikátory trimu
   if (B.def.sails) {
-    const x0 = xs[3] - d * 0.65, w = d * 1.3, rowH = Math.min(r * 0.62, 26), hd = B.headsail === 'spi' ? 'SPINAKER' : 'KOSATKA';
+    const x0 = xs[3] - d * 0.65, w = d * 1.3, rowH = Math.min(r * 0.62, 26), hd = B.headsail === 'spi' ? (B.type === 'tp52' ? 'GENAKER' : 'SPINAKER') : 'KOSATKA', dg = B.type === 'dinghy';
     const al = B.alphas;
-    const rows: [string, number, boolean][] = [['HLAVNÁ', al.m, al.mLuff], [B.change > 0 ? 'VÝMENA…' : hd, al.h, al.hLuff && al.hs > 0.2]];
+    const rows: [string, number, boolean][] = [['HLAVNÁ', al.m, al.mLuff], dg ? ['NÁKLON', 0, false] : [B.change > 0 ? 'VÝMENA…' : hd, al.h, al.hLuff && al.hs > 0.2]];
     c2.fillStyle = 'rgba(8,14,18,.85)';
     c2.fillRect(x0, cy - rowH * 1.6, w, rowH * 3.2);
     c2.strokeStyle = '#4a545c';
@@ -178,6 +178,20 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     c2.strokeRect(x0, cy - rowH * 1.6, w, rowH * 3.2);
     rows.forEach(([n, a, lf], i) => {
       const yy = cy - rowH * 0.8 + i * rowH * 1.55, bx = x0 + 8, bw = w - 16;
+      if (dg && i === 1) {
+        // jednoplachetnica: náklon na návetrnú (vysedáva priveľa) alebo závetrnú stranu (málo)
+        const hl = (B.heel + B.rollW) * -B.side, p = clamp(0.5 + hl * 0.55, 0, 1), ok = Math.abs(hl) < 0.18, bad = Math.abs(hl) > 0.55;
+        txt(n, bx, yy - rowH * 0.38, Math.max(8, rowH * 0.36), '#cfd6da', 'left', 700);
+        c2.fillStyle = '#22292e';
+        c2.fillRect(bx, yy, bw, rowH * 0.32);
+        c2.fillStyle = 'rgba(63,191,85,.55)';
+        c2.fillRect(bx + bw * 0.4, yy, bw * 0.2, rowH * 0.32);
+        c2.fillStyle = bad ? '#ff5a46' : ok ? '#7dff9a' : '#ffd23f';
+        c2.fillRect(bx + bw * p - 3, yy - 3, 6, rowH * 0.32 + 6);
+        const t = B.capsized ? 'PREVRÁTENÁ' : ok ? 'rovno' : hl > 0 ? 'vysedávaj viac' : 'menej vysedávaj';
+        txt(t, bx + bw, yy - rowH * 0.38, Math.max(8, rowH * 0.34), bad || B.capsized ? '#ff8a78' : ok ? '#7dff9a' : '#ffd23f', 'right', 600);
+        return;
+      }
       txt(n, bx, yy - rowH * 0.38, Math.max(8, rowH * 0.36), '#cfd6da', 'left', 700);
       c2.fillStyle = '#22292e';
       c2.fillRect(bx, yy, bw, rowH * 0.32);
@@ -199,7 +213,7 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     c2.fillRect(s.x - s.w / 2, yy, s.w, s.y1 - yy);
     c2.fillStyle = '#e8eef1';
     c2.fillRect(s.x - s.w / 2 - 4, yy - 5, s.w + 8, 10);
-    const lb = s.k === 'main' ? 'HLAVNÁ' : B.headsail === 'spi' ? 'SPI' : 'KOSAT.';
+    const lb = s.k === 'main' ? 'HLAVNÁ' : B.type === 'dinghy' ? 'VYSED.' : B.headsail === 'spi' ? (B.type === 'tp52' ? 'GEN.' : 'SPI') : 'KOSAT.';
     txt(lb, s.x, s.y0 - 26, 11, '#e8eef1', 'center', 700);
     txt(Math.round(v * 100) + '%', s.x, s.y0 - 12, 10, '#b8c4ca');
   }
@@ -249,9 +263,9 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
       txt(Math.round(dd) + ' m', pp[0], pp[1] - 18, 12, '#ffd23f');
     }
   }
-  if (B.knock > 0 || B.aground > 0) txt(B.knock > 0 ? 'PREVRÁTENIE' : B.depth < B.def.draft + 0.3 ? 'NA PLYTČINE' : 'NA BREHU', W / 2, 92, 18, '#ff5a46', 'center', 800);
-  if (B.headsail === 'spi' && B.change === 0 && Math.abs(B.AW.a) < 1.1 && Math.floor(G.simT * 3) % 2)
-    txt('Spinaker kolabuje – odpadni z vetra', W / 2, y0 - 16, 14, '#ffb0a0', 'center', 700);
+  if (B.knock > 0 || B.capsized || B.aground > 0) txt(B.knock > 0 || B.capsized ? 'PREVRÁTENIE' : B.depth < B.def.draft + 0.3 ? 'NA PLYTČINE' : 'NA BREHU', W / 2, 92, 18, '#ff5a46', 'center', 800);
+  if (B.headsail === 'spi' && B.def.sails && B.change === 0 && Math.abs(B.AW.a) < 1.1 && Math.floor(G.simT * 3) % 2)
+    txt((B.type === 'tp52' ? 'Genaker' : 'Spinaker') + ' kolabuje – odpadni z vetra', W / 2, y0 - 16, 14, '#ffb0a0', 'center', 700);
   minimap();
 }
 

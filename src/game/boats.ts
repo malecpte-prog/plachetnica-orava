@@ -29,18 +29,23 @@ export const DEFS: Record<BoatType, BoatDef> = {
     bow: 2.8, stern: 2.6, beam: 1.0, sails: false, motor: 'main', dialMax: 36, camDist: 15, eye: [0.45, 1.55, 0.9], rode: 10, draft: 0.45,
   },
   dinghy: {
-    type: 'dinghy', name: 'Okruhová jednoplachetnica', info: 'pripravujeme – vysedávanie, prevrátenie', ready: false,
-    bow: 2.1, stern: 2.1, beam: 0.7, sails: true, motor: null, dialMax: 12, camDist: 12, eye: [0.3, 1.2, 0.8], rode: 8, draft: 0.9,
+    type: 'dinghy', name: 'Okruhová jednoplachetnica', info: '4,2 m, jedna plachta, vysedávanie, môže sa prevrátiť', ready: true,
+    bow: 2.1, stern: 2.1, beam: 0.7, sails: true, motor: null, dialMax: 12, camDist: 11, eye: [0.25, 1.2, 1.4], rode: 8, draft: 0.9,
   },
   cabin: {
-    type: 'cabin', name: 'Malá kajutová plachetnica', info: 'pripravujeme – 6 m, bez motora', ready: false,
-    bow: 3, stern: 3, beam: 1.0, sails: true, motor: null, dialMax: 12, camDist: 18, eye: [0.3, 1.8, 2.2], rode: 12, draft: 1.1,
+    type: 'cabin', name: 'Malá kajutová plachetnica', info: '6 m, hlavná a kosatka, bez motora', ready: true,
+    bow: 3, stern: 3, beam: 1.0, sails: true, motor: null, dialMax: 12, camDist: 18, eye: [0.3, 1.75, 2.4], rode: 12, draft: 1.1,
   },
   tp52: {
-    type: 'tp52', name: 'TP52', info: 'pripravujeme – pretekárska 15,85 m', ready: false,
-    bow: 7.9, stern: 7.9, beam: 2.1, sails: true, motor: null, dialMax: 20, camDist: 36, eye: [0.6, 2.6, 5.5], rode: 22, draft: 3.3,
+    type: 'tp52', name: 'TP52', info: 'pretekárska 15,85 m, genaker, bez motora', ready: true,
+    bow: 7.9, stern: 7.9, beam: 2.1, sails: true, motor: null, dialMax: 24, camDist: 38, eye: [0.7, 2.6, 6.6], rode: 22, draft: 3.3,
   },
 };
 
 /** poradie v menu */
 export const MENU: BoatType[] = ['yacht', 'runabout', 'dinghy', 'cabin', 'tp52'];
+
+/** názov veľkej prednej plachty na vietor zozadu */
+export const spiName = (t: BoatType) => (t === 'tp52' ? 'genaker' : 'spinaker');
+/** má výmenu kosatka ⇄ spinaker/genaker */
+export const hasSpi = (t: BoatType) => t === 'yacht' || t === 'tp52';

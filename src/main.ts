@@ -3,7 +3,7 @@ import { LIGHT } from './core/materials';
 import { add, clamp, lerp, lookR, mv3, rot3, type M3, type V3 } from './core/math';
 import { anchorPhysics, physics } from './game/physics';
 import { regUpdate } from './game/regatta';
-import { B, G, KOTVISKO, dropAnchor, fleet, makeBoat, onBoatSwitch } from './game/state';
+import { B, G, KOTVISKO, dropAnchor, fleet, makeBoat, onBoatSwitch, setActive } from './game/state';
 import { W, gustAt, sigHeight } from './game/waves';
 import { createOceanFFT } from './ocean/fft';
 import { buildOcean } from './ocean/ocean';
@@ -141,7 +141,7 @@ async function main() {
       if (p > 4 && B.change <= 4) B.headsail = B.headsail === 'jib' ? 'spi' : 'jib';
       if (B.change <= 0) {
         B.change = 0;
-        say(B.headsail === 'spi' ? 'Spinaker je hore.' : 'Kosatka je hore.', 2);
+        say(B.headsail === 'spi' ? (B.type === 'tp52' ? 'Genaker je hore.' : 'Spinaker je hore.') : 'Kosatka je hore.', 2);
       }
     }
     for (const b of fleet) {
@@ -197,7 +197,8 @@ async function main() {
     foamMap.update(renderer, frameDt);
     fft.update(renderer, W.time, frameDt);
     ocean.update(cam, camera, W.time);
-    shadow.render(renderer, scene, [bp[0], bp[1] + 4, bp[2]]);
+    shadow.setRadius(B.type === 'tp52' ? 27 : 16);
+    shadow.render(renderer, scene, [bp[0], bp[1] + (B.type === 'tp52' ? 8 : 4), bp[2]]);
     pipe.reflect = G.reflect;
     sky.update(cam, W.time);
     pipe.render(
@@ -210,7 +211,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, G, ocean: ocean.uniforms, renderer, ground, dbg, trees };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees };
 
   titleMsg();
   let last = performance.now(), pA = 0, pN = 0, wasP = false;

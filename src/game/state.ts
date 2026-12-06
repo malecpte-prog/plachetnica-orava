@@ -8,7 +8,9 @@ import { DEFS, type BoatDef, type BoatType } from './boats';
 export const KOTVISKO: { type: BoatType; x: number; z: number }[] = [
   { type: 'yacht', x: -3183, z: -400 },
   { type: 'runabout', x: -3188, z: -365 },
-  { type: 'yacht', x: -3178, z: -330 },
+  { type: 'dinghy', x: -3195, z: -335 },
+  { type: 'cabin', x: -3180, z: -300 },
+  { type: 'tp52', x: -3155, z: -425 },
 ];
 
 /** stav jednej lode: poloha, kurz, rýchlosti, náklon, kormidlo, šoty, plachty, motor, kotva */
@@ -35,6 +37,8 @@ export function makeBoat(type: BoatType, x: number, z: number, hdg: number) {
     thr: 0, // plyn −1..1 (plynulo sleduje stupeň / páku)
     lever: 0.2, // páka plynu motorového člna 0..1 (dole spätný chod, 0,2 neutrál)
     knock: 0, // prevrátenie na bok
+    capsized: false, righting: false, rightT: 0, // jednoplachetnica: prevrátená, vzpriamuje sa
+    side: 1, // jednoplachetnica: na ktorej strane sedí kormidelník (−1 ľavobok, +1 pravobok)
     aground: 0,
     depth: 10, // hĺbka pod loďou [m]
     anchored: false, ax: 0, az: 0, // kotva a miesto, kde leží na dne
