@@ -10,6 +10,7 @@ import { boatMaterial, sailMaterial } from './boatMaterials';
 import { YACHT_SPEC, buildBoomGeometry, buildHullGeometry, buildRopeGeometry, buildRudderGeometry, hullMap, rigMap, type YachtSpec } from './boatModel';
 import { DZ_STERN, D_MAST_Z, buildDinghyBoom, buildDinghyHull, buildDinghyRudder, buildSailor } from './dinghyModel';
 import { RZ_STERN, buildOutboard, buildRunaboutHull } from './runaboutModel';
+import { buildShipHull, sheerS } from './shipModel';
 import { WL } from './data';
 
 /*
@@ -130,10 +131,21 @@ export function placeBoat(b: Boat): [V3, M3] {
 }
 
 /** kotevné lano od provy šikmo do vody */
-export function anchorRope(scene: THREE.Object3D, bowLocal: number[]) {
+export function anchorRope(scene: THREE.Object3D, bowLocal: number[], sternLocal: number[] = [0, bowLocal[1], -bowLocal[2]]) {
   const m = manualMesh(ropeGeoShared(), boatMat());
-  scene.add(m);
+  // úväzné laná k mólu (z provy a kormy)
+  const lines = [0, 1].map(() => manualMesh(ropeGeoShared(), boatMat()));
+  scene.add(m, ...lines);
   return (b: Boat, bp: V3, BR: M3) => {
+    const mo = b.moor;
+    lines.forEach((l, i) => {
+      l.visible = !!mo;
+      if (!mo) return;
+      const a = add(bp, mv3(BR, i ? sternLocal : bowLocal)), q = i ? mo.sternP : mo.bowP;
+      const e = [q[0], WL + q[1], q[2]], d = sub(e, a), sag = [0, -Math.min(0.6, len(d) * 0.06), 0];
+      const mid = add(mulS(add(a, e), 0.5), sag);
+      setMatrix(l, mid, dirR(norm(d)), 0.016, 0.016, len(d));
+    });
     m.visible = b.anchored;
     if (!m.visible) return;
     const a = add(bp, mv3(BR, bowLocal));
@@ -160,7 +172,7 @@ export function buildYacht(scene: THREE.Object3D, b0: Boat): BoatView {
   const spi = new SailMesh(16, 20, sailMaterial(2, 10.6 * S.ry, 6.5 * k));
 
   scene.add(hull, rudder, boom, ...ropes, main.mesh, jib.mesh, spi.mesh);
-  const anchor = anchorRope(scene, Hm([0, 0.95, -4.05]));
+  const anchor = anchorRope(scene, Hm([0, 0.95, -4.05]), Hm([0, 0.9, 3.85]));
 
   let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0);
   let lastT = G.simT, mLuff = 0, hLuff = 0, spiTh = NaN;
@@ -281,7 +293,7 @@ export function buildRunabout(scene: THREE.Object3D, b0: Boat): BoatView {
   hull.layers.enable(SHADOW_LAYER);
   motor.layers.enable(SHADOW_LAYER);
   scene.add(hull, motor);
-  const anchor = anchorRope(scene, [0, 0.95, -2.75]);
+  const anchor = anchorRope(scene, [0, 0.95, -2.75], [0, 0.95, 2.45]);
   let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0);
   return {
     boat: b0,
@@ -297,7 +309,30 @@ export function buildRunabout(scene: THREE.Object3D, b0: Boat): BoatView {
   };
 }
 
+let shipGeo: THREE.BufferGeometry | null = null;
+
+/** výletná loď MP Orava */
+export function buildShip(scene: THREE.Object3D, b0: Boat): BoatView {
+  shipGeo ??= buildShipHull();
+  const hull = manualMesh(shipGeo, boatMat());
+  hull.layers.enable(SHADOW_LAYER);
+  scene.add(hull);
+  const anchor = anchorRope(scene, [0, sheerS(0.04) + 0.3, -12.4], [0, sheerS(1) + 0.3, 12.5]);
+  let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0);
+  return {
+    boat: b0,
+    boatPos: () => bp,
+    boatR: () => BR,
+    update() {
+      [bp, BR] = placeBoat(b0);
+      setMatrix(hull, bp, BR);
+      anchor(b0, bp, BR);
+    },
+  };
+}
+
 export function buildBoatView(scene: THREE.Object3D, b: Boat): BoatView {
+  if (b.type === 'orava') return buildShip(scene, b);
   return b.type === 'runabout' ? buildRunabout(scene, b) : b.type === 'dinghy' ? buildDinghy(scene, b) : buildYacht(scene, b);
 }
 
@@ -313,7 +348,7 @@ export function buildDinghy(scene: THREE.Object3D, b0: Boat): BoatView {
   const sheet = sh(manualMesh(ropeGeoShared(), mat));
   const main = new SailMesh(14, 20, sailMaterial(0, 5.4, 2.75));
   scene.add(hull, rudder, boom, ...sailors, sheet, main.mesh);
-  const anchor = anchorRope(scene, [0, 0.45, -2.05]);
+  const anchor = anchorRope(scene, [0, 0.45, -2.05], [0, 0.4, 2.0]);
   let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0), lastT = G.simT, mLuff = 0;
   return {
     boat: b0,

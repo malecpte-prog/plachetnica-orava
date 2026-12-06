@@ -5,13 +5,24 @@ export type Headsail = 'jib' | 'spi';
 import { DEFS, type BoatDef, type BoatType } from './boats';
 
 /** prvé kotvisko: záliv západne od Vtáčieho ostrova, kúsok od brehu */
-export const KOTVISKO: { type: BoatType; x: number; z: number }[] = [
-  { type: 'yacht', x: -3183, z: -400 },
-  { type: 'runabout', x: -3188, z: -365 },
-  { type: 'dinghy', x: -3195, z: -335 },
-  { type: 'cabin', x: -3180, z: -300 },
-  { type: 'tp52', x: -3155, z: -425 },
+/** rozloženie lodí na začiatku: pri móle (pier = index mola, s = poloha pozdĺž mola 0..1), inak na kotve v (x, z) */
+export const KOTVISKO: { type: BoatType; x: number; z: number; pier?: number; s?: number; side?: number }[] = [
+  { type: 'yacht', x: -3250, z: -250, pier: 0, s: 0.72, side: -1 },
+  { type: 'runabout', x: -3285, z: -322, pier: 1, s: 0.45, side: -1 },
+  { type: 'dinghy', x: -3285, z: -312, pier: 1, s: 0.8, side: 1 },
+  { type: 'cabin', x: -3270, z: -250, pier: 0, s: 0.35, side: -1 },
+  { type: 'tp52', x: -3190, z: -330 },
+  { type: 'orava', x: -920, z: 2800, pier: 4, s: 0.5, side: 1 },
 ];
+
+/** loď pri móle: cieľová poloha (bok k mólu), body na móle pre laná, priviazaná / ešte sa pritláča */
+export interface Moor {
+  x: number; z: number; hdg: number;
+  pier: number; side: number; s: number; // ktoré mólo, strana a poloha pozdĺž mola
+  bowP: number[]; sternP: number[]; // úchyty lán na móle (svet)
+  tied: boolean;
+  v0: number; // rýchlosť pri pristávaní (hodnotenie)
+}
 
 /** stav jednej lode: poloha, kurz, rýchlosti, náklon, kormidlo, šoty, plachty, motor, kotva */
 export function makeBoat(type: BoatType, x: number, z: number, hdg: number) {
@@ -40,8 +51,10 @@ export function makeBoat(type: BoatType, x: number, z: number, hdg: number) {
     capsized: false, righting: false, rightT: 0, // jednoplachetnica: prevrátená, vzpriamuje sa
     side: 1, // jednoplachetnica: na ktorej strane sedí kormidelník (−1 ľavobok, +1 pravobok)
     aground: 0,
+    bumps: 0, // nárazy do brehu / mola (hodnotenie plavby)
     depth: 10, // hĺbka pod loďou [m]
     anchored: false, ax: 0, az: 0, // kotva a miesto, kde leží na dne
+    moor: null as Moor | null, // pri móle: cieľ priraziť a priviazanie
     AW: { a: 0, s: 0 }, // zdanlivý vietor (uhol voči prove, rýchlosť)
     alphas: { m: 0, h: 0, mLuff: false, hLuff: false, hs: 1 },
     flapAmt: 0,

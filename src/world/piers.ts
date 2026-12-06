@@ -1,0 +1,64 @@
+import * as THREE from 'three';
+import { SmoothBuilder, type Mat } from '../core/smoothBuilder';
+import { manualMesh, setMatrix } from '../core/materials';
+import { hx } from '../core/math';
+import { PIERS, pierFrame } from '../game/harbors';
+import { SHADOW_LAYER } from '../render/shadow';
+import { boatMat } from './boat';
+import { WL, depthAt } from './data';
+
+/*
+ * Móla: drevená paluba z dosiek, pod ňou buď pilóty zarazené do dna (pevné mólo),
+ * alebo plaváky (pontón) s vodiacimi kolmi. Na hranách úväzníky pre laná.
+ * Každé mólo sa stavia v miestnych súradniciach (x pozdĺž mola, z naprieč) a otočí sa maticou.
+ */
+const C = {
+  plank: { c: hx('#8c6a46'), r: 0.85 } as Mat,
+  plank2: { c: hx('#7d5d3c'), r: 0.85 } as Mat,
+  beam: { c: hx('#5e4630'), r: 0.85 } as Mat,
+  pile: { c: hx('#4a3b2c'), r: 0.9 } as Mat,
+  float: { c: hx('#b8bcbf'), r: 0.6, band: 1 } as Mat,
+  cleat: { c: hx('#202224'), r: 0.4 } as Mat,
+  steel: { c: hx('#c9ccd0'), r: 0.3, m: 1 } as Mat,
+};
+
+export function buildPiers(scene: THREE.Scene): void {
+  for (const p of PIERS) {
+    const { t, n, L } = pierFrame(p), m = new SmoothBuilder(), w = p.w, h = p.h;
+    const world = (x: number, z: number) => [p.a[0] + t[0] * x + n[0] * z, p.a[1] + t[1] * x + n[1] * z];
+    // dosky
+    let k = 0;
+    for (let x = 0; x < L - 0.05; x += 0.62, k++) m.box(Math.min(x + 0.3, L - 0.3), h, 0, 0.56, 0.06, w, k % 3 ? C.plank : C.plank2);
+    // nosníky a lem
+    for (const s of [-1, 1]) {
+      m.box(L / 2, h - 0.14, s * w * 0.38, L, 0.2, 0.16, C.beam);
+      m.box(L / 2, h - 0.06, s * (w / 2 + 0.04), L, 0.22, 0.08, C.beam);
+    }
+    if (p.float) {
+      // plaváky po segmentoch a vodiace koly
+      for (let x = 0; x < L - 0.5; x += 6) m.box(x + Math.min(3, (L - x) / 2), h - 0.42, 0, Math.min(5.7, L - x - 0.3), 0.55, w * 0.92, C.float);
+      for (let x = 2; x < L; x += 12)
+        for (const s of [-1, 1]) {
+          const [wx, wz] = world(x, s * (w / 2 + 0.25)), d = Math.max(1, depthAt(wx, wz));
+          m.tube([[x, -d - 0.3, s * (w / 2 + 0.25)], [x, h + 1.3, s * (w / 2 + 0.25)]], 0.14, 8, C.steel, true);
+        }
+    } else {
+      // pilóty v dvoch radoch
+      for (let x = 0.4; x < L; x += 3)
+        for (const s of [-1, 1]) {
+          const z = s * (w / 2 - 0.15), [wx, wz] = world(x, z), d = Math.max(0.5, depthAt(wx, wz));
+          m.tube([[x, -d - 0.3, z], [x, h - 0.05, z]], 0.13, 7, C.pile, true);
+        }
+    }
+    // úväzníky
+    for (let x = 1.5; x < L - 0.5; x += 5)
+      for (const s of [-1, 1]) {
+        m.tube([[x, h + 0.02, s * (w / 2 - 0.15)], [x, h + 0.22, s * (w / 2 - 0.15)]], 0.07, 6, C.cleat, true);
+        m.box(x, h + 0.24, s * (w / 2 - 0.15), 0.32, 0.05, 0.07, C.cleat);
+      }
+    const mesh = manualMesh(m.geometry(), boatMat());
+    mesh.layers.enable(SHADOW_LAYER);
+    setMatrix(mesh, [p.a[0], WL, p.a[1]], [t[0], 0, n[0], 0, 1, 0, t[1], 0, n[1]]);
+    scene.add(mesh);
+  }
+}

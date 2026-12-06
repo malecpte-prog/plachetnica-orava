@@ -31,10 +31,12 @@ APK a EXE sa zostavujú automaticky cez **GitHub Actions**.
 | Motor | tlačidlo „Motor“: vyp → ▲ pomaly → ▲▲ vpred → ▼ späť | E plyn hore, Q plyn dole |
 | Menu (režim a loď) | tlačidlo „☰ Menu“ | Esc |
 | Režim Voľná plavba / Regata | prepínač v menu | R v menu |
-| Výber lode | menu | Enter / 1 plachetnica 8 m, 2 motorový čln, 3 jednoplachetnica, 4 kajutová, 5 TP52 |
+| Výber lode | menu | Enter / 1 plachetnica 8 m, 2 motorový čln, 3 jednoplachetnica, 4 kajutová, 5 TP52, 6 MP Orava |
 | Kotva | tlačidlo „Kotva ↓/↑“ (len pod 2 kn; spustí plachty, vypne motor) | K |
-| Prestúpiť na inú loď | tlačidlo „Prestúpiť“ (na kotve, do ~45 m od inej zakotvenej lode) | P |
-| Plyn motorového člna | pravý posuvník PLYN: hore vpred, N neutrál, R spätný chod | W / S alebo ↑ / ↓ |
+| Prestúpiť na inú loď | tlačidlo „Prestúpiť“ (na kotve alebo pri móle, do ~45 m od inej stojacej lode) | P |
+| Priraziť / odraziť od mola | tlačidlo „Priraziť“ (pri móle, pod 1 uzol) / „Odraziť“ | H |
+| Výhliadková plavba (MP Orava) | tlačidlo „Výhliadková plavba“ (loď priviazaná v Prístave č. 1) | J |
+| Plyn motorového člna a MP Orava | pravý posuvník PLYN: hore vpred, N neutrál, R spätný chod | W / S alebo ↑ / ↓ |
 | Automatický trim | tlačidlo „Trim“ | T |
 | Mapa | minimapa: + / −; ťuknutie otvorí veľkú mapu (pinch = zoom, ťahanie = posun, ✕ zavrie) | N, koliesko myši, ťahanie |
 | Kamera | tlačidlo, ťahanie po obrazovke | C, ťahanie myšou |
@@ -58,6 +60,14 @@ V menu vyber **Regata** a plachetnicu. Proti tebe jachtia 4 súperi (na telefón
 - Trať: návetrná bója proti vetru → záveterná bója → návetrná → cieľ = štartová čiara prejdená po vetre.
 - Prednosť: loď na ľavoboku (vietor zľava) ustupuje lodi na pravoboku; na rovnakom boku ustupuje návetrná loď. Kto spôsobí dotyk, musí sa otočiť o 360° (nesplnená pokuta = +60 s).
 - Hore je čas, ďalší cieľ, vzdialenosť a poradie; po dojazde tabuľka výsledkov.
+
+## Prístavy a výhliadková plavba
+
+Móla podľa ortofota: **Zátoka pri Vtáčom ostrove** (dlhé drevené mólo a plávajúce mólo, TP52 kotví v zátoke – na móla má priveľký ponor), **Slanický ostrov** (mólo s „T“ na konci) a **Prístav č. 1** na južnom brehu (plávajúce móla, domov lode MP Orava). Na mape sú označené kotvou ⚓.
+
+- **Priraziť (H):** priplávaj bokom k mólu pod 1 uzol – posádka hodí laná a loď sa pomaly pritiahne a priviaže. Náraz do mola sa počíta.
+- **Odraziť (H):** laná dole a posádka loď odstrčí od mola.
+- **MP Orava:** výletná loď 26 m (ovláda sa pákou plynu ako motorový čln, ale je ťažká a vietor ju tlačí do boku). V Prístave č. 1 tlačidlo **Výhliadková plavba** (J): nástup cestujúcich 15 s → Slanický ostrov → zastávka 45 s → späť. Hodnotí sa čas, nárazy a jemnosť prirazenia (1–3 ★).
 
 ## Štruktúra projektu
 
@@ -110,5 +120,5 @@ Android lokálne: Android Studio, potom `npm run android:sync` a `npm run androi
 - [x] Terén z DMR 5.0 a ortofoto (dlaždice s úrovňami detailu, podrobné ortofoto pri vode)
 - [x] Skutočné budovy (8 500, pôdorys a výška z leteckého laserového skenovania, farba strechy z ortofota) a stromy (385 000 na skutočných miestach so skutočnou výškou)
 - [x] Viac lodí: kotvisko pri Vtáčom ostrove, výber lode v menu, kotvenie a prestupovanie, motorový čln (kĺzanie, náklon do zákruty)
-- [ ] Okruhová jednoplachetnica (vysedávanie, prevrátenie a vzpriamenie), malá kajutová plachetnica, TP52
-- [ ] Skutočné prístavy
+- [x] Okruhová jednoplachetnica (vysedávanie, prevrátenie a vzpriamenie), malá kajutová plachetnica, TP52
+- [x] Skutočné prístavy: Vtáčí ostrov, Slanický ostrov, Prístav č. 1; priraziť/odraziť; MP Orava a výhliadková plavba

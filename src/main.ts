@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { LIGHT } from './core/materials';
 import { add, clamp, lerp, lookR, mv3, wrapA, rot3, type M3, type V3 } from './core/math';
-import { anchorPhysics, physics } from './game/physics';
+import { idlePhysics, physics, setOnTied } from './game/physics';
+import { tour, tourTied, tourUpdate } from './game/tour';
+import { moorNow } from './game/harbors';
 import { allRivals, reg, regUpdate } from './game/regatta';
 import { B, G, KOTVISKO, dropAnchor, fleet, makeBoat, onBoatSwitch, setActive, type Boat } from './game/state';
 import { W, sigHeight } from './game/waves';
@@ -18,8 +20,9 @@ import { initInput, keyControls, refreshButtons } from './ui/input';
 import { UI, layout } from './ui/layout';
 import { msgUpdate, say, titleMsg } from './ui/messages';
 import { buildBoatView, buildBuoys, type BoatView } from './world/boat';
-import { WL, groundH, loadData } from './world/data';
+import { WL, depthAt, groundH, loadData, maskAt } from './world/data';
 import { buildLandmarks } from './world/landmarks';
+import { buildPiers } from './world/piers';
 import { buildSky } from './world/sky';
 import { buildBuildings, updateBuildingsLod } from './world/buildings';
 import { Trees } from './world/trees';
@@ -72,18 +75,20 @@ async function main() {
   W.comps = fft.components;
   W.A = sigHeight(W.comps) * 0.33;
   const ocean = buildOcean(scene, fft, foamMap, pipe);
-  // kotvisko: lode stoja provou proti vetru, prvá je tá, na ktorej hráč začína
+  // štart: väčšina lodí priviazaná pri mólach, TP52 (veľký ponor) na kotve v zátoke, MP Orava v Prístave č. 1
   const views: BoatView[] = [];
   KOTVISKO.forEach((k, i) => {
     const hdg = (G.TW.dir * Math.PI) / 180 + (i % 2 ? 0.15 : -0.1);
     const b = i === 0 ? B : makeBoat(k.type, k.x, k.z, hdg);
     b.x = k.x; b.z = k.z; b.hdg = hdg;
-    dropAnchor(b);
+    if (k.pier === undefined || !moorNow(b, k.pier, k.s ?? 0.5, fleet, k.side ?? 1)) dropAnchor(b);
     b.sailUp = 0;
     fleet.push(b);
     views.push(buildBoatView(scene, b));
   });
   const buoys = buildBuoys(scene);
+  buildPiers(scene);
+  setOnTied(tourTied);
   const activeView = () => views.find((v) => v.boat === B)!;
   const shadow = new BoatShadow(MOBILE ? 1024 : 2048);
   initHud(ov);
@@ -148,12 +153,12 @@ async function main() {
       }
     }
     const play = G.state !== 'title';
-    if (play) regUpdate(dt);
+    if (play) { regUpdate(dt); tourUpdate(dt); }
     for (const b of fleet) {
       if (b === B && play) {
         keyControls(dt);
         physics(B, dt);
-      } else anchorPhysics(b, dt);
+      } else idlePhysics(b, dt);
     }
     // súperi v regate
     if (play && reg.on) for (const r of reg.racers) if (!r.me) physics(r.b, dt);
@@ -218,8 +223,9 @@ async function main() {
     foamMap.update(renderer, frameDt);
     fft.update(renderer, W.time, frameDt);
     ocean.update(cam, camera, W.time);
-    shadow.setRadius(B.type === 'tp52' ? 27 : 16);
-    shadow.render(renderer, scene, [bp[0], bp[1] + (B.type === 'tp52' ? 8 : 4), bp[2]]);
+    const big = B.type === 'orava' ? 2 : B.type === 'tp52' ? 1 : 0;
+    shadow.setRadius([16, 27, 32][big]);
+    shadow.render(renderer, scene, [bp[0], bp[1] + [4, 8, 6][big], bp[2]]);
     pipe.reflect = G.reflect;
     sky.update(cam, W.time);
     pipe.render(
@@ -232,7 +238,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, depthAt, maskAt, groundH };
 
   titleMsg();
   let last = performance.now(), pA = 0, pN = 0, wasP = false;
