@@ -3,6 +3,17 @@
 Tento súbor zbiera pripomienky a nápady, aby sa nestratili. Pri plánovaní ďalšej fázy vývoja ich treba
 prejsť a pripomenúť tie, ktoré sa k fáze hodia. Hotové body sa presúvajú dole do „Hotovo“.
 
+## Pripomienky na opravu (od používateľa, po 0.1.16)
+- **Zvuk je katastrofa** – treba ho vyrobiť úplne inak (nie syntetizovaný šum; skôr skutočné nahrávky vody, vetra, motora a lanovia, prelínané podľa rýchlosti a vetra).
+- **Vnútorná kamera (z paluby) na MP Orava je rozbitá** – opraviť polohu oka (kormidlovňa).
+- **Na MP Orava je ruská vlajka** – chýba slovenský štátny znak, musí byť slovenská.
+- **Viditeľné pixely / rozlíšenie:** hra kreslí v rozlíšení obrazovky × 1,5 (max.) a pri pomalých snímkach si ho sama znižuje až na 0,7×; na mobile je vypnuté vyhladzovanie hrán.
+  Riešenie: nastavenie kvality v menu (napr. „Ostrosť pred plynulosťou“), nespúšťať automatické znižovanie pod 1×, vyhladzovanie hrán aj na mobile.
+- **Automatická aktualizácia:** hra má pri štarte skontrolovať novú verziu na GitHube (Releases) a ponúknuť stiahnutie/inštaláciu
+  (Windows: Tauri updater; Android: stiahnuť APK a otvoriť inštalátor – Android vždy vyžaduje potvrdenie používateľa).
+- **Most pri Námestove chýba** – vymodelovať čo najrealistickejšie (podľa ortofota, výšky z DMP, fotografií).
+- **Krajší model stromov** (smreky, borovice, listnáče) a **krajší model kormidelníka** (jednoplachetnica).
+
 ## Na neskôr – obsah
 
 ### Prístavy a lode
