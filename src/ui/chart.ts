@@ -284,7 +284,7 @@ export function drawMap(c2: CanvasRenderingContext2D): void {
     c2.stroke();
     c2.restore();
   };
-  for (const b of fleet) if (b !== B) boat(b.x, b.z, b.hdg, bs * 0.65, '#ffd23f');
+  for (const b of fleet) if (b !== B && !b.secret && !b.hidden) boat(b.x, b.z, b.hdg, bs * 0.65, '#ffd23f');
   // súperi v regate (oranžové) s menami na veľkej mape
   if (reg.on)
     for (const r of reg.racers) {

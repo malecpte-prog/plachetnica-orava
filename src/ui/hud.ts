@@ -77,7 +77,8 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     txt('kn', x, cy + r * 0.62, Math.max(8, r * 0.14), '#9aa6ad');
   }
   // motorové lode: otáčkomer namiesto ukazovateľa vetra
-  if (!B.def.sails || (B.def.motor === 'aux' && !B.sailsUp && B.sailUp < 0.05 && B.rpm > 50)) tacho(xs[1], cy, r, y0);
+  const motorMode = B.def.motor === 'aux' && !B.sailsUp;
+  if ((!B.def.sails || motorMode) && B.type !== 'veslica') tacho(xs[1], cy, r, y0);
   // ukazovateľ vetra
   else {
     const x = xs[1];
@@ -156,8 +157,9 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     txt('VMG ' + (G.vmg < 0 ? '↓' : '↑') + Math.abs(G.vmg * KN).toFixed(1), x, cy + r * 0.7, Math.max(8, r * 0.14), '#9fd8ff');
   }
   // MP Orava: prevodovka, výkon, kormidlo
-  if (B.type === 'orava') shipPanel(xs[3] - d * 0.65, cy, d * 1.3, Math.min(r * 0.62, 26));
+  if (B.type === 'orava' || motorMode) shipPanel(xs[3] - d * 0.65, cy, d * 1.3, Math.min(r * 0.62, 26));
   // motorový čln: plyn, smer chodu, kĺzanie
+  else if (B.type === 'veslica') rowPanel(xs[3] - d * 0.65, cy, d * 1.3, Math.min(r * 0.62, 26));
   else if (!B.def.sails) {
     const x0 = xs[3] - d * 0.65, w = d * 1.3, rowH = Math.min(r * 0.62, 26);
     c2.fillStyle = 'rgba(8,14,18,.85)';
@@ -178,10 +180,11 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     txt('provou ' + Math.round((B.trim * 180) / Math.PI) + '°', bx + bw, yy + rowH * 1.05, Math.max(8, rowH * 0.32), '#9aa6ad', 'right', 600);
   }
   // indikátory trimu
-  if (B.def.sails) {
+  if (B.def.sails && !motorMode) {
     const x0 = xs[3] - d * 0.65, w = d * 1.3, rowH = Math.min(r * 0.62, 26), hd = B.headsail === 'spi' ? (B.type === 'tp52' ? 'GENAKER' : 'SPINAKER') : 'KOSATKA', dg = B.type === 'dinghy';
     const al = B.alphas;
     const rows: [string, number, boolean][] = [['HLAVNÁ', al.m, al.mLuff], dg ? ['NÁKLON', 0, false] : [B.change > 0 ? 'VÝMENA…' : hd, al.h, al.hLuff && al.hs > 0.2]];
+    const downRow = (i: number) => !dg && (i === 0 ? B.mainUp < 0.05 && !(B.sailsUp && B.mainOn) : B.headUp < 0.05 && !(B.sailsUp && B.headOn) && B.change === 0);
     c2.fillStyle = 'rgba(8,14,18,.85)';
     c2.fillRect(x0, cy - rowH * 1.6, w, rowH * 3.2);
     c2.strokeStyle = '#4a545c';
@@ -206,6 +209,7 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
       txt(n, bx, yy - rowH * 0.38, Math.max(8, rowH * 0.36), '#cfd6da', 'left', 700);
       c2.fillStyle = '#22292e';
       c2.fillRect(bx, yy, bw, rowH * 0.32);
+      if (downRow(i)) { txt('stiahnutá', bx + bw, yy - rowH * 0.38, Math.max(8, rowH * 0.34), '#9aa6ad', 'right', 600); return; }
       c2.fillStyle = 'rgba(63,191,85,.55)';
       c2.fillRect(bx + bw * 0.42, yy, bw * 0.16, rowH * 0.32);
       const p = clamp(0.5 + (lf ? -0.5 : -a * 1.3), 0, 1);
@@ -216,22 +220,22 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
   }
   // posuvníky šôt
   for (const s of UI.sliders) {
-    if (s.k === 'thr') { if (B.type === 'runabout') thrSlider(s); else powerSlider(s); continue; }
+    if (s.k === 'thr') { if (B.type === 'runabout') thrSlider(s); else if (B.type === 'veslica') rowSlider(s); else powerSlider(s); continue; }
     if (s.k === 'gear') { gearSlider(s); continue; }
-    const v = s.k === 'main' ? B.main : B.head, yy = s.y1 - (s.y1 - s.y0) * v;
+    const v = s.k === 'main' || (s.k === 'sheet' && B.mainOn) ? B.main : B.head, yy = s.y1 - (s.y1 - s.y0) * v;
     c2.fillStyle = 'rgba(0,0,0,.4)';
     c2.fillRect(s.x - s.w / 2, s.y0, s.w, s.y1 - s.y0);
     c2.fillStyle = 'rgba(220,230,235,.35)';
     c2.fillRect(s.x - s.w / 2, yy, s.w, s.y1 - yy);
     c2.fillStyle = '#e8eef1';
     c2.fillRect(s.x - s.w / 2 - 4, yy - 5, s.w + 8, 10);
-    const lb = s.k === 'main' ? 'HLAVNÁ' : B.type === 'dinghy' ? 'VYSED.' : B.headsail === 'spi' ? (B.type === 'tp52' ? 'GEN.' : 'SPI') : 'KOSAT.';
+    const lb = s.k === 'sheet' ? 'ŠOTY' : s.k === 'main' ? 'HLAVNÁ' : B.type === 'dinghy' ? 'VYSED.' : B.headsail === 'spi' ? (B.type === 'tp52' ? 'GEN.' : 'SPI') : 'KOSAT.';
     txt(lb, s.x, s.y0 - 26, 11, '#e8eef1', 'center', 700);
     txt(Math.round(v * 100) + '%', s.x, s.y0 - 12, 10, '#b8c4ca');
   }
   const s0 = UI.sliders[0];
-  if (B.def.sails && B.def.motor !== 'aux') txt('povoľ ↑', s0.x - s0.w * 0.6, s0.y0 + 8, 10, 'rgba(255,255,255,.55)', 'right');
-  if (B.def.sails && B.def.motor !== 'aux') txt('pritiahni ↓', s0.x - s0.w * 0.6, s0.y1 - 8, 10, 'rgba(255,255,255,.55)', 'right');
+  if (B.def.sails && !motorMode) txt('povoľ ↑', s0.x - s0.w * 0.6, s0.y0 + 8, 10, 'rgba(255,255,255,.55)', 'right');
+  if (B.def.sails && !motorMode) txt('pritiahni ↓', s0.x - s0.w * 0.6, s0.y1 - 8, 10, 'rgba(255,255,255,.55)', 'right');
   // koleso kormidla (drží polohu) + rýchly prehľad motora a plachiet
   {
     const { x, y, r } = UI.wheel, ang = B.rudTarget * WHEEL_TURN;
@@ -432,6 +436,42 @@ function shipPanel(x0: number, cy: number, w: number, rowH: number) {
   c2.fillRect(bx + bw * Math.min(0.5, p), yr - rowH * 0.12, bw * Math.abs(p - 0.5), rowH * 0.24);
   c2.fillStyle = '#fff';
   c2.fillRect(bx + bw / 2 - 1, yr - rowH * 0.2, 2, rowH * 0.4);
+}
+
+/** veslica: sila a smer veslovania */
+function rowPanel(x0: number, cy: number, w: number, rowH: number) {
+  c2.fillStyle = 'rgba(8,14,18,.85)';
+  c2.fillRect(x0, cy - rowH * 1.6, w, rowH * 3.2);
+  c2.strokeStyle = '#4a545c';
+  c2.lineWidth = 2;
+  c2.strokeRect(x0, cy - rowH * 1.6, w, rowH * 3.2);
+  const bx = x0 + 8, bw = w - 16, fs = Math.max(8, rowH * 0.36), yy = cy - rowH * 0.6;
+  txt('VESLOVANIE', bx, yy - rowH * 0.4, fs, '#cfd6da', 'left', 700);
+  txt(B.thr > 0.05 ? 'vpred' : B.thr < -0.05 ? 'späť' : 'vesla hore', bx + bw, yy - rowH * 0.4, fs, '#ffd23f', 'right', 700);
+  c2.fillStyle = '#22292e';
+  c2.fillRect(bx, yy, bw, rowH * 0.32);
+  c2.fillStyle = B.thr < 0 ? '#ff8a78' : '#7dff9a';
+  c2.fillRect(bx + bw / 2 + Math.min(0, B.thr) * bw / 2, yy, (Math.abs(B.thr) * bw) / 2, rowH * 0.32);
+  c2.fillStyle = '#fff';
+  c2.fillRect(bx + bw / 2 - 1, yy - 3, 2, rowH * 0.32 + 6);
+  const spm = Math.abs(B.thr) > 0.03 ? Math.round(((2.2 + 1.8 * Math.abs(B.thr)) * 60) / (Math.PI * 2)) : 0;
+  txt(spm ? spm + ' záberov/min' : 'stojíš', bx, cy + rowH * 0.9, fs * 0.95, '#9aa6ad', 'left', 600);
+}
+/** veslica: páka VESLÁ – stred = stoj, hore vpred, dole späť */
+function rowSlider(s: { x: number; w: number; y0: number; y1: number }) {
+  const H = s.y1 - s.y0, yy = s.y1 - H * B.lever, ym = s.y1 - H * 0.5;
+  c2.fillStyle = 'rgba(0,0,0,.4)';
+  c2.fillRect(s.x - s.w / 2, s.y0, s.w, H);
+  c2.fillStyle = B.lever >= 0.5 ? 'rgba(125,255,154,.25)' : 'rgba(255,138,120,.25)';
+  c2.fillRect(s.x - s.w / 2, Math.min(yy, ym), s.w, Math.abs(yy - ym));
+  c2.fillStyle = 'rgba(255,255,255,.4)';
+  c2.fillRect(s.x - s.w / 2, ym - 1, s.w, 2);
+  c2.fillStyle = '#e8eef1';
+  c2.fillRect(s.x - s.w / 2 - 4, yy - 5, s.w + 8, 10);
+  txt('VESLÁ', s.x, s.y0 - 26, 11, '#e8eef1', 'center', 700);
+  txt('vpred ↑', s.x, s.y0 + 12, 10, 'rgba(255,255,255,.6)');
+  txt('stoj', s.x - s.w / 2 - 6, ym, 10, 'rgba(255,255,255,.6)', 'right');
+  txt('späť ↓', s.x, s.y1 - 10, 10, 'rgba(255,255,255,.6)');
 }
 
 /** MP Orava: páka výkonu 0–100 % */

@@ -6,6 +6,7 @@ prejsť a pripomenúť tie, ktoré sa k fáze hodia. Hotové body sa presúvajú
 ## Pripomienky na opravu (od používateľa, po 0.1.16)
 - **Most pri Námestove chýba** – vymodelovať čo najrealistickejšie (podľa ortofota, výšky z DMP, fotografií).
 - **Krajší model stromov** (smreky, borovice, listnáče) a **krajší model kormidelníka** (jednoplachetnica).
+- (po 0.1.25) **Regata a loď pri móle:** keď sa v menu zvolí regata a loď je priviazaná, laná ju pritiahnu k mólu – zatiaľ neriešiť, pravdepodobne sa obíde (regata štartuje inde / loď sa odviaže).
 
 ### Ovládanie a prístroje podľa lode (návrh používateľa)
 Každá loď má vlastné ovládanie a prístroje podľa pohonu, plachiet a vybavenia:
@@ -35,9 +36,45 @@ Riešenie: rozloženie ovládania a prístrojov ako konfigurácia pre každý ty
 - Viac motorových lodí.
 - Výhliadková plavba: trasa okolo východnej strany ostrova ako vyznačená trasa (bójky/značky), komentár sprievodcu.
 
-### Kariéra a ekonomika
-- Forma kariéry: **doprava** (cestujúci, náklad), **záchrana** (prevrátené lode, plavci, poruchy), **preteky**.
-- Peniaze, nákup lodí a vybavenia.
+### Režimy hry – návrh (od 0.1.26 sú v menu štyri voľby, kariéra a šampionát zatiaľ „pripravujeme“)
+Ekonomika (peniaze) je **len v kariére**.
+
+**Voľná plavba** (ako teraz)
+- Všetky lode hneď k dispozícii, prestupovanie, výhliadková plavba s MP Orava, objavovanie skrytých lodí.
+- Voľba vetra (sila, smer, nárazy), neskôr počasia a dennej doby. Bez peňazí a bez úloh.
+
+**Regata** (jedna rýchla regata)
+- Výber lode, miesta a typu trate (pozri „Regaty na rôznych miestach“), dĺžky, počtu a sily súperov, vetra; „Náhodná regata“.
+- Bóje sa postavia podľa aktuálneho vetra. Výsledky a najlepší čas sa ukladajú.
+
+**Šampionát** (séria regát)
+- 4–6 rozjázd na rôznych tratiach Oravy, stále tá istá trieda lodí (jednoplachetnice / 8 m / TP52) a tí istí súperi s menami.
+- Bodovanie ako v jachtingu: 1. miesto = 1 bod, 2. = 2 body…; po 4 rozjazdách sa najhoršia škrtá; priebežná tabuľka po každej rozjazde.
+- Medzi rozjazdami sa mení vietor (ľahký / stredný / silný). Na konci pohár a zápis do siene slávy. Postup sa ukladá (dá sa prerušiť).
+- Neskôr: seriál na viacerých jazerách (Liptovská Mara, Zemplínska šírava, …).
+
+**Kariéra** (otvorená priehrada s aktivitami a peniazmi)
+- Svet ako voľná plavba; v prístavoch sú **body aktivít** (ikona na mape) – priplávaš, priraziš a aktivitu prijmeš.
+- Začiatok: jednoplachetnica a malý rozpočet; ďalšie lode sa kupujú (predajňa v prístave) alebo objavia (Santa María, pirátska loď).
+- Aktivity:
+  - **Jachtárska škola** – prvé úlohy ako návod: odraziť, plachty, obrat, halza, pristátie, kotvenie (odmena + licencia).
+  - **Klubové preteky** – regata za štartovné, odmena podľa poradia, reputácia.
+  - **Plavba s hosťami / charter** – odvez hostí z prístavu na Slanický ostrov a späť; hodnotí sa čas a pohodlie (malý náklon, jemné pristátie).
+  - **Výhliadkové plavby MP Orava** – po získaní kapitánskej licencie, platí sa za cestujúcich.
+  - **Doprava** – balík / zásoby do iného prístavu v časovom limite.
+  - **Záchrana** – prevrátená jednoplachetnica, čln bez paliva (odtiahnuť), plavec vo vode.
+- Peniaze: príjmy z aktivít; výdavky: poplatok za mólo/kotvisko, opravy po nárazoch, palivo (motorové lode), údržba plachiet.
+- Vylepšenia lodí: nové plachty (rýchlosť), automatický trim, silnejší motor, hĺbkomer s varovaním, radar na MP Orava.
+- Licencie a reputácia otvárajú ďalšie aktivity a lode (preukaz vodcu malého plavidla → motorové lode, kapitán → MP Orava).
+- Ukladanie hry (pokračovať po reštarte).
+- **Santa María v kariére:** po objavení sa nepotopí, pridá sa medzi vlastnené lode a dá sa používať; veslica tiež.
+
+### Ďalšie návrhy (Claude)
+- **Počasie a denná doba:** ranné bezvetrie, poobedňajšia termika, búrka s varovaním a nárazmi, západ slnka, nočné svetlá na bójach a lodiach.
+- **Časovky / duch:** obeh okolo Slanického ostrova na čas, „duch“ najlepšej jazdy ako priesvitná loď.
+- **Fotorežim:** voľná kamera, skrytie prístrojov.
+- **Ovládanie gamepadom** (Windows aj Android).
+- Ďalšie skryté veci: pirátska loď (už v zozname), potopený vrak na dne viditeľný pri plytkej vode, stará drevená plť pri Ústí.
 
 ### Skoršie nápady
 - Prevrátenie jednoplachetnice ako **minihra** (vzpriamenie je zatiaľ automatické).
@@ -46,6 +83,7 @@ Riešenie: rozloženie ovládania a prístrojov ako konfigurácia pre každý ty
 - Počasie a denná doba, nastavenia kvality, ukladanie rekordov.
 
 ## Hotovo
+- (0.1.26) Zrážky so stojacimi loďami (na kotve, pri móle) – už sa neprelínajú. Plachetnica 8 m: buď plachty, alebo motor – stiahnutím plachiet sa prepne na páky motora, plachty sa vyťahujú len v neutráli. Viacplachtové lode: jeden ovládač ŠOTY, druhú plachtu dolaďuje posádka; samostatné sťahovanie hlavnej / prednej plachty (plavba s jednou plachtou). Automatický trim pri halze včas pritiahne hlavnú (ráhno nepreletí) a potom povolí. Menu: Kariéra, Voľná plavba, Regata, Šampionát (kariéra a šampionát zatiaľ pripravujeme). Easter egg: Santa María v severovýchodnom cípe (vo voľnej plavbe sa po pár minútach plavby potopí, ostane veslica s veslovaním).
 - (0.1.23) Kormidelná páka (jednoplachetnica, kajutová) ide za prstom ako na obrázku: páka doľava = loď doprava. Plachetnica 8 m: kormidlo pri motore už nie je prehnane ostré (prúd od vrtule pomáha len pri malej rýchlosti), celkovo o niečo pokojnejšie otáčanie. Motor plachetnice ako na MP Orava: páka SMER (V/N/S) a páka VÝKON vedľa šôt, otáčkomer pri stiahnutých plachtách, tlačidlo Motor zrušené. Regatové prístroje (TP52 vždy, ostatné na regate): odpočet, vzdialenosť a čas k čiare, skoro/neskoro, vzdialenosť a smer k bóji, VMG k bóji a odhad času, layline, skutočný vietor, uhol k vetru s cieľovým uhlom (ostri/odpadni). Siréna MP Orava / klaksón motorového člna (tlačidlo, kláves B).
 - (0.1.22) Prístroje podľa lode: otáčkomer pre motorové lode (MP Orava, motorový čln), MP Orava má páku VÝKONU a páku SMERU (prevodovka VPRED / N / SPÄŤ, prerádza sa len pri malom výkone) a panel s prevodovkou, výkonom a uhlom kormidla; kormidelná páka na jednoplachetnici a kajutovej, volant na motorovom člne. Výhliadková plavba ako voľba v menu (Android bez klávesu J).
 - (0.1.20) Nový zvuk zo skutočných nahrávok (Freesound CC0): šplechot o trup, vlna pri prove, laná a plachty, vietor slabý/silný, hrkotanie lanovia, trepotanie, motory (čln, diesel, MP Orava), vŕzganie lana pri móle, kotevná reťaz, siréna, klaksón na štarte regaty.

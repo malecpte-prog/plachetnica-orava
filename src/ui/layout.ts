@@ -2,7 +2,7 @@ import { clamp } from '../core/math';
 import { B } from '../game/state';
 
 // Rozloženie obrazovky a stav dotykov (zdieľané medzi vstupom a prístrojmi)
-export interface Slider { k: 'main' | 'head' | 'thr' | 'gear'; x: number; w: number; y0: number; y1: number; }
+export interface Slider { k: 'main' | 'head' | 'thr' | 'gear' | 'sheet'; x: number; w: number; y0: number; y1: number; }
 export const UI = {
   W: 0, H: 0, dprO: 1,
   panelH: 100,
@@ -32,7 +32,7 @@ export function mmRect() {
 
 /** druh kormidla: páka (malé plachetnice), volant (motorový čln), koleso (ostatné) */
 export function steerKind(): 'tiller' | 'car' | 'wheel' {
-  return B.type === 'dinghy' || B.type === 'cabin' ? 'tiller' : B.type === 'runabout' ? 'car' : 'wheel';
+  return B.type === 'dinghy' || B.type === 'cabin' || B.type === 'veslica' ? 'tiller' : B.type === 'runabout' ? 'car' : 'wheel';
 }
 /** kormidelná páka: otočná os pod stredom ovládača, výchylka páky = −kormidlo × TILLER */
 export const TILLER = 0.6;
@@ -42,22 +42,20 @@ export function layout(): void {
   UI.panelH = Math.round(clamp(H * 0.28, 90, 170));
   const sw = clamp(W * 0.055, 38, 56);
   // šoty plachetnice, alebo páka plynu motorového člna
-  const aux = B.def.motor === 'aux';
-  UI.sliders = B.def.sails
+  // plachetnica s motorom: buď plachty (šoty), alebo motor (páky) – podľa toho, či sú plachty hore
+  const motorMode = B.def.motor === 'aux' && !B.sailsUp;
+  UI.sliders = B.type === 'dinghy'
     ? [
+        // jednoplachetnica: hlavná šota a vysedávanie
         { k: 'main', x: W - sw * 2.2, w: sw, y0: 0, y1: 0 },
         { k: 'head', x: W - sw * 0.9, w: sw, y0: 0, y1: 0 },
-        // pomocný motor: užšie páky smeru a výkonu vľavo od šôt
-        ...(aux
-          ? ([
-              { k: 'gear', x: W - sw * 4.35, w: sw * 0.72, y0: 0, y1: 0 },
-              { k: 'thr', x: W - sw * 3.4, w: sw * 0.72, y0: 0, y1: 0 },
-            ] as Slider[])
-          : []),
       ]
-    : B.type === 'orava'
+    : B.def.sails && !motorMode
+      ? // viac plachiet: jeden ovládač šôt, druhú plachtu dolaďuje posádka
+        [{ k: 'sheet', x: W - sw * 1.3, w: sw * 1.15, y0: 0, y1: 0 }]
+    : B.type === 'orava' || motorMode
       ? [
-          // MP Orava: páka prevodovky (vpred / neutrál / späť) a páka výkonu
+          // MP Orava a plachetnica na motore: páka prevodovky (vpred / neutrál / späť) a páka výkonu
           { k: 'gear', x: W - sw * 2.2, w: sw, y0: 0, y1: 0 },
           { k: 'thr', x: W - sw * 0.9, w: sw, y0: 0, y1: 0 },
         ]
@@ -69,6 +67,6 @@ export function layout(): void {
   UI.wheel.x = Math.max(wr + 14, W * 0.1);
   UI.wheel.y = H - wr - 14;
   UI.px0 = W * 0.2;
-  UI.px1 = W - sw * (aux ? 4.9 : 3.1) - 10;
+  UI.px1 = Math.min(...UI.sliders.map((s) => s.x - s.w / 2)) - sw * 0.5 - 10;
   UI.d = Math.min(UI.panelH * 0.86, (UI.px1 - UI.px0 - 30) / 4.3);
 }
