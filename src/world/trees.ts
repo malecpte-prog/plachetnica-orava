@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { hash } from '../core/math';
-import { GX0, GZ0, MS, MX, MZ, groundH } from './data';
+import { GX0, GZ0, LM, MS, MX, MZ, groundH } from './data';
 import { damFree } from './damShape';
 import treesUrl from '../assets/terrain/trees.bin?url';
 import { canopyMaterial, impostorGeometry, impostorMaterial, loadImpostors, variantIdx } from './treeImpostor';
@@ -41,21 +41,40 @@ export class Trees {
     const dv = new DataView(buf), n = buf.byteLength / 6;
     await loadImpostors();
     const mat = impostorMaterial(t.dist), cmat = canopyMaterial();
-    // druhy: 0 smrek → jedle a/b, 1 listnáč, 2 borovica a/b (časť ihličnanov, náhodne podľa poradia)
-    const VAR = [[variantIdx('fa'), variantIdx('fb')], [variantIdx('ba')], [variantIdx('pa'), variantIdx('pb')]];
+    // druhy: 0 smrek → jedle a/b, 1 listnáč (lipa s nízkou korunou, menší listnáč), 2 borovica a/b
+    const VAR = [[variantIdx('fa'), variantIdx('fb')], [variantIdx('la'), variantIdx('la'), variantIdx('ba')], [variantIdx('pa'), variantIdx('pb')]];
     const groups = new Map<string, number[]>();
     const fd = new Uint16Array(MX * MZ);
+    const cell = (x: number, z: number) => Math.round((z - GZ0) / MS) * MX + Math.round((x - GX0) / MS);
+    // 1. prechod: hustota stromov v bunkách 10 m (osamelé stromy vs. les)
+    for (let k = 0; k < n; k++) {
+      const x = dv.getInt16(k * 6, true) / 2, z = dv.getInt16(k * 6 + 2, true) / 2;
+      if (damFree(x, z)) continue;
+      const i = Math.round((x - GX0) / MS), j = Math.round((z - GZ0) / MS);
+      if (i >= 0 && j >= 0 && i < MX && j < MZ) fd[j * MX + i]++;
+    }
+    const near9 = (x: number, z: number) => {
+      const c = cell(x, z);
+      let s = 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) s += fd[c + dj * MX + di] ?? 0;
+      return s;
+    };
+    const [icx, icz] = LM.church;
     for (let k = 0; k < n; k++) {
       const x = dv.getInt16(k * 6, true) / 2, z = dv.getInt16(k * 6 + 2, true) / 2, h = dv.getUint8(k * 6 + 4) / 4;
       let kind = dv.getUint8(k * 6 + 5) & 1;
+      // laser rozlíši ihličnan/listnáč len hrubo: na Slanickom ostrove (park okolo kostola) a pri osamelých
+      // stromoch na lúkach, v dedinách a na brehu sú prevažne listnáče s nízko rozvetvenou korunou
+      if (!kind) {
+        const isl = (x - icx) ** 2 + (z - icz) ** 2 < 235 * 235;
+        if (isl ? hash(k, 41) < 0.85 : near9(x, z) <= 4 && hash(k, 41) < 0.6) kind = 1;
+      }
       if (!kind && hash(k, 23) < 0.3) kind = 2;
       if (damFree(x, z)) continue;
       const key = Math.floor(x / CHUNK) + '_' + Math.floor(z / CHUNK);
       let g = groups.get(key);
       if (!g) groups.set(key, (g = []));
       g.push(x, z, h, k, kind);
-      const i = Math.round((x - GX0) / MS), j = Math.round((z - GZ0) / MS);
-      if (i >= 0 && j >= 0 && i < MX && j < MZ) fd[j * MX + i]++;
     }
     FOREST.tex.value = forestTexture(fd);
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), C = new THREE.Color(), Y = new THREE.Vector3(0, 1, 0);
@@ -68,15 +87,17 @@ export class Trees {
         const vs = VAR[kind];
         av[q] = vs[Math.floor(hash(id, 29) * vs.length) % vs.length];
         ar[q] = (q + 0.5) / cnt; // poradie = ktoré stromy zostanú pri riedení (zhodné s počtom kreslených)
-        // šírka: ihličnany v prirodzenom pomere modelu, listnáč (model je nízky a široký) užší
-        const w = (h + 0.6) * (kind === 1 ? 0.5 : 1) * (0.88 + r * 0.24);
+        // šírka: ihličnany v prirodzenom pomere modelu; listnáče (modely sú nízke a široké) mierne natiahnuté
+        // do výšky – koruna zostane široká a nízko nasadená, ako pri starých lipách a javoroch
+        const w = (h + 0.6) * (kind === 1 ? 0.78 : 1) * (0.88 + r * 0.24);
         // koreň trochu pod zemou, aby na svahu „nevisel“
         P.set(x, groundH(x, z) - 0.6, z);
         Q.setFromAxisAngle(Y, r * 6.28);
         S.set(w, h + 0.6, w);
         im.setMatrixAt(q, M.compose(P, Q, S));
         const f = 0.85 + hash(id, 5) * 0.3;
-        im.setColorAt(q, C.setRGB(f * (0.96 + r * 0.08), f, f * (0.96 + (1 - r) * 0.08)));
+        if (kind === 1) im.setColorAt(q, C.setRGB(f * (0.58 + r * 0.1), f * 0.86, f * (0.52 + (1 - r) * 0.08))); // sýtejšia zelená listnáčov
+        else im.setColorAt(q, C.setRGB(f * (0.96 + r * 0.08), f, f * (0.96 + (1 - r) * 0.08)));
       }
       geo.setAttribute('aV', new THREE.InstancedBufferAttribute(av, 1));
       geo.setAttribute('aR', new THREE.InstancedBufferAttribute(ar, 1));

@@ -22,7 +22,8 @@ z `sparse_grass` (len jas, jemná textúra trávy zblízka), https://polyhaven.c
 
 ## Stromy – Poly Haven (licencia CC0)
 
-Zdroj: https://polyhaven.com – modely `fir_tree_01` (varianty a, b), `pine_tree_01` (a, b), `tree_small_02`
+Zdroj: https://polyhaven.com – modely `fir_tree_01` (varianty a, b), `pine_tree_01` (a, b), `tree_small_02`, `island_tree_01`
+(variant `la` – listnáč s nízkou korunou, kmeň zúžený pri pečení; z jeho listov je aj ker na brehu `trees/bush.webp`)
 (autori podľa polyhaven.com, licencia CC0 = bez obmedzení, uvádzame pre poriadok). V hre nie sú samotné modely,
 ale ich snímky z 8 strán (impostory) `trees/trees_col.webp` (farba × tienenie) a `trees/trees_nrm.webp` (normály),
 rozmery `trees/trees.json`. Vytvorené Blenderom: `tools/models/trees_bake.py` (Cycles, 256×512 na snímku)
