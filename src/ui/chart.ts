@@ -1,6 +1,6 @@
 import { DEV, teleport } from '../game/dev';
 import { clamp, hash } from '../core/math';
-import { B, G, fleet } from '../game/state';
+import { B, G, KN, fleet } from '../game/state';
 import { reg } from '../game/regatta';
 import { HARBORS, PIERS } from '../game/harbors';
 import { CAR, bonusHarbor, hasLic, job, radio } from '../game/career';
@@ -140,11 +140,62 @@ export function zoomSmall(d: number): void { MAP.zi = clamp(MAP.zi + d, 0, ZOOMS
 
 // --- kreslenie ---
 const wpt: WindPt = { dir: 0, spd: 0, gust: 0, shelter: 1 };
+/**
+ * ukazovateľ vetra v pravom dolnom rohu mapy: šípka (kam fúka, mapa je severom hore), rýchlosť v uzloch
+ * a stupnica útlm – náraz (vietor pri lodi oproti základnému vetru; v závetrí ukazuje útlm)
+ */
+function windBox(c2: CanvasRenderingContext2D, R: { x: number; y: number; w: number; h: number }, big: boolean): void {
+  const k = big ? 1.25 : clamp(R.w / 230, 0.62, 1), bw = 78 * k, bh = 54 * k, m = 4;
+  const x = R.x + R.w - bw - m, y = R.y + R.h - bh - m;
+  c2.save();
+  c2.fillStyle = 'rgba(8,20,30,.72)';
+  c2.beginPath(); c2.roundRect(x, y, bw, bh, 6 * k); c2.fill();
+  // šípka v kruhu
+  const r = 13 * k, cx = x + 5 * k + r, cy = y + 4 * k + r;
+  c2.strokeStyle = 'rgba(255,255,255,.35)'; c2.lineWidth = 1;
+  c2.beginPath(); c2.arc(cx, cy, r, 0, Math.PI * 2); c2.stroke();
+  c2.fillStyle = 'rgba(255,255,255,.55)'; c2.font = '700 ' + Math.round(7 * k) + 'px system-ui,sans-serif';
+  c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText('S', cx, cy - r + 4.5 * k);
+  c2.translate(cx, cy);
+  c2.rotate((G.TW.dir * Math.PI) / 180); // dir = odkiaľ fúka; šípka (dole) ukazuje po vetre
+  c2.strokeStyle = '#7fd0ff'; c2.fillStyle = '#7fd0ff'; c2.lineWidth = 2.2 * k; c2.lineCap = 'round';
+  c2.beginPath(); c2.moveTo(0, -r * 0.7); c2.lineTo(0, r * 0.35); c2.stroke();
+  c2.beginPath(); c2.moveTo(-5 * k, r * 0.25); c2.lineTo(0, r * 0.8); c2.lineTo(5 * k, r * 0.25); c2.closePath(); c2.fill();
+  c2.restore();
+  c2.save();
+  // rýchlosť
+  const kn = Math.round(G.TW.spd * KN);
+  c2.fillStyle = '#fff'; c2.textAlign = 'left'; c2.textBaseline = 'alphabetic';
+  c2.font = '800 ' + Math.round(17 * k) + 'px system-ui,sans-serif';
+  const tx = cx + r + 5 * k;
+  c2.fillText(String(kn), tx, y + 20 * k);
+  c2.font = '600 ' + Math.round(9 * k) + 'px system-ui,sans-serif';
+  c2.fillStyle = '#a9c4d2';
+  c2.fillText('kn', tx, y + 30 * k);
+  // stupnica útlm – náraz
+  const gx = x + 6 * k, gw = bw - 12 * k, gy = y + bh - 13 * k, gh = 4 * k;
+  const gr = c2.createLinearGradient(gx, 0, gx + gw, 0);
+  gr.addColorStop(0, '#4f8dff'); gr.addColorStop(0.5, '#9aa6ad'); gr.addColorStop(1, '#ff8a3d');
+  c2.fillStyle = gr;
+  c2.fillRect(gx, gy, gw, gh);
+  c2.fillStyle = 'rgba(255,255,255,.6)'; c2.fillRect(gx + gw / 2 - 0.5, gy - 2 * k, 1, gh + 4 * k);
+  const g = clamp((G.TW.spd / Math.max(0.3, G.windBase) - 1) / Math.max(0.15, G.gustK), -1, 1), mx = gx + gw / 2 + (g * gw) / 2;
+  c2.fillStyle = '#fff'; c2.strokeStyle = '#08141e'; c2.lineWidth = 1;
+  c2.beginPath(); c2.moveTo(mx, gy - 1); c2.lineTo(mx - 4 * k, gy - 6 * k); c2.lineTo(mx + 4 * k, gy - 6 * k); c2.closePath(); c2.fill(); c2.stroke();
+  c2.font = '600 ' + Math.round(7.5 * k) + 'px system-ui,sans-serif';
+  c2.fillStyle = '#9cc0ff'; c2.textAlign = 'left'; c2.textBaseline = 'top';
+  c2.fillText('útlm', gx, gy + gh + 1);
+  c2.fillStyle = '#ffb27a'; c2.textAlign = 'right';
+  c2.fillText('náraz', gx + gw, gy + gh + 1);
+  c2.restore();
+}
+
 export function drawMap(c2: CanvasRenderingContext2D): void {
   const { R, x0, z0, w, h } = view(), k = R.w / w, big = UI.mapBig;
   const sx = (x: number) => R.x + (x - x0) * k, sy = (z: number) => R.y + (z - z0) * k;
   if (radarActive(big)) {
     drawRadar(c2, R);
+    windBox(c2, R, big);
     mapBtns(c2);
     c2.strokeStyle = 'rgba(255,255,255,.75)';
     c2.lineWidth = 1.5;
@@ -392,25 +443,14 @@ export function drawMap(c2: CanvasRenderingContext2D): void {
     c2.textBaseline = 'bottom';
     c2.fillText(L >= 1000 ? L / 1000 + ' km' : L + ' m', bx + 3, by - 3);
   }
-  // šípka vetra
-  const wa = (G.TW.dir * Math.PI) / 180, wx = R.x + R.w - 16, wy = R.y + R.h - 16;
-  c2.save();
-  c2.translate(wx, wy);
-  c2.rotate(wa + Math.PI);
-  c2.strokeStyle = '#1d3b6a';
-  c2.lineWidth = 2;
-  c2.beginPath();
-  c2.moveTo(0, -10); c2.lineTo(0, 10);
-  c2.moveTo(-4, 4); c2.lineTo(0, 10); c2.lineTo(4, 4);
-  c2.stroke();
-  c2.restore();
+  windBox(c2, R, big);
   mapBtns(c2);
   if (big) {
     c2.font = '500 11px system-ui,sans-serif';
     c2.fillStyle = 'rgba(20,30,40,.85)';
     c2.textAlign = 'right';
     c2.textBaseline = 'bottom';
-    c2.fillText('hĺbky v metroch (odhad dna) · šípky = miestny vietor · dva prsty / koliesko = zväčšenie, ťahaj = posun', R.x + R.w - 50, R.y + R.h - 4);
+    c2.fillText('hĺbky v metroch (odhad dna) · šípky = miestny vietor · dva prsty / koliesko = zväčšenie, ťahaj = posun', R.x + R.w - 112, R.y + R.h - 4);
   }
   c2.restore();
   c2.strokeStyle = 'rgba(255,255,255,.75)';

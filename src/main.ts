@@ -1,5 +1,7 @@
 import { DEV, devBoard, devPlaces, teleport } from './game/dev';
 import * as THREE from 'three';
+import type { BoatType } from './game/boats';
+import { sideShot } from './render/sideShot';
 import { LIGHT, shared } from './core/materials';
 import { add, clamp, lookR, mv3, wrapA, rot3, type M3, type V3 } from './core/math';
 import { fleetCollide, idlePhysics, physics, setOnTied, polarSpeed } from './game/physics';
@@ -299,7 +301,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH, polarSpeed, people: peopleDbg, choose: chooseBoat, dev: { DEV, teleport, devBoard, devPlaces }, scene };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH, polarSpeed, people: peopleDbg, choose: chooseBoat, dev: { DEV, teleport, devBoard, devPlaces, side: (t: BoatType, w?: number, h?: number) => sideShot(renderer, t, w, h) }, scene };
 
   openSetup(first);
   let last = performance.now(), pA = 0, pN = 0, wasP = false;
