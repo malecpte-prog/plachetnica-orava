@@ -50,8 +50,8 @@ export const DEFS: Record<BoatType, BoatDef> = {
     bow: 12, stern: 11, beam: 3.4, sails: true, motor: null, dialMax: 12, camDist: 70, eye: [2.3, 7.4, 9.4], rode: 30, draft: 2.3,
   },
   veslica: {
-    type: 'veslica', name: 'Veslica', info: 'malý čln na veslá', ready: true,
-    bow: 2.1, stern: 2.1, beam: 0.78, sails: false, motor: null, dialMax: 6, camDist: 10, eye: [0, 1.35, 0.45], rode: 6, draft: 0.3,
+    type: 'veslica', name: 'Veslica', info: 'člnový čln na veslá (5,4 m)', ready: true,
+    bow: 2.7, stern: 2.7, beam: 0.78, sails: false, motor: null, dialMax: 6, camDist: 10, eye: [0, 1.35, 0.45], rode: 6, draft: 0.3,
   },
 };
 

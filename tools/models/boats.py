@@ -101,6 +101,9 @@ for lab, lst in parts.items():
     print('PART', lab, t0, '->', t1)
     outobjs.append(ob)
 
+# len prvé UV (hra druhé nepoužíva, fotogrametrické modely ho mávajú navyše)
+for ob in outobjs:
+    while len(ob.data.uv_layers) > 1: ob.data.uv_layers.remove(ob.data.uv_layers[-1])
 # textúry: najviac TEX px
 TEX = CFG.get('tex', 1024)
 for im in bpy.data.images:

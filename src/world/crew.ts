@@ -110,18 +110,20 @@ export function yachtCrew(
 }
 
 /** motorový čln: vodič sedí za volantom, pravá ruka na plyne */
-export function runaboutDriver(scene: THREE.Object3D, avatar: Avatar): ((b: Boat, bp: V3, BR: M3) => void) | null {
+/** seat = z modelu člna: panva, stred volantu, výška podlahy */
+export function runaboutDriver(scene: THREE.Object3D, avatar: Avatar, seat?: { hip: number[]; wheel: number[]; floor: number }): ((b: Boat, bp: V3, BR: M3) => void) | null {
   if (!peopleReady()) return null;
   const p = new Person(avatar, true).pose('sit', 1.2);
   scene.add(p.root);
   return (b, bp, BR) => {
     p.root.visible = nearCam(bp);
     if (!p.root.visible) return;
-    const c = sit(p, bp, BR, [0.4, 0.82, 0.6], [0, 0, -1], 0.5, 0.4);
+    const hip = seat?.hip ?? [0.4, 0.82, 0.6], wh = seat?.wheel ?? [0.38, 1.15, 0];
+    const c = sit(p, bp, BR, hip, [0, 0, -1], seat ? 0.55 : 0.5, seat?.floor ?? 0.4);
     const W = (q: number[]) => V(add(bp, mv3(BR, q)));
     const sw = (b.rud || 0) * 0.25; // volant sa otáča s kormidlom
-    p.reach('L arm', W([0.38 - 0.15 * Math.cos(sw), 1.15 + 0.15 * Math.sin(sw), -0.0]), p.world('L UpperArm').addScaledVector(c.up, -0.5).addScaledVector(c.xW, 0.4));
-    p.reach('R arm', W([0.73, 1.16, -0.12]), p.world('R UpperArm').addScaledVector(c.up, -0.5).addScaledVector(c.xW, -0.4));
+    p.reach('L arm', W([wh[0] - 0.15 * Math.cos(sw), wh[1] + 0.15 * Math.sin(sw), wh[2]]), p.world('L UpperArm').addScaledVector(c.up, -0.5).addScaledVector(c.xW, 0.4));
+    p.reach('R arm', W([wh[0] + 0.35, wh[1] + 0.01, wh[2] + (seat ? 0.25 : -0.12)]), p.world('R UpperArm').addScaledVector(c.up, -0.5).addScaledVector(c.xW, -0.4));
   };
 }
 

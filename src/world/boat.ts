@@ -377,6 +377,11 @@ let runGeo: { hull: THREE.BufferGeometry; motor: THREE.BufferGeometry } | null =
 
 /** motorový čln: trup s konzolou a prívesný motor, ktorý sa natáča volantom */
 export function buildRunabout(scene: THREE.Object3D, b0: Boat): BoatView {
+  const MD = boatModel('runabout');
+  if (MD) return buildModelHull(scene, b0, MD, (bp, BR) => {
+    const drv = runaboutDriver(scene, 'Male_Adult_06', { hip: add(MD.p('seat'), [0, 0.1, 0]), wheel: MD.p('wheel'), floor: 0.1 });
+    return () => drv?.(b0, bp(), BR());
+  });
   runGeo ??= { hull: buildRunaboutHull(), motor: buildOutboard() };
   const mat = boatMat();
   const hull = manualMesh(runGeo.hull, mat), motor = manualMesh(runGeo.motor, mat);
@@ -475,17 +480,40 @@ function buildCarrackModel(scene: THREE.Object3D, b0: Boat, M: BoatModel): BoatV
   };
 }
 
+/** loď z modelu bez pohyblivých častí (motorový čln): trup, kotva a posádka (extra dostane polohu lode) */
+function buildModelHull(scene: THREE.Object3D, b0: Boat, M: BoatModel, extra: (bp: () => V3, BR: () => M3) => () => void): BoatView {
+  const hull = modelPart(M, 'hull')!;
+  scene.add(hull);
+  const anchor = anchorRope(scene, M.p('bow'), M.p('stern'));
+  let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0);
+  const ex = extra(() => bp, () => BR);
+  return {
+    boat: b0,
+    boatPos: () => bp,
+    boatR: () => BR,
+    update() {
+      [bp, BR] = placeBoat(b0);
+      setMatrix(hull, bp, BR);
+      ex();
+      anchor(b0, bp, BR);
+    },
+  };
+}
+
 let rowGeo: { hull: THREE.BufferGeometry; oar: THREE.BufferGeometry } | null = null;
 
 /** veslica: dve veslá sa pri zábere otáčajú okolo čapov, list sa ponára */
 export function buildRowboat(scene: THREE.Object3D, b0: Boat): BoatView {
   rowGeo ??= { hull: buildRowboatHull(), oar: buildOar() };
   const mat = boatMat();
-  const hull = manualMesh(rowGeo.hull, mat);
+  const MD = boatModel('veslica');
+  // čln z modelu (škótsky „fourareen“ – tradičný čln s kolíkmi na veslá, ako člny karák) alebo z kódu
+  const hull: THREE.Object3D = MD ? modelPart(MD, 'hull')! : manualMesh(rowGeo.hull, mat);
+  const OL = MD ? { x: MD.p('thole')[0], y: MD.p('thole')[1] + 0.05, z: MD.p('thole')[2] } : OARLOCK;
   const oars = [0, 1].map(() => manualMesh(rowGeo!.oar, mat));
   hull.layers.enable(SHADOW_LAYER);
   scene.add(hull, ...oars);
-  const anchor = anchorRope(scene, [0, 0.75, -2.0], [0, 0.6, 2.0]);
+  const anchor = MD ? anchorRope(scene, add(MD.p('bow'), [0, 0, 0.1]), add(MD.p('stern'), [0, 0, -0.1])) : anchorRope(scene, [0, 0.75, -2.0], [0, 0.6, 2.0]);
   let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0);
   return {
     boat: b0,
@@ -502,7 +530,7 @@ export function buildRowboat(scene: THREE.Object3D, b0: Boat): BoatView {
         // záber: list ide od provy ku korme vo vode, späť nad vodou; pri zatáčaní jedno veslo viac
         const sw = row ? Math.sin(ph) * 0.55 : 0.35, dip = row ? (Math.cos(ph) > 0 ? -0.22 : 0.12) : -0.05;
         const R = mulR(BR, mulR(rot3(s > 0 ? -sw : sw, 0, 0), rot3(0, 0, s > 0 ? dip : -dip)));
-        setMatrix(oars[i], add(bp, mv3(BR, [s * OARLOCK.x, OARLOCK.y, OARLOCK.z])), s > 0 ? R : mulR(R, rot3(Math.PI, 0, 0)));
+        setMatrix(oars[i], add(bp, mv3(BR, [s * OL.x, OL.y, OL.z])), s > 0 ? R : mulR(R, rot3(Math.PI, 0, 0)));
       });
       anchor(b0, bp, BR);
     },

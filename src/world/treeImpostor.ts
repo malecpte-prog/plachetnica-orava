@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FOG_GLSL, shared } from '../core/materials';
+import { FOG_GLSL, FOG_U, shared } from '../core/materials';
 import colUrl from '../assets/models/trees/trees_col.webp?url';
 import nrmUrl from '../assets/models/trees/trees_nrm.webp?url';
 import INFO from '../assets/models/trees/trees.json';
@@ -18,7 +18,7 @@ export const variantIdx = (name: string) => VARIANTS.findIndex((v) => v.name ===
 
 const VS = /* glsl */ `
 attribute float aV; attribute float aR;
-uniform vec4 uD; uniform float uScale[${NV}];
+uniform vec4 uD; uniform float uScale[${NV}]; uniform vec4 uWindT;
 varying vec2 vUv0; varying vec2 vUv1; varying float vF; varying vec3 vW; varying vec3 vTint; varying mat3 vRot;
 void main(){
   mat4 M = modelMatrix * instanceMatrix;
@@ -44,6 +44,11 @@ void main(){
   float H = k * sc * grow;
   vec3 right = vec3(dw.y, 0.0, -dw.x);
   vec3 w = o + right * (position.x * kw * sc * 0.5 * widen) + vec3(0.0, position.y * H, 0.0);
+  // vietor: koruna sa nakláňa po vetre (viac pri silnom vetre), kýve sa vlastným tempom a v nárazoch prechádzajúcich lesom
+  float ws = uWindT.z, ph = o.x * 0.051 + o.z * 0.073;
+  float wave = 0.65 + 0.35 * sin(uWindT.w * 0.45 - dot(o.xz, uWindT.xy) * 0.018);
+  float lean = H * (0.0025 * ws + 0.0004 * ws * ws) * wave * (0.75 + 0.25 * sin(uWindT.w * (1.1 + fract(ph) * 0.6) + ph * 9.0));
+  w.xz += uWindT.xy * lean * position.y * position.y;
   float row = 1.0 - (aV + 1.0) / ${NV}.0;
   vec2 uv = vec2(position.x + 0.5, position.y);
   vUv0 = vec2((f0 + uv.x) / ${NF}.0, row + uv.y / ${NV}.0);
@@ -77,7 +82,7 @@ void main(){
   float tr = pow(max(dot(-vd, uL), 0.0), 4.0) * 0.35;
   vec3 amb = mix(uGroundAmb, uSkyAmb, n.y * 0.5 + 0.5);
   vec3 col = alb * (uSun * (dif + tr) * 0.85 + amb * 1.1);
-  gl_FragColor = vec4(applyFog(col, distance(vW, cameraPosition), vec3(0.0)), 1.0);
+  gl_FragColor = vec4(applyFog(col, vW), 1.0);
 }`;
 
 let tex: [THREE.Texture, THREE.Texture] | null = null;
@@ -94,8 +99,8 @@ export function impostorMaterial(dist: { value: THREE.Vector4 }): THREE.ShaderMa
     uniforms: {
       uCol: { value: tex![0] }, uNrm: { value: tex![1] },
       uScale: { value: VARIANTS.map((v) => v.scale / v.H) },
-      uL: shared.uL, uSun: shared.uSun, uSkyAmb: shared.uSkyAmb, uGroundAmb: shared.uGroundAmb, uFog: shared.uFog, uFogD: shared.uFogD, uClipY: shared.uClipY,
-      uD: dist,
+      uL: shared.uL, uSun: shared.uSun, uSkyAmb: shared.uSkyAmb, uGroundAmb: shared.uGroundAmb, ...FOG_U, uClipY: shared.uClipY,
+      uD: dist, uWindT: shared.uWindT,
     },
     side: THREE.DoubleSide,
   });

@@ -50,7 +50,7 @@ void main(){
   if (dot(n, v) < 0.0) n = -n;
   float sh = shadowAt(vW + n * 0.03, 0.0015);
   vec3 col = shade(t.rgb, 0.72, 0.0, n, v, sh);
-  col = applyFog(col, distance(vW, cameraPosition), -v);
+  col = applyFog(col, vW);
   gl_FragColor = vec4(col, 1.0);
 }`;
 

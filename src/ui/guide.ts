@@ -317,6 +317,7 @@ ${legend([
 <tr><td>Zvuk</td><td>„Zvuk“</td><td>M</td></tr>
 <tr><td>Kamera</td><td>ťahaj prstom (otáčanie, sklon), dva prsty = priblíženie, „Kamera“ = za loďou / z paluby / zhora; zhora sa sklon mení od kolmého pohľadu až po tesne nad hladinu</td><td>C, myš ťahaním, koliesko = priblíženie</td></tr>
 <tr><td>Pauza · návod</td><td>„☰ Menu“ → Návod</td><td>Esc</td></tr>
+<tr><td>Vývojársky režim (len voľná plavba)</td><td>pauza → „🛠 Vývojársky režim“: presun lode na vybrané miesto (prístavy, hrádza, most, koncové cípy priehrady), „Ťuknutie do mapy: presun lode“ = ťukni do veľkej mapy a loď sa tam presunie, „Na Santa Máriu“ / „Na veslicu“ = prestup na skryté lode. Santa María sa v tomto režime nepotápa.</td><td>–</td></tr>
 </table>`,
   },
   {
@@ -330,8 +331,13 @@ vysedávaní skutočne vykláňa a ruka drží predĺženie páky.</p>
 blízko aj ďaleko, v diaľke sa les len plynulo riedi. Lesná pôda a tráva zblízka sú textúry z Poly Haven (CC0).</p>
 <p>Kajutová plachetnica, plachetnica 8 m, TP52 a Santa María sú upravené 3D modely zo Sketchfabu (licencia CC-BY 4.0):
 „Pocket Cruiser Sailboat“ – <b>parsonsben</b>, „Velero J70“ – <b>elidiaz_4</b>, „Sailboat 1“ – <b>masterjack20</b>,
-„St Maria“ – <b>gogiart</b>. Plachty plachetníc kreslí hra, aby sa vydúvali a trepotali podľa vetra; ráhna, kormidlo
+„St Maria“ – <b>gogiart</b>, motorový čln „Boat power“ – <b>Leaf_dev</b>. Veslica je fotogrametrický model tradičného
+šetlandského člna „Venus“ zo <b>Scottish Maritime Museum</b> (CC0) – čln s kolíkmi na veslá, aké vozili aj karaky
+ako Santa María. Plachty plachetníc kreslí hra, aby sa vydúvali a trepotali podľa vetra; ráhna, kormidlo
 a plachty Santa Maríe sa hýbu s ovládaním.</p>
+<p>Svetlo: hmla s rozptylom slnka (k slnku teplejšia, od slnka modrejšia) a ranný opar pri hladine, jemná žiara
+(odlesk slnka na vode iskrí), lode odrážajú oblohu, stromy, tráva a kríky na brehu sa kývu vo vetre. Na slabších
+zariadeniach sa žiara pri automatickom znížení kvality vypne.</p>
 <p>Terén, budovy a polohy stromov: výškové modely DMR 5.0 / DMP 1.0 a ortofoto (ÚGKK SR, ZBGIS). Zvuky: Freesound (CC0).</p>`,
   },
 ];

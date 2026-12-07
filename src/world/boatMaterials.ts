@@ -22,7 +22,19 @@ void main(){
 
 export const LIGHT_GLSL = /* glsl */ `
 uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAmb; uniform float uClipY;
+uniform vec3 uZen; uniform float uCover;
 ${FOG_GLSL}
+// odraz prostredia: obloha ako na oblohe (opar pri obzore podľa slnka, zenit, priemerne oblaky), pod obzorom tmavá zem
+// a hladina; drsný povrch dostane rozmazanú verziu (len svetlo oblohy a zeme)
+vec3 envAt(vec3 r, float rough){
+  float hz = 0.03 + rough * 0.35;
+  vec3 sky = mix(fogColor(uFog, uFogS, dot(r, uL)), uZen, pow(max(r.y, 0.0), 0.45));
+  sky = mix(sky, uSkyAmb * 1.7, 0.25 + 0.45 * uCover);
+  vec3 low = mix(uGroundAmb * 1.4, uFog * 0.55, exp(r.y * 6.0));
+  vec3 sharp = mix(low, sky, smoothstep(-hz, hz, r.y));
+  vec3 blur = mix(uGroundAmb * 1.4, uSkyAmb * 2.0, smoothstep(-0.25, 0.35, r.y));
+  return mix(sharp, blur, smoothstep(0.15, 0.7, rough));
+}
 ${SHADOW_GLSL}
 // osvetlenie: Lambert + GGX odlesk + odraz oblohy (Fresnel)
 vec3 shade(vec3 alb, float rough, float metal, vec3 n, vec3 v, float sh){
@@ -40,7 +52,7 @@ vec3 shade(vec3 alb, float rough, float metal, vec3 n, vec3 v, float sh){
   vec3 amb = mix(uGroundAmb, uSkyAmb, n.y * 0.5 + 0.5);
   vec3 col = (diff + spec) * uSun * ndl * sh + diff * amb;
   vec3 r = reflect(-v, n);
-  vec3 env = mix(uGroundAmb * 1.4, uSkyAmb * 2.0, smoothstep(-0.25, 0.35, r.y));
+  vec3 env = envAt(r, rough);
   vec3 Fe = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - ndv, 5.0);
   col += env * Fe * (1.0 - rough * 0.75) * (0.6 + 0.4 * sh);
   return col;
@@ -63,7 +75,7 @@ void main(){
   }
   float sh = shadowAt(vW + n * 0.03, 0.0015);
   vec3 col = shade(alb, rough, metal, n, v, sh);
-  col = applyFog(col, distance(vW, cameraPosition), -v);
+  col = applyFog(col, vW);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -139,7 +151,7 @@ void main(){
   float back = max(-ndl, 0.0);
   vec3 trans = base * uSun * back * 0.55 * (1.0 - 0.45 * seam - 0.3 * edge) * sh;
   vec3 col = shade(base, 0.62, 0.0, n, v, sh) + trans;
-  col = applyFog(col, distance(vW, cameraPosition), -v);
+  col = applyFog(col, vW);
   gl_FragColor = vec4(col, 1.0);
 }`;
 

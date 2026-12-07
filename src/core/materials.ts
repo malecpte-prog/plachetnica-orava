@@ -12,6 +12,8 @@ export const LIGHT = {
   fog: new THREE.Vector3(0.52, 0.62, 0.78), // opar na obzore
   fogDensity: 1 / 14000,
 };
+/** farba zenitu oblohy (mení ju počasie, WX.zen je ten istý vektor) */
+export const ZEN = new THREE.Vector3(0.075, 0.22, 0.78);
 export const shared = {
   uL: { value: SUN },
   uSun: { value: LIGHT.sun },
@@ -19,16 +21,47 @@ export const shared = {
   uGroundAmb: { value: LIGHT.groundAmb },
   uFog: { value: LIGHT.fog },
   uFogD: { value: LIGHT.fogDensity },
+  /** opar pri hladine (násobok hustoty hmly tesne nad vodou; ráno viac) */
+  uFogH: { value: 1 },
+  /** smer a farba slnka pre hmlu (tie isté vektory ako uL/uSun) */
+  uFogL: { value: SUN },
+  uFogS: { value: LIGHT.sun },
+  /** obloha pre odrazy na lodiach: zenit a zamračenie 0..1 */
+  uZen: { value: ZEN },
+  uCover: { value: 0.15 },
+  /** vietor pre stromy: smer po vetre (x, z), rýchlosť [m/s], čas [s] */
+  uWindT: { value: new THREE.Vector4(1, 0, 5, 0) },
   /** pri kreslení odrazu sa zahodí všetko pod hladinou */
   uClipY: { value: -1e9 },
 };
 
-/** vzdušná perspektíva – rovnaká pre terén aj vodu */
+/** farba oparu v smere pohľadu: k slnku teplejšia (rozptyl svetla), od slnka modrejšia – rovnaká pre oblohu aj hmlu */
+export const FOGC_GLSL = /* glsl */ `
+vec3 fogColor(vec3 fog, vec3 sun, float mu){
+  return fog * mix(vec3(0.9, 0.96, 1.07), vec3(1.0), 0.5 + 0.5 * mu) + sun * (0.06 * pow(max(mu, 0.0), 6.0) + 0.025 * max(mu, 0.0));
+}`;
+
+/** uniformy hmly (pre materiály, ktoré nepreberajú celé shared) */
+export const FOG_U = { uFog: shared.uFog, uFogD: shared.uFogD, uFogH: shared.uFogH, uFogL: shared.uFogL, uFogS: shared.uFogS };
+
+/*
+ * Vzdušná perspektíva – rovnaká pre všetko (terén, voda, stromy, lode, ľudia):
+ * hmla = základná hustota po celej dĺžke lúča + opar pri hladine, ktorý s výškou ubúda (exp(−y/45 m)),
+ * integrovaný presne pozdĺž lúča (kopce v diaľke sú jasnejšie než hladina pod nimi).
+ * Farba oparu závisí od uhla k slnku (fogColor). Odraz: kamera je zrkadlená pod hladinu → výšky orezané na hladinu.
+ */
 export const FOG_GLSL = /* glsl */ `
-uniform vec3 uFog; uniform float uFogD;
-vec3 applyFog(vec3 col, float dist, vec3 dir){
-  float f = 1.0 - exp(-dist * uFogD);
-  return mix(col, uFog, f);
+uniform vec3 uFog; uniform float uFogD; uniform float uFogH; uniform vec3 uFogL; uniform vec3 uFogS;
+${FOGC_GLSL}
+vec3 applyFog(vec3 col, vec3 wp){
+  vec3 r = wp - cameraPosition;
+  float d = length(r);
+  vec3 dir = r / max(d, 1e-3);
+  float y0 = max(cameraPosition.y - 599.0, 0.0), y1 = max(wp.y - 599.0, 0.0), dy = y1 - y0;
+  float e0 = exp(-y0 / 45.0);
+  float hz = abs(dy) > 0.5 ? d * 45.0 * (e0 - exp(-y1 / 45.0)) / dy : d * e0;
+  float f = 1.0 - exp(-uFogD * (d + uFogH * hz));
+  return mix(col, fogColor(uFog, uFogS, dot(dir, uFogL)), f);
 }`;
 
 export interface FlatOpts {
@@ -64,7 +97,7 @@ void main(){
   if (uTwo > 0.5) d = abs(dot(n, uL)) * 0.85 + 0.1;   // plachty presvitajú
   vec3 amb = mix(uGroundAmb, uSkyAmb, n.y * 0.5 + 0.5);
   vec3 col = uMode > 0.5 ? vC : vC * (uSun * d + amb);
-  if (uNoFog < 0.5) col = applyFog(col, distance(vW, cameraPosition), -v);
+  if (uNoFog < 0.5) col = applyFog(col, vW);
   gl_FragColor = vec4(col, uAl);
 }`;
 

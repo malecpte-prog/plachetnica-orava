@@ -1,5 +1,6 @@
+import { DEV, devBoard, devPlaces, teleport } from './game/dev';
 import * as THREE from 'three';
-import { LIGHT } from './core/materials';
+import { LIGHT, shared } from './core/materials';
 import { add, clamp, lerp, lookR, mv3, wrapA, rot3, type M3, type V3 } from './core/math';
 import { fleetCollide, idlePhysics, physics, setOnTied, polarSpeed } from './game/physics';
 import { tour, tourTied, tourUpdate } from './game/tour';
@@ -24,6 +25,7 @@ import { buildBoatView, buildBuoys, type BoatView } from './world/boat';
 import { WL, depthAt, groundH, loadData, maskAt } from './world/data';
 import { buildLandmarks } from './world/landmarks';
 import { buildPiers } from './world/piers';
+import { Shore } from './world/shore';
 import { VIEW, loadPeople, peopleDbg, updatePeople } from './world/people';
 import { loadBoatModels } from './world/boatModels';
 import { pierPeople } from './world/crew';
@@ -112,6 +114,7 @@ async function main() {
   tow.frustumCulled = false;
   scene.add(tow);
   buildPiers(scene);
+  const shore = new Shore(scene, MOBILE);
   const pierFolk = pierPeople(scene);
   buildBridge(scene);
   setOnTied(tourTied);
@@ -159,6 +162,11 @@ async function main() {
     // vietor: otáčanie, nárazy a závetrie; G.TW = vietor pri hráčovej lodi (prístroje, zvuk, pena)
     windUpdate(dt);
     const wp = windAt(B.x, B.z, wpt);
+    {
+      // stromy sa kývu podľa vetra pri lodi (smer po vetre, rýchlosť aspoň ~70 % základného vetra)
+      const wr = (G.TW.dir * Math.PI) / 180, wu = shared.uWindT.value;
+      wu.set(-Math.sin(wr), Math.cos(wr), Math.max(G.TW.spd, G.windBase * 0.7), W.time);
+    }
     G.TW.dir += wrapA(((wp.dir - G.TW.dir) * Math.PI) / 180) * (180 / Math.PI) * Math.min(1, dt * 2);
     G.TW.spd += (wp.spd - G.TW.spd) * Math.min(1, dt * 2);
     G.gust = wp.gust;
@@ -254,6 +262,7 @@ async function main() {
 
     updateBuildingsLod(houses, cam, G.qK);
     trees.update(cam, G.qK);
+    shore.update(cam, G.qK);
     ground.update(cam);
     foamMap.update(renderer, frameDt);
     fft.update(renderer, W.time, frameDt);
@@ -285,7 +294,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH, polarSpeed, people: peopleDbg, choose: chooseBoat };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH, polarSpeed, people: peopleDbg, choose: chooseBoat, dev: { DEV, teleport, devBoard, devPlaces } };
 
   openSetup(first);
   let last = performance.now(), pA = 0, pN = 0, wasP = false;
@@ -311,7 +320,7 @@ async function main() {
     const L = BASE[l];
     G.qK = L.qK;
     ground.split = MOBILE ? Math.min(1.25, L.split) : L.split;
-    pipe.setQuality({ pixelRatio: prOf(L.pr), reflScale: L.refl, msaa: q.msaa });
+    pipe.setQuality({ pixelRatio: prOf(L.pr), reflScale: L.refl, msaa: q.msaa, bloom: l <= 2 });
     resize();
   };
   const LEVELS = BASE;
