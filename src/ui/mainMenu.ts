@@ -1,5 +1,6 @@
 import { G } from '../game/state';
 import { canExit, exitApp } from '../platform/system';
+import { devTap } from './devKey';
 import { APP_VERSION, checkUpdate, installUpdate } from '../platform/update';
 import { say } from './messages';
 import { openGuide } from './guide';
@@ -88,7 +89,9 @@ function build(): HTMLDivElement {
   row.appendChild(qualityButton());
   const ex = exitButton();
   if (ex) row.appendChild(ex);
-  d.querySelector('.ver')!.textContent = 'verzia ' + APP_VERSION;
+  const ver = d.querySelector('.ver') as HTMLElement;
+  ver.textContent = 'verzia ' + APP_VERSION;
+  devTap(ver, () => {});
   checkUpdate().then((u) => {
     if (!u) return;
     const up = document.createElement('button');

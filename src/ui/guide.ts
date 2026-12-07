@@ -317,7 +317,6 @@ ${legend([
 <tr><td>Zvuk</td><td>„Zvuk“</td><td>M</td></tr>
 <tr><td>Kamera</td><td>ťahaj prstom (otáčanie, sklon), dva prsty = priblíženie, „Kamera“ = za loďou / z paluby / zhora; zhora sa sklon mení od kolmého pohľadu až po tesne nad hladinu</td><td>C, myš ťahaním, koliesko = priblíženie</td></tr>
 <tr><td>Pauza · návod</td><td>„☰ Menu“ → Návod</td><td>Esc</td></tr>
-<tr><td>Vývojársky režim (len voľná plavba)</td><td>pauza → „🛠 Vývojársky režim“: presun lode na vybrané miesto (prístavy, hrádza, most, koncové cípy priehrady), „Ťuknutie do mapy: presun lode“ = ťukni do veľkej mapy a loď sa tam presunie, „Na Santa Máriu“ / „Na veslicu“ = prestup na skryté lode. Santa María sa v tomto režime nepotápa.</td><td>–</td></tr>
 </table>`,
   },
   {

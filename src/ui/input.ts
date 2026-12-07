@@ -23,6 +23,7 @@ import { TIMES, WX, WXSET_NAME, setTime, setWx, type WxSet } from '../game/weath
 import { exitButton, hideMainMenu, qualityButton, showMainMenu } from './mainMenu';
 import { closeGuide, guideOpen, openGuide } from './guide';
 import { LAY_NAME, cycleLay, navOpt } from '../game/nav';
+import { devTap } from './devKey';
 import { DEV, devBoard, devPlaces, setDev, teleport } from '../game/dev';
 
 /** koleso: celý rozsah kormidla zodpovedá 1,5 otáčky kolesa (±270°) */
@@ -416,7 +417,13 @@ function renderMenu() {
     m.appendChild(mbtn('Hlavné menu', 'ukončí plavbu (kariéra sa uloží)', () => toMainMenu(), 'quality'));
     const ex = exitButton();
     if (ex) m.appendChild(ex);
-    if (G.mode === 'free') devMenu(m, brk);
+    if (G.mode === 'free' && DEV.key) devMenu(m, brk);
+    // číslo verzie (dvojité ťuknutie = skrytý vývojársky režim)
+    const ver = document.createElement('div');
+    ver.className = 'ver';
+    ver.textContent = 'verzia ' + APP_VERSION;
+    devTap(ver, renderMenu);
+    m.appendChild(ver);
     return;
   }
   if (G.mode === 'regatta') { if (champOn) champSetup(m, setHead, brk); else raceSetup(m, setHead, brk); return; }

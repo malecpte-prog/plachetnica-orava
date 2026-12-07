@@ -564,7 +564,7 @@ export function buildRowboat(scene: THREE.Object3D, b0: Boat): BoatView {
   // veslár: model nemá lavičky – sedačka sa dopĺňa v kóde
   const TH = MD ? MD.p('thwart') : [0, 0.25, OARLOCK.z - 0.4];
   const thwart = MD ? manualMesh(buildThwart(TH[2], TH[1] + 0.07, 1.1), mat) : null;
-  const rower = rowerCrew(scene, 'Male_Adult_16', [0, TH[1] + 0.17, TH[2]], MD ? -0.17 : 0.05);
+  const rower = rowerCrew(scene, 'Male_Adult_16', [0, TH[1] + 0.17, TH[2]], MD ? -0.03 : 0.05);
   const oars = [0, 1].map(() => manualMesh(rower ? rowGeo!.oarBare : rowGeo!.oar, mat));
   hull.layers.enable(SHADOW_LAYER);
   scene.add(hull, ...oars);

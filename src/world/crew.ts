@@ -129,7 +129,7 @@ export function runaboutDriver(scene: THREE.Object3D, avatar: Avatar, seat?: { h
 
 /**
  * veslica: veslár sedí na lavičke chrbtom k prove (pozerá ku korme), ruky na rukovätiach vesiel.
- * hip = panva (súradnice lode), floor = výška podlahy; handles = rukoväte [ľavobok, pravobok] vo svete.
+ * hip = panva (súradnice lode), floor = výška členkov nad dnom (dno veslice je do V – chodidlá blízko osi); handles = rukoväte [ľavobok, pravobok] vo svete.
  * Pri zábere (rukoväte pri hrudi) sa zakláňa, pri nasadení (rukoväte ďaleko) predkláňa.
  */
 export function rowerCrew(scene: THREE.Object3D, avatar: Avatar, hipB: number[], floor: number): ((b: Boat, bp: V3, BR: M3, handles: [THREE.Vector3, THREE.Vector3]) => boolean) | null {
@@ -139,7 +139,7 @@ export function rowerCrew(scene: THREE.Object3D, avatar: Avatar, hipB: number[],
   return (b, bp, BR, handles) => {
     p.root.visible = !b.hidden && nearCam(bp);
     if (!p.root.visible) return false;
-    const c = sit(p, bp, BR, hipB, [0, 0, 1], 0.5, floor, 0.16);
+    const c = sit(p, bp, BR, hipB, [0, 0, 1], 0.5, floor, 0.1);
     // náklon trupu podľa vzdialenosti rukovätí od panvy (vodorovne v smere pohľadu)
     const mid = handles[0].clone().add(handles[1]).multiplyScalar(0.5);
     const d = mid.clone().sub(c.H).dot(c.fW);

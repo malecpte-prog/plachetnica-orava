@@ -9,12 +9,31 @@ import { MS, MX, MZ, GX0, GZ0, PLACES, depthAt } from '../world/data';
  * Vývojársky režim (len voľná plavba, zapína sa v pauze): presun lode na vzdialené miesta priehrady
  * (predvoľby alebo ťuknutím do veľkej mapy) a prestup na skryté lode (Santa María, veslica)
  * bez cestovania. Santa María sa v ňom nepotápa. Stav sa pamätá v localStorage.
+ * Je skrytý: odomkne ho dvojité ťuknutie na číslo verzie a heslo (`devUnlock`), v menu je až potom.
  */
+const ls = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const KEY = ls('orava.devKey') === '1';
 export const DEV = {
-  on: typeof localStorage !== 'undefined' && localStorage.getItem('orava.dev') === '1',
+  /** odomknutý (heslom) – len vtedy je v pauze ponuka vývojárskeho režimu */
+  key: KEY,
+  on: KEY && ls('orava.dev') === '1',
   /** ťuknutie do veľkej mapy presunie loď (inak nastaví cieľ navigácie) */
   tp: false,
 };
+
+/** heslo k vývojárskemu režimu (malé/veľké písmená a medzery nevadia) */
+export function devUnlock(pass: string): boolean {
+  if (pass.trim().toLowerCase().replace(/\s+/g, '') !== 'santamaria') return false;
+  DEV.key = true;
+  try { localStorage.setItem('orava.devKey', '1'); } catch { /* bez úložiska */ }
+  return true;
+}
+/** znova skryje vývojársky režim (a vypne ho) */
+export function devLock(): void {
+  DEV.key = false;
+  setDev(false);
+  try { localStorage.setItem('orava.devKey', '0'); } catch { /* bez úložiska */ }
+}
 
 export function setDev(on: boolean): void {
   DEV.on = on;
