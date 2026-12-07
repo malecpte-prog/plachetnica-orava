@@ -62,10 +62,15 @@ async fn aktualizovat(app: tauri::AppHandle, url: String) -> Result<(), String> 
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-  // Linux: s ovládačom NVIDIA kreslí WebKitGTK cez DMA-BUF často prázdne (biele/čierne) okno
+  // Linux: s ovládačom NVIDIA kreslí WebKitGTK cez DMA-BUF často prázdne (biele/čierne) okno,
+  // na Waylande navyše pomáha vypnúť explicitnú synchronizáciu (odporúčanie Tauri „Linux graphics issues“)
   #[cfg(target_os = "linux")]
-  if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() && std::path::Path::new("/proc/driver/nvidia").exists() {
-    std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+  if std::path::Path::new("/proc/driver/nvidia").exists() {
+    for k in ["WEBKIT_DISABLE_DMABUF_RENDERER", "__NV_DISABLE_EXPLICIT_SYNC"] {
+      if std::env::var_os(k).is_none() {
+        std::env::set_var(k, "1");
+      }
+    }
   }
   tauri::Builder::default()
     .invoke_handler(tauri::generate_handler![ukoncit, platforma, aktualizovat])
