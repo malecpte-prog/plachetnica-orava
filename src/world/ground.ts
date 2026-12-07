@@ -5,7 +5,7 @@ import orthoUrl from '../assets/terrain/orto.webp';
 import grassUrl from '../assets/terrain/detail_grass.webp';
 import floorUrl from '../assets/terrain/floor_needles.webp';
 import shoreUrl from '../assets/terrain/shore_detail.webp';
-import { FOREST } from './trees';
+import { CANOPY, FOREST } from './treeForest';
 
 /*
  * Terén z DMR 5.0 (5 m mriežka) potiahnutý ortofotom ZBGIS.
@@ -56,6 +56,7 @@ uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAm
 uniform float uWL; uniform float uDF;
 uniform sampler2D uForest; uniform float uFNear; uniform sampler2D uGrass; uniform sampler2D uFloor;
 uniform sampler2D uShore; uniform sampler2D uNearW; uniform float uShoreD; uniform vec4 uWindT;
+uniform sampler2D uCan; uniform vec4 uCanB;
 varying vec3 vW;
 // breh (lineárne farby materiálov; detail z shore_detail.webp: R štrk, G okruhliaky, B bahno)
 const vec3 SH_GRAVEL = vec3(0.125, 0.112, 0.094);
@@ -179,12 +180,33 @@ void main(){
   float flat_ = uL.y;
   float rel = mix(1.0, (d * 0.85 + 0.15) / (flat_ * 0.85 + 0.15), 0.65);
   vec3 amb = mix(uGroundAmb, uSkyAmb, n.y * 0.5 + 0.5);
-  vec3 lit = col * (uSun * flat_ * rel + amb * 0.9);
+  // tiene stromov (mapa korún zhora okolo kamery): pod korunou menej oblohy; slnečný tieň = koruna
+  // v smere k slnku vo výške 3–18 m nad bodom (koruna siaha od ~1/4 výšky stromu po vrchol)
+  float tsh = 1.0, tao = 1.0;
+  if (uCanB.w > 0.5 && vW.y > uWL - 0.5) {
+    vec2 cu = (vW.xz - uCanB.xy) / uCanB.z;
+    cu.y = 1.0 - cu.y;
+    float ce = smoothstep(0.5, 0.4, max(abs(cu.x - 0.5), abs(cu.y - 0.5)));
+    if (ce > 0.0) {
+      tao = 1.0 - 0.4 * texture2D(uCan, cu).r * ce;
+      vec2 sd = uL.xz / max(uL.y, 0.12) / uCanB.z;
+      sd.y = -sd.y;
+      float s = 0.0;
+      for (int i = 0; i < 5; i++) {
+        float hs = 3.0 + float(i) * 3.6;
+        vec4 q = texture2D(uCan, cu + sd * hs);
+        float Ht = q.g * 40.0;
+        s = max(s, q.r * smoothstep(Ht * 0.2, Ht * 0.3, hs) * smoothstep(Ht + 1.0, Ht - 1.0, hs));
+      }
+      tsh = 1.0 - 0.7 * s * ce * smoothstep(0.02, 0.12, uL.y);
+    }
+  }
+  vec3 lit = col * (uSun * flat_ * rel * tsh + amb * 0.9 * tao);
   // mokrý breh sa leskne: odlesk slnka na mokrých kamienkoch a tenkej vrstve vody
   if (wetness > 0.01) {
-    vec3 V = normalize(cameraPosition - vW), nw = normalize(n + vec3(vnoise(vW.xz * 7.0) - 0.5, 0.0, vnoise(vW.xz * 7.0 + 5.0) - 0.5) * 0.25);
+    vec3 V = normalize(cameraPosition - vW), nw = normalize(n + vec3(vnoise(vW.xz * 7.0) - 0.5, 0.0, vnoise(vW.xz * 7.0 + 5.0) - 0.5) * 0.15);
     float fr = 0.04 + 0.96 * pow(1.0 - max(dot(nw, V), 0.0), 5.0);
-    float sp = pow(max(dot(nw, normalize(uL + V)), 0.0), 90.0) * 1.4 * step(0.0, uL.y);
+    float sp = pow(max(dot(nw, normalize(uL + V)), 0.0), 60.0) * 0.6 * step(0.0, uL.y);
     lit = lit * (1.0 - 0.15 * wetness) + (uSun * sp + uSkyAmb * fr * 0.45) * wetness;
   }
   lit = applyFog(lit, vW);
@@ -364,6 +386,7 @@ export class Ground {
         uStep: { value: 40 },
         uForest: FOREST.tex, uFNear: FOREST.near, uGrass: { value: rep(grassUrl, false) }, uFloor: { value: rep(floorUrl, true) },
         uShore: { value: rep(shoreUrl, false) }, uNearW: { value: nearWaterTexture() }, uShoreD: { value: mobile ? 200 : 320 }, uWindT: shared.uWindT,
+        uCan: CANOPY.tex, uCanB: CANOPY.b,
       },
     });
     // --- spoločná mriežka (jednotkový štvorec) so sukňou ---

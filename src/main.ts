@@ -269,6 +269,7 @@ async function main() {
 
     updateBuildingsLod(houses, cam, G.qK);
     trees.update(cam, G.qK);
+    trees.canopy(renderer, cam);
     shore.update(cam, G.qK);
     ground.update(cam);
     foamMap.update(renderer, frameDt, reg.on ? [...fleet, ...reg.racers.map((r) => r.b).filter((b) => !fleet.includes(b))] : fleet);
