@@ -1,3 +1,4 @@
+import { DEV, teleport } from '../game/dev';
 import { clamp, hash } from '../core/math';
 import { B, G, fleet } from '../game/state';
 import { reg } from '../game/regatta';
@@ -428,6 +429,11 @@ export function drawMap(c2: CanvasRenderingContext2D): void {
 export function mapTap(px: number, py: number): void {
   if (!UI.mapBig || G.state === 'title') return;
   const { R, x0, z0, w } = view(), k = R.w / w;
+  if (DEV.on && DEV.tp && G.mode === 'free') {
+    const x = x0 + (px - R.x) / k, z = z0 + (py - R.y) / k;
+    say(teleport(B, x, z) ? 'Presun lode: ' + Math.round(x) + ', ' + Math.round(z) : 'Tam nie je voda.', 2);
+    return;
+  }
   setManual(x0 + (px - R.x) / k, z0 + (py - R.y) / k, 16 / k);
 }
 

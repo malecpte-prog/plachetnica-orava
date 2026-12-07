@@ -23,6 +23,7 @@ import { TIMES, WX, WXSET_NAME, setTime, setWx, type WxSet } from '../game/weath
 import { exitButton, hideMainMenu, qualityButton, showMainMenu } from './mainMenu';
 import { closeGuide, guideOpen, openGuide } from './guide';
 import { LAY_NAME, cycleLay, navOpt } from '../game/nav';
+import { DEV, devBoard, devPlaces, setDev, teleport } from '../game/dev';
 
 /** koleso: celý rozsah kormidla zodpovedá 1,5 otáčky kolesa (±270°) */
 export const WHEEL_TURN = Math.PI * 1.5;
@@ -363,6 +364,22 @@ function boats(m: HTMLElement) {
     m.appendChild(el);
   }
 }
+/** vývojársky režim (pauza vo voľnej plavbe): presun lode a prestup na skryté lode */
+function devMenu(m: HTMLElement, brk: () => void) {
+  brk();
+  m.appendChild(mbtn('🛠 Vývojársky režim: ' + (DEV.on ? 'zap' : 'vyp'), DEV.on ? 'presun lode bez cestovania' : 'presun na vzdialené miesta, Santa María', () => { setDev(!DEV.on); renderMenu(); }, 'quality'));
+  if (!DEV.on) return;
+  const sec = document.createElement('div');
+  sec.className = 'msec';
+  sec.textContent = 'Vývojár – presun lode (' + B.def.name + ')';
+  m.appendChild(sec);
+  const go = (msg: string) => { resumeGame(); say(msg, 4); };
+  m.appendChild(mbtn('⛵ Na Santa Máriu', 'karaka pri severovýchodnom cípe (v tomto režime sa nepotopí)', () => { if (devBoard('santamaria')) go('Si na Santa Márii.\n' + (HELP.santamaria ?? '').split('\n').slice(1).join('\n')); }, 'quality'));
+  m.appendChild(mbtn('🚣 Na veslicu', 'člnový čln Santa Maríe, objaví sa vedľa teba', () => { if (devBoard('veslica')) go('Si na veslici.\n' + (HELP.veslica ?? '').split('\n').slice(1).join('\n')); }, 'quality'));
+  m.appendChild(mbtn('🗺 Ťuknutie do mapy: ' + (DEV.tp ? 'presun lode' : 'cieľ'), DEV.tp ? 'ťukni do veľkej mapy a loď sa tam presunie' : 'zapni a ťukni do veľkej mapy', () => { DEV.tp = !DEV.tp; renderMenu(); }, 'quality'));
+  for (const [n, [x, z]] of devPlaces())
+    m.appendChild(mbtn('→ ' + n, Math.round(x) + ', ' + Math.round(z), () => { if (teleport(B, x, z)) go('Presun: ' + n); else say('Tam nie je voda.', 2); }, 'quality'));
+}
 /** zostaví obsah menu podľa stavu (výber lode / pauza) */
 function renderMenu() {
   const m = $('menu');
@@ -399,6 +416,7 @@ function renderMenu() {
     m.appendChild(mbtn('Hlavné menu', 'ukončí plavbu (kariéra sa uloží)', () => toMainMenu(), 'quality'));
     const ex = exitButton();
     if (ex) m.appendChild(ex);
+    if (G.mode === 'free') devMenu(m, brk);
     return;
   }
   if (G.mode === 'regatta') { if (champOn) champSetup(m, setHead, brk); else raceSetup(m, setHead, brk); return; }

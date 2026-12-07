@@ -34,7 +34,7 @@ void main(){
 }`;
 
 const FS = /* glsl */ `
-uniform sampler2D map; uniform vec3 uColor; uniform float uAlphaT; uniform float uRough; uniform float uMetal; uniform float uHasMap;
+uniform sampler2D map; uniform vec3 uColor; uniform float uAlphaT; uniform float uRough; uniform float uMetal; uniform float uHasMap; uniform float uGlass;
 varying vec2 vUv; varying vec3 vW; varying vec3 vN;
 ${LIGHT_GLSL}
 void main(){
@@ -46,20 +46,26 @@ void main(){
   if (dot(n, v) < 0.0) n = -n;
   float sh = shadowAt(vW + n * 0.03, 0.0015);
   vec3 col = shade(t.rgb * uColor, uRough, uMetal, n, v, sh);
-  col = applyFog(col, distance(vW, cameraPosition), -v);
-  gl_FragColor = vec4(col, 1.0);
+  col = applyFog(col, vW);
+  // sklo: priehľadné podľa textúry, pri šikmom pohľade viac odráža
+  float a = uGlass > 0.0 ? clamp(t.a * uGlass + pow(1.0 - abs(dot(n, v)), 4.0) * 0.5, 0.0, 1.0) : 1.0;
+  gl_FragColor = vec4(col, a);
 }`;
 
 function toOurMaterial(m: THREE.MeshStandardMaterial): THREE.ShaderMaterial {
-  const cut = m.alphaTest > 0 || m.transparent;
+  // priehľadné (BLEND) = sklo s miešaním, alphaTest = výrez
+  const glass = m.transparent, cut = m.alphaTest > 0;
   return new THREE.ShaderMaterial({
     vertexShader: VS,
     fragmentShader: FS,
     side: THREE.DoubleSide,
+    transparent: glass,
+    depthWrite: !glass,
     uniforms: {
       ...shared, ...shadowU,
       map: { value: m.map }, uHasMap: { value: m.map ? 1 : 0 }, uColor: { value: m.color.clone() },
-      uAlphaT: { value: cut ? 0.5 : -1 }, uRough: { value: m.roughness ?? 0.7 }, uMetal: { value: Math.min(m.metalness ?? 0, 0.6) },
+      uAlphaT: { value: cut ? 0.5 : -1 }, uRough: { value: glass ? 0.08 : m.roughness ?? 0.7 }, uMetal: { value: Math.min(m.metalness ?? 0, 0.6) },
+      uGlass: { value: glass ? m.opacity : 0 },
     },
   });
 }

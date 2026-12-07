@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { shared } from '../core/materials';
+import { FOGC_GLSL, shared } from '../core/materials';
 import { WX } from '../game/weather';
 
 export interface Sky { mesh: THREE.Mesh; update(cam: number[], t: number): void; }
@@ -21,6 +21,7 @@ const FS = /* glsl */ `
 varying vec3 vDir;
 uniform vec3 uL; uniform vec3 uSun; uniform vec3 uFog; uniform float uT;
 uniform vec3 uZen; uniform vec3 uSkyAmb; uniform float uCover; uniform float uDark;
+${FOGC_GLSL}
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p){
   vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
@@ -36,9 +37,11 @@ void main(){
   vec3 d = normalize(vDir);
   float h = max(d.y, 0.0);
   vec3 zen = uZen;
-  vec3 col = mix(uFog, zen, pow(h, 0.45));
   float mu = max(dot(d, uL), 0.0);
-  col += uSun * (0.06 * pow(mu, 6.0) + 0.25 * pow(mu, 64.0));
+  // pri obzore farba oparu ako hmla na teréne (k slnku teplejšia, od slnka modrejšia)
+  vec3 fc = fogColor(uFog, uSun, dot(d, uL));
+  vec3 col = mix(fc, zen + uSun * 0.06 * pow(mu, 6.0), pow(h, 0.45));
+  col += uSun * 0.25 * pow(mu, 64.0);
   col += uSun * 40.0 * smoothstep(0.99985, 0.99995, mu);
   // oblaky
   if (d.y > 0.0) {
@@ -49,9 +52,9 @@ void main(){
     vec3 cc = (uSun * (0.38 * shade + 0.12 * pow(mu, 8.0)) + uSkyAmb * 0.82) * 1.05 * (1.0 - 0.6 * uDark * (1.0 - shade * 0.5));
     c *= smoothstep(0.0, 0.18, d.y);
     col = mix(col, cc, c * mix(0.92, 1.0, uCover));
-    col = mix(col, uFog, (1.0 - smoothstep(0.0, 0.12, d.y)) * 0.6);
+    col = mix(col, fc, (1.0 - smoothstep(0.0, 0.12, d.y)) * 0.6);
   } else {
-    col = uFog;
+    col = fc;
   }
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>

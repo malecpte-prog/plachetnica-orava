@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FOG_GLSL, shared } from '../core/materials';
+import { FOG_GLSL, FOG_U, shared } from '../core/materials';
 import { G } from '../game/state';
 import { W } from '../game/waves';
 import { WATER_LAYER, type Pipeline } from '../render/pipeline';
@@ -140,6 +140,12 @@ void main(){
   float Fs = 0.02 + 0.98 * pow(1.0 - max(dot(h, v), 0.0), 5.0);
   float spec = Dg * Fs * max(dot(n, uL), 0.0) / (4.0 * ndv + 0.05);
   if (uDbg != 2.0) col += uSun * min(spec, 25.0) * shd;
+  // iskry: drobné plôšky vlniek (bunky ~30 cm, menia sa 8× za sekundu) s veľmi ostrým odleskom – so žiarou sa trblietajú
+  vec2 cel = floor(vW.xz * 3.0);
+  float hs = fract(sin(dot(cel, vec2(12.9898, 78.233)) + floor(uT * 8.0 + fract(cel.x * 0.37) * 8.0) * 0.371) * 43758.5453);
+  vec3 nj = normalize(n + vec3(hs - 0.5, 0.0, fract(hs * 7.13) - 0.5) * 0.12);
+  float spk = pow(max(dot(nj, h), 0.0), 900.0) * step(0.55, hs) * smoothstep(350.0, 25.0, dist);
+  if (uDbg != 2.0) col += uSun * spk * 6.0 * shd;
 
   // --- pena ---
   vec2 flow = uWd * uT * 0.25;
@@ -169,7 +175,7 @@ void main(){
   col *= 1.0 - 0.32 * gD;
   col = mix(col, refl, 0.22 * gL * (1.0 - foam));
 
-  col = applyFog(col, dist, -v);
+  col = applyFog(col, vW);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -185,7 +191,7 @@ export function buildOcean(scene: THREE.Scene, fft: OceanFFT, foam: FoamMap, pip
 
   const u = {
     ...shadowU,
-    uL: shared.uL, uSun: shared.uSun, uSkyAmb: shared.uSkyAmb, uFog: shared.uFog, uFogD: shared.uFogD,
+    uL: shared.uL, uSun: shared.uSun, uSkyAmb: shared.uSkyAmb, ...FOG_U,
     uDisp0: { value: fft.disp(0) }, uDisp1: { value: fft.disp(1) }, uDisp2: { value: fft.disp(2) },
     uDeriv0: { value: fft.deriv(0) }, uDeriv1: { value: fft.deriv(1) }, uDeriv2: { value: fft.deriv(2) },
     uLs: { value: new THREE.Vector3(...fft.cascades.map((c) => c.L)) },

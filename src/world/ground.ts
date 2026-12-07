@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FOG_GLSL, shared } from '../core/materials';
+import { FOG_GLSL, FOG_U, shared } from '../core/materials';
 import { GX0, GZ0, HNX, HNZ, HQ, HS, MS, MX, MZ, WL, maskImage } from './data';
 import orthoUrl from '../assets/terrain/orto.webp';
 import grassUrl from '../assets/terrain/detail_grass.webp';
@@ -108,7 +108,7 @@ void main(){
   float rel = mix(1.0, (d * 0.85 + 0.15) / (flat_ * 0.85 + 0.15), 0.65);
   vec3 amb = mix(uGroundAmb, uSkyAmb, n.y * 0.5 + 0.5);
   vec3 lit = col * (uSun * flat_ * rel + amb * 0.9);
-  lit = applyFog(lit, dist, normalize(vW - cameraPosition));
+  lit = applyFog(lit, vW);
   gl_FragColor = vec4(lit, 1.0);
 }`;
 
@@ -234,7 +234,7 @@ export class Ground {
       fragmentShader: FS,
       uniforms: {
         uL: shared.uL, uSun: shared.uSun, uSkyAmb: shared.uSkyAmb, uGroundAmb: shared.uGroundAmb,
-        uFog: shared.uFog, uFogD: shared.uFogD, uClipY: shared.uClipY,
+        ...FOG_U, uClipY: shared.uClipY,
         uWL: { value: WL }, uDF: { value: 1400 },
         uMask: { value: mk }, uMB: { value: new THREE.Vector4(GX0 - MS * 0.5, GZ0 - MS * 0.5, MX * MS, MZ * MS) },
         uH: { value: ht }, uNrm: { value: nt }, uOrtho: { value: ot }, uDet: { value: ot },

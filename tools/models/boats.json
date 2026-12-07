@@ -438,5 +438,85 @@
    "Object_18": 0.4,
    "Object_19": 0.5
   }
+ },
+ "runabout": {
+  "src": "Boat power (Leaf_dev)",
+  "center": [
+   0,
+   0,
+   -0.17
+  ],
+  "bow": "-x",
+  "scale": 2.24,
+  "decimate": {
+   "hull": 1.0
+  },
+  "rules": [],
+  "pivots": {},
+  "points": {
+   "seat": [
+    0.06,
+    0.235,
+    -0.04
+   ],
+   "wheel": [
+    -0.29,
+    0.236,
+    0.05
+   ],
+   "bow": [
+    -1.25,
+    0,
+    0.1
+   ],
+   "stern": [
+    1.25,
+    0,
+    0.1
+   ],
+   "drive": [
+    1.25,
+    0,
+    -0.2
+   ]
+  }
+ },
+ "veslica": {
+  "src": "Venus, Shetland fourareen (Scottish Maritime Museum, CC0)",
+  "center": [
+   0.05,
+   0.04,
+   0.5
+  ],
+  "bow": "+x",
+  "scale": 1.0,
+  "tex": 1024,
+  "decimate": {
+   "hull": 1.0
+  },
+  "rules": [],
+  "pivots": {},
+  "points": {
+   "thole": [
+    -0.62,
+    -0.64,
+    0.97
+   ],
+   "thwart": [
+    -0.22,
+    0.04,
+    0.62
+   ],
+   "bow": [
+    2.7,
+    0.04,
+    1.1
+   ],
+   "stern": [
+    -2.6,
+    0.04,
+    1.1
+   ]
+  }
  }
 }

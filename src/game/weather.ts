@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LIGHT, SUN, shared } from '../core/materials';
+import { LIGHT, SUN, ZEN, shared } from '../core/materials';
 import { clamp, lerp } from '../core/math';
 import { G, WINDS } from './state';
 import { say } from '../ui/messages';
@@ -31,7 +31,7 @@ export const WX = {
   mix: { cloud: 0, fog: 0, storm: 0 }, // plynulý prechod 0..1
   rain: 0, // sila dažďa 0..1 (kreslí rain.ts)
   flash: 0, // blesk (jas)
-  zen: new THREE.Vector3(0.075, 0.22, 0.78), // farba zenitu oblohy
+  zen: ZEN, // farba zenitu oblohy (zdieľaná s materiálmi)
   cover: 0, // oblačnosť pre oblohu 0..1
   dark: 0, // tmavé oblaky
 };
@@ -176,7 +176,11 @@ function light(): void {
   blend('zen', WX.zen).lerp(t3.copy(GREY).multiplyScalar(0.6 * dayK), cl * 0.6).multiplyScalar(1 - 0.6 * st);
   LIGHT.fogDensity = 1 / lerp(lerp(14000, 4500, st), 350, fg);
   shared.uFogD.value = LIGHT.fogDensity;
+  // opar pri hladine: ráno (okolo 6:30) výrazný, cez deň slabý, večer mierny; v hmle je hmla všade rovnaká
+  const morn = Math.exp(-(((h - 6.4) / 1.5) ** 2));
+  shared.uFogH.value = (1.0 + 4.5 * morn + 1.2 * dusk * (1 - night)) * (1 - fg) * (1 - 0.5 * st);
   WX.cover = clamp(0.15 + cl * 0.75 + st * 0.2, 0, 1);
+  shared.uCover.value = WX.cover;
   WX.dark = st;
   // blesk
   if (WX.flash > 0) {
