@@ -328,6 +328,16 @@ uniform vec4 uWindT; uniform vec4 uJet; uniform float uRoad;
 ${FOG_GLSL}
 ${NOISE_GLSL}
 ${DARK_GLSL}
+/** reliéf betónu [m]: dilatačné škáry po 15 m, pracovné škáry debnenia po 1,5 m (odsadenie), nerovnosti */
+float concH(float s, float y, float face){
+  float h = 0.006 * vn(vec2(s, y) * 1.7) + 0.003 * vn(vec2(s, y) * 6.0);
+  if (face > 0.5) {
+    float js = abs(fract(s / 15.0 + 0.5) - 0.5) * 15.0;
+    h -= 0.035 * (1.0 - smoothstep(0.03, 0.09, js));
+    h += 0.008 * smoothstep(0.0, 0.05, fract(y / 1.5));
+  }
+  return h;
+}
 /** lampa č. k sa zapne pri svojej tme (nie všetky naraz) */
 float lampOn(float k, float dk){ float th = 0.22 + 0.22 * hh(vec2(k * 7.3, 2.1)); return smoothstep(th, th + 0.025, dk); }
 void main(){
@@ -346,6 +356,9 @@ void main(){
   vec3 water = vec3(0.0); float wk = 0.0;
   float fw = fwidth(vW.y) + fwidth(s);
   float near = 1.0 - smoothstep(0.3, 1.2, fw);
+  // smer rastu s na ploche (derivácie mimo podmienok)
+  vec3 Tb = normalize(vec3(-n.z, 0.0, n.x) + vec3(1e-4, 0.0, 0.0));
+  float sgnS = dot(Tb, dFdx(vW)) * dFdx(s) + dot(Tb, dFdy(vW)) * dFdy(s) < 0.0 ? -1.0 : 1.0;
   if (kind == 0.0) {
     // betón: škvrny, tmavé šmuhy od vody, dilatačné škáry po 15 m, pracovné škáry po 1,5 m
     float m = fbm(vec2(vW.x + vW.z, vW.y) * 0.35);
@@ -364,6 +377,13 @@ void main(){
       base *= mix(1.0, 0.6, near * (1.0 - smoothstep(0.04, 0.12, abs(fract(s / 15.0) - 0.5) * 15.0 - 7.38)));
     }
     if (n.y > 0.7) base *= 0.85 + 0.2 * vn(vW.xz * 1.3);
+    // reliéf líc (zvislé a šikmé plochy): normála sa nakloní podľa sklonu concH
+    if (near > 0.01 && abs(n.y) < 0.7 && s >= 0.0) {
+      float e = 0.02, face = id > 0.5 ? 1.0 : 0.0, h0 = concH(s, vW.y, face);
+      float gs = (concH(s + e, vW.y, face) - h0) / e, gy = (concH(s, vW.y + e, face) - h0) / e;
+      vec3 U = normalize(vec3(0.0, 1.0, 0.0) - n * n.y);
+      n = normalize(n - (gs * sgnS * Tb + gy * U.y * U) * near);
+    }
   } else if (kind == 1.0) {
     // asfalt: zrno, okrajové čiary, prerušovaná stredová čiara
     base *= 0.8 + 0.4 * vn(vW.xz * 3.0) * vn(vW.xz * 0.4);
