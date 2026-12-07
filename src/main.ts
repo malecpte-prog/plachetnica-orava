@@ -81,7 +81,7 @@ async function main() {
   const [houses, trees] = await Promise.all([buildBuildings(scene), Trees.load(scene, MOBILE), loadPeople(), loadBoatModels()]);
   buildLandmarks(scene);
   const sky = buildSky(scene);
-  const foamMap = buildFoamMap(renderer);
+  const foamMap = buildFoamMap(renderer, MOBILE ? 4 : 8);
   const q: Quality = MOBILE ? { pixelRatio: Math.min(devicePixelRatio || 1, 1.5), reflScale: 0.4, msaa: 0 } : { pixelRatio: Math.min(devicePixelRatio || 1, 1.5), reflScale: 0.5, msaa: 4 };
   const pipe = new Pipeline(renderer, q);
   const sea = (): SeaState => {
@@ -271,7 +271,7 @@ async function main() {
     trees.update(cam, G.qK);
     shore.update(cam, G.qK);
     ground.update(cam);
-    foamMap.update(renderer, frameDt);
+    foamMap.update(renderer, frameDt, reg.on ? [...fleet, ...reg.racers.map((r) => r.b).filter((b) => !fleet.includes(b))] : fleet);
     fft.update(renderer, W.time, frameDt);
     ocean.update(cam, camera, W.time);
     const big = B.type === 'orava' ? 2 : B.type === 'tp52' ? 1 : 0;

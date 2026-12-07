@@ -43,7 +43,7 @@ Legenda: ✅ hotové · 🟡 čiastočné / základné · ❌ chýba
 | **Napojenie na vietor** | ✅ hotové | Spektrum sa prepočíta pri zmene sily alebo smeru vetra a rátá s dĺžkou rozbehu vetra (fetch) 6 km. Nárazy vetra sú na hladine vidieť ako tmavšie plochy. |
 | Fyzika na tých istých vlnách | ✅ hotové | `game/waves.ts` (loď sedí presne na kreslenej hladine) |
 | Odrazy | ✅ hotové | Skutočný zrkadlový odraz: PC 0.5× rozlíšenia, mobil 0.4×. K tomu Fresnel a lom svetla s farbou podľa hĺbky. |
-| Pena | ✅ hotové | Hrebene vĺn, brázda za loďou (`foamMap.ts`), pena pri brehu, jemné vlnky zblízka (`waterDetail.ts`), dážď |
+| Pena | ✅ hotové | Hrebene vĺn, brázda za loďou (`foamMap.ts`; 0.1.48: vlny brázdy v tvare V, stopa, podľa veľkosti a rýchlosti lode, aj pre súperov), pena pri brehu, jemné vlnky zblízka (`waterDetail.ts`), dážď |
 | Odlesk slnka | 🟡 dobrý, bez žiary | Vzorec je fyzikálne správny, ale bez bloomu vyzerá ploché „biele“ miesto namiesto iskrenia. |
 
 ### 4. Terén, vegetácia a objekty

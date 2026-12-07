@@ -80,11 +80,24 @@ void main(){
   float gu = gustAt(x0), shl = shelterAt(vW.xz);
   float wl = shl * (1.0 + 0.3 * gu);
   float kr = clamp(wl * wl, 0.12, 1.7);
+  // brázda (foamMap.ts): R pena, G stopa za loďou, B výška vĺn brázdy (0,5 = pokoj)
+  vec2 fuv = (vW.xz - uFoamC) / ${FOAM_SIZE.toFixed(1)} + 0.5;
+  vec4 fmv = vec4(0.0, 0.0, 0.5, 0.0);
+  vec2 wg = vec2(0.0);
+  if (fuv.x > 0.004 && fuv.y > 0.004 && fuv.x < 0.996 && fuv.y < 0.996) {
+    fmv = texture2D(uFoam, fuv);
+    const float FT = 1.5 / 512.0;
+    wg = vec2(texture2D(uFoam, fuv + vec2(FT, 0.0)).b - texture2D(uFoam, fuv - vec2(FT, 0.0)).b,
+              texture2D(uFoam, fuv + vec2(0.0, FT)).b - texture2D(uFoam, fuv - vec2(0.0, FT)).b) / (2.0 * FT * ${FOAM_SIZE.toFixed(1)});
+    wg *= smoothstep(0.996, 0.9, max(abs(fuv.x - 0.5), abs(fuv.y - 0.5)) * 2.0);
+  }
+  float scar = fmv.g;
+  kr *= 1.0 - 0.55 * scar;  // v stope za loďou je hladina uhladená (drobné vlnky potlačené)
   vec4 d0 = texture2D(uDeriv0, x0 / uLs.x);
   vec4 d1 = texture2D(uDeriv1, x0 / uLs.y) * mix(1.0, kr, 0.6);
   vec4 d2 = texture2D(uDeriv2, x0 / uLs.z) * kr;
   vec4 d = d0 + d1 + d2;
-  vec2 slope = vec2(d.x / (1.0 + d.z), d.y / (1.0 + d.w));
+  vec2 slope = vec2(d.x / (1.0 + d.z), d.y / (1.0 + d.w)) + wg;
   vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
   n = normalize(mix(n, vec3(0.0, 1.0, 0.0), smoothstep(1500.0, 9000.0, dist) * 0.7));
   float ndv = dot(n, v);
@@ -154,9 +167,9 @@ void main(){
   // pena na lámajúcich sa hrebeňoch: vzor peny, ktorého pokrytie rastie s „lámaním“ vlny
   float cov = clamp(fj * 2.3, 0.0, 1.0) * smoothstep(3.0, 7.0, uWind);
   float whitecap = smoothstep(1.0 - cov * 0.75, 1.3 - cov * 0.75, fp) * (0.55 + 0.4 * cov) * step(0.03, cov) / (1.0 + dist / 600.0);
-  vec2 fuv = (vW.xz - uFoamC) / ${FOAM_SIZE.toFixed(1)} + 0.5;
-  float fm = (fuv.x > 0.0 && fuv.y > 0.0 && fuv.x < 1.0 && fuv.y < 1.0) ? texture2D(uFoam, fuv).r : 0.0;
-  float wake = smoothstep(1.0 - fm * 0.8, 1.3 - fm * 0.8, fp) * (0.5 + 0.4 * fm);
+  float fm = fmv.r;
+  // pena brázdy: hustá pri lodi, ďalej sa trhá na pásy a ostrovčeky (vzor peny posúvaný prúdom)
+  float wake = smoothstep(1.0 - fm * 0.72, 1.2 - fm * 0.72, fp) * (0.45 + 0.45 * fm);
   float nearShore = 1.0 - smoothstep(0.05, 0.12, m.g);
   float shoreBand = (1.0 - smoothstep(0.0, 0.9, thick)) * nearShore;
   float lap = 0.6 + 0.4 * sin(uT * 1.3 - thick * 6.0 + fp * 3.0);
@@ -167,7 +180,10 @@ void main(){
   vec3 foamCol = vec3(0.82) * (uSun * (max(dot(n, uL), 0.0) * 0.8 + 0.15) * (0.3 + 0.7 * shd) + uSkyAmb * 0.9);
   if (uDbg == 1.0) foam = 0.0;
   if (uDbg == 3.0) { gl_FragColor = vec4(vec3(whitecap, wake, shore), 1.0); return; }
+  if (uDbg == 6.0) { gl_FragColor = vec4(fmv.r, fmv.g, clamp(0.5 + (fmv.b - 0.5) * 4.0, 0.0, 1.0), 1.0); return; }
   if (uDbg == 4.0) { gl_FragColor = vec4(vec3(min(thick, 10.0) / 10.0), 1.0); return; }
+  // prevzdušnená voda v stope: bublinky rozptyľujú svetlo → svetlejšia tyrkysová
+  col += SCATTER * (uSun * (0.3 + 0.7 * shd) * 0.55 + uSkyAmb * 0.6) * smoothstep(0.05, 0.8, scar) * 0.9 * (1.0 - vis * 0.5);
   col = mix(col, foamCol, foam);
   // mäkký prechod na brehu: tenká vrstva vody je priesvitná (vidno mokré dno), oblohu však odráža ďalej;
   // hranica vody tak nekopíruje trojuholníky terénu
