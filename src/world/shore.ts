@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import bushUrl from '../assets/models/trees/bush.webp?url';
 import { AMB_GLSL, FOG_GLSL, shared } from '../core/materials';
 import { hash } from '../core/math';
 import { WL, groundH, maskAt } from './data';
@@ -110,22 +111,13 @@ const grassTex = () => canvasTex(128, 256, (c, r) => {
     c.fill();
   }
 });
-const bushTex = () => canvasTex(256, 256, (c, r) => {
-  // niekoľko prekrývajúcich sa zhlukov listov (nepravidelný tvar), vnútri a dole tmavšie
-  const blobs = [[128, 150, 100], [80 + r() * 30, 175, 65], [170 + r() * 30, 165, 70], [120 + r() * 30, 95, 60]];
-  for (let i = 0; i < 1400; i++) {
-    const [bx, by, br] = blobs[i % blobs.length];
-    const a = r() * 6.283, rr = Math.sqrt(r()), x = bx + Math.cos(a) * rr * br, y = by + Math.sin(a) * rr * br * 0.85;
-    if (y > 248 || x < 4 || x > 252 || y < 4) continue;
-    const dark = (0.45 + 0.55 * rr * (0.5 + 0.5 * r())) * (1 - 0.35 * (y / 256));
-    c.fillStyle = `rgb(${Math.round((45 + r() * 25) * dark)},${Math.round((70 + r() * 40) * dark)},${Math.round((30 + r() * 20) * dark)})`;
-    c.beginPath();
-    c.ellipse(x, y, 3 + r() * 5, 2 + r() * 3, r() * 3.14, 0, 6.283);
-    c.fill();
-  }
-  c.fillStyle = 'rgb(55,42,30)';
-  for (let i = 0; i < 6; i++) c.fillRect(118 + (r() - 0.5) * 40, 215, 3, 41);
-});
+/** ker: snímka listov skutočného listnáča (Poly Haven island_tree_01, CC0), pečie tools/models/bush_bake.py */
+const bushTex = () => {
+  const t = new THREE.TextureLoader().load(bushUrl);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+};
 
 /** tri skrížené zvislé plôšky (x −0.5…0.5, y 0…1) */
 function crossGeo(): THREE.BufferGeometry {
@@ -229,7 +221,7 @@ export class Shore {
       this.kinds.push({ geo, mesh, aP, aR, cap: 1 });
     };
     mk(crossGeo(), grassTex(), [0.85, 0.9, 0.8], true, 1);
-    mk(crossGeo(), bushTex(), [0.85, 0.9, 0.85], true, 0.5);
+    mk(crossGeo(), bushTex(), [0.42, 0.56, 0.34], true, 0.5);
     mk(stoneGeo(), null, [0.3, 0.28, 0.25], false, 0);
     scene.add(this.root);
   }

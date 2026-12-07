@@ -336,7 +336,7 @@ ${legend([
 <b>Microsoft Rocketbox</b> (licencia MIT, © 2020 Microsoft), pózy a pohyby z jej animácií. Ruky na kormidle, šote
 a volante a nohy pod popruhom dolaďuje hra podľa toho, čo loď práve robí – kormidelník jednoplachetnice sa pri
 vysedávaní skutočne vykláňa a ruka drží predĺženie páky.</p>
-<p>Stromy zblízka sú snímky skutočných 3D stromov z knižnice <b>Poly Haven</b> (CC0) – jedle, borovice a listnáč
+<p>Stromy zblízka sú snímky skutočných 3D stromov z knižnice <b>Poly Haven</b> (CC0) – jedle, borovice a listnáče (aj staré stromy s nízkou korunou na Slanickom ostrove; z ich listov sú aj kríky na brehu)
 „odfotené“ z ôsmich strán; hra podľa uhla pohľadu ukáže tú správnu a nasvieti ju podľa slnka. Rovnaké stromy sú
 blízko aj ďaleko, v diaľke sa les len plynulo riedi. Lesná pôda, tráva zblízka a štrk, okruhliaky a bahno na brehu sú textúry z Poly Haven (CC0).</p>
 <p>Pocket Cruiser, J70, TP52 a Santa María sú upravené 3D modely zo Sketchfabu (licencia CC-BY 4.0):
