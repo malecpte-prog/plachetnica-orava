@@ -17,6 +17,8 @@ výsledok `boats/*.glb` + `boats/*.json` (body oplachtenia). Licencia: https://c
 
 `src/assets/terrain/floor_needles.webp` z `forest_leaves_04` (lesná pôda pod blízkym lesom) a `detail_grass.webp`
 z `sparse_grass` (len jas, jemná textúra trávy zblízka), https://polyhaven.com, zmenšené na 512 px.
+`src/assets/terrain/shore_detail.webp` = tri textúry brehu v kanáloch R/G/B (len jas): `gravel_ground_01` (štrk),
+`dry_river_pebbles` (okruhliaky), `brown_mud_rocks_01` (bahno s kameňmi); balí `tools/terrain/shore_tex.py`.
 
 ## Stromy – Poly Haven (licencia CC0)
 
