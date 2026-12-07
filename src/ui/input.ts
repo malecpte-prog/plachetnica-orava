@@ -24,6 +24,7 @@ import { exitButton, hideMainMenu, qualityButton, showMainMenu } from './mainMen
 import { closeGuide, guideOpen, openGuide } from './guide';
 import { LAY_NAME, cycleLay, navOpt } from '../game/nav';
 import { devTap } from './devKey';
+import { boatButton } from './boatIcons';
 import { DEV, devBoard, devPlaces, setDev, teleport } from '../game/dev';
 
 /** koleso: celý rozsah kormidla zodpovedá 1,5 otáčky kolesa (±270°) */
@@ -83,10 +84,10 @@ function startTap() {
 }
 
 const HELP: Record<string, string> = {
-  yacht: 'Plachetnica 8 m\nStojíš pri móle. „Odraziť“ (H) odviaže loď. Pláva sa buď na motor, alebo pod plachtami – podľa toho sa zmení ovládanie.\nMotor: pravý okraj páka SMER (V / N / S, E/Q) a VÝKON (W/S). „Plachty ↑“ (L) ide len v neutráli – potom motor stojí a vpravo je jeden ovládač ŠOTY (druhú plachtu dolaďuje posádka). „Hlavná ↓“ / „Kosatka ↓“ stiahne jednu plachtu.\nVietor fúka od západu.',
+  yacht: 'Športová plachetnica 8 m\nStojíš pri móle. „Odraziť“ (H) odviaže loď. Pláva sa buď na motor, alebo pod plachtami – podľa toho sa zmení ovládanie.\nMotor: pravý okraj páka SMER (V / N / S, E/Q) a VÝKON (W/S). „Plachty ↑“ (L) ide len v neutráli – potom motor stojí a vpravo je jeden ovládač ŠOTY (druhú plachtu dolaďuje posádka). „Hlavná ↓“ / „Kosatka ↓“ stiahne jednu plachtu.\nVietor fúka od západu.',
   runabout: 'Motorový čln\nStojíš pri móle. „Odraziť“ (H) odviaže čln.\nĽavý palec: volant (drží polohu). Pravý okraj: páka plynu – hore vpred, celkom dole spätný chod, N = neutrál (W/S).\nAž pri vyššom plyne sa čln dostane do kĺzania.\nVedľa plynu páka TRIM motora (E/Q): pri rozbehu dolu, v kĺzaní do zeleného pásma. Palivo natankuješ po priviazaní v prístave.',
-  dinghy: 'Okruhová jednoplachetnica\n„Odraziť“ (H) od mola a vytiahni plachtu (L). Vľavo dole kormidelná páka – ťahaj ju prstom (páka doľava = loď doprava).\nPravý okraj: HLAVNÁ šota a VYSEDÁVANIE – čím vyššie, tým viac sa kormidelník vykloní cez bok.\nUdržuj loď rovno: pri náraze vetra povoľ šotu alebo viac vysedávaj. Prevrátenú loď postavíš tlačidlom „Vzpriamiť“ (V).',
-  cabin: 'Malá kajutová plachetnica 6 m\n„Odraziť“ (H) od mola a vytiahni plachty (L). Má prívesný motor: so stiahnutými plachtami sa spustí do vody a pravý okraj je SMER (V / N / S) a VÝKON. Po vytiahnutí plachiet (L, len v neutráli) sa motor vyklopí z vody.\nĽavý palec: kormidelná páka (páka doľava = loď doprava), motor sa natáča s kormidlom. Pravý okraj pod plachtami: ŠOTY – druhú plachtu dolaďuje posádka.',
+  dinghy: 'Jednoplachetnica 4,2 m\n„Odraziť“ (H) od mola a vytiahni plachtu (L). Vľavo dole kormidelná páka – ťahaj ju prstom (páka doľava = loď doprava).\nPravý okraj: HLAVNÁ šota a VYSEDÁVANIE – čím vyššie, tým viac sa kormidelník vykloní cez bok.\nUdržuj loď rovno: pri náraze vetra povoľ šotu alebo viac vysedávaj. Prevrátenú loď postavíš tlačidlom „Vzpriamiť“ (V).',
+  cabin: 'Kajutová plachetnica 6 m\n„Odraziť“ (H) od mola a vytiahni plachty (L). Má prívesný motor: so stiahnutými plachtami sa spustí do vody a pravý okraj je SMER (V / N / S) a VÝKON. Po vytiahnutí plachiet (L, len v neutráli) sa motor vyklopí z vody.\nĽavý palec: kormidelná páka (páka doľava = loď doprava), motor sa natáča s kormidlom. Pravý okraj pod plachtami: ŠOTY – druhú plachtu dolaďuje posádka.',
   santamaria: 'Santa María – karaka Krištofa Kolumba (1492)\nZdvihni kotvu (K) a vytiahni plachty (L). Ráhnové plachty neostria proti vetru – plávaj zboku a po vetre.\nPravý okraj: ŠOTY (ráhna sa natáčajú samé), ľavý palec kormidlo. Je ťažká a otáča sa pomaly.',
   veslica: 'Veslica\nPravý okraj: páka VESLÁ – hore vpred, stred stoj, dole späť (W/S). Ľavý palec: kormidlo (veslár zaberie viac jedným veslom).',
   orava: 'MP Orava – výletná loď 26 m, jeden motor\nStojí priviazaná v Prístave č. 1. Tlačidlo „Výhliadková plavba“ (v menu aj na lište) spustí okruh na Slanický ostrov a späť.\n„Odraziť“ (H) odviaže loď. Pravý okraj: páka SMERU (prevodovka VPRED / N / SPÄŤ, E/Q) a páka VÝKONU (W/S). Prerádzaj len pri malom výkone. Ľavý palec: kormidlo.\nLoď je ťažká – rozbieha sa a zastavuje pomaly. Pristávanie: pod 1 uzol bokom k mólu a „Priraziť“ (H).\nV rohu namiesto mapy je radar (📡 / 🗺 prepína, + / − dosah).',
@@ -360,7 +361,7 @@ function boats(m: HTMLElement) {
     const info = !d.ready ? 'pripravujeme'
       : car ? (t === 'orava' ? (ok ? 'kapitán výletnej lode' : 'treba kapitánsky preukaz (' + KAPITAN.price + ' €)') : ok ? 'tvoja loď · ' + d.info : 'v lodenici: ' + (PRICE[t] ?? '?') + ' €')
       : d.info;
-    const el = mbtn(d.name, info, () => { if (!d.ready) say(d.name + ' – ' + d.info, 3); else chooseBoat(t); }, ok ? '' : 'off');
+    const el = boatButton(t, d.name, info, () => { if (!d.ready) say(d.name + ' – ' + d.info, 3); else chooseBoat(t); }, ok ? '' : 'off');
     if (G.paused && fleet.find((x) => x.type === t) === B) el.classList.add('cur');
     m.appendChild(el);
   }

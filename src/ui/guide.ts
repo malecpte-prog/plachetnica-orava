@@ -1,7 +1,10 @@
 /*
- * Návod (nie hrateľný tutoriál): kapitoly s obrázkami (SVG) – prístroje, plachtenie, preteky, šampionát, kariéra, ovládanie.
+ * Návod (nie hrateľný tutoriál): kapitoly s obrázkami (SVG) – lode, prístroje, plachtenie, preteky, šampionát, kariéra, ovládanie.
  * Otvára sa z hlavného menu aj z pauzy. PRI ZMENÁCH PRÍSTROJOV, OVLÁDANIA, PRAVIDIEL ALEBO KARIÉRY TREBA NÁVOD AKTUALIZOVAŤ.
  */
+import { DEFS, type BoatType } from '../game/boats';
+import { boatRow, featLegend } from './boatIcons';
+
 type Chapter = { id: string; name: string; html: () => string };
 
 // ---------- pomôcky pre SVG ----------
@@ -204,6 +207,13 @@ function mapBadgesSvg(): string {
 // ---------- kapitoly ----------
 const CH: Chapter[] = [
   {
+    id: 'lode', name: 'Lode', html: () => `
+<p>Na tlačidlách výberu lode je bočný pohľad a v spodnom riadku ikonky toho, čo loď má.</p>
+<p>${featLegend()}</p>
+${(['dinghy', 'cabin', 'yacht', 'tp52', 'runabout', 'orava'] as BoatType[]).map((k) => boatRow(k, DEFS[k].name, DEFS[k].info)).join('')}
+<p class="gnote">Na priehrade sú ukryté ešte dve lode – nájdeš ich?</p>`,
+  },
+  {
     id: 'pristroje', name: 'Prístroje', html: () => `
 <p>Prístroje dole na obrazovke ukazujú rýchlosť, vietor, kurz a cieľ. Keď je nastavený <b>cieľ</b> (bója regaty, úloha, výhliadková plavba alebo vlastný cieľ z mapy), radia ti, kam plávať a kedy urobiť obrat.</p>
 ${instrumentsSvg()}
@@ -287,7 +297,7 @@ ${legend([
   '<b>Jachtárska škola</b> (Zátoka pri Vtáčom ostrove): 3 lekcie – vietor zboku, proti vetru, po vetre a jemné pristátie (pod 0,8 kn, bez nárazu). Odmena: preukaz vodcu → ďalšie úlohy.',
   '<b>Doprava</b>: dopláv do iného prístavu v časovom limite. <b>Hostia</b>: hodnotí sa náklon, nárazy a pristátie (★). <b>Klubové preteky</b>: štartovné 30 €, ceny 250 / 150 / 80 €.',
   '<b>Záchrana</b>: počas plavby príde rádiové volanie (📻 Prijať, R). Prevrátenú loď zastav pri nej a pomôž ju postaviť; čln bez paliva odtiahni do najbližšieho prístavu.',
-  '<b>Lodenica</b> (Zátoka pri Vtáčom ostrove): kajutová 1 200 €, motorový čln 2 000 €, plachetnica 8 m 3 500 €, TP52 12 000 €; vylepšenia (plachty +8 %, motor +25 %, spevnený trup – opravy −60 %, hĺbkomer s alarmom).',
+  '<b>Lodenica</b> (Zátoka pri Vtáčom ostrove): kajutová 1 200 €, motorový čln 2 000 €, športová plachetnica 8 m 3 500 €, TP52 12 000 €; vylepšenia (plachty +8 %, motor +25 %, spevnený trup – opravy −60 %, hĺbkomer s alarmom).',
   '<b>Kapitánsky preukaz</b> (800 €, reputácia 25): výhliadkové plavby s MP Orava z Prístavu č. 1 (150–400 € podľa ★).',
   'Bonusový prístav (★) platí o 50 % viac, v búrke všetky úlohy +50 %. Nárazy stoja peniaze (oprava).',
   'Prestupuje sa len na vlastné lode (na kotve alebo pri móle, tlačidlo „Prestúpiť“, P).',
@@ -328,7 +338,7 @@ vysedávaní skutočne vykláňa a ruka drží predĺženie páky.</p>
 <p>Stromy zblízka sú snímky skutočných 3D stromov z knižnice <b>Poly Haven</b> (CC0) – jedle, borovice a listnáč
 „odfotené“ z ôsmich strán; hra podľa uhla pohľadu ukáže tú správnu a nasvieti ju podľa slnka. Rovnaké stromy sú
 blízko aj ďaleko, v diaľke sa les len plynulo riedi. Lesná pôda a tráva zblízka sú textúry z Poly Haven (CC0).</p>
-<p>Kajutová plachetnica, plachetnica 8 m, TP52 a Santa María sú upravené 3D modely zo Sketchfabu (licencia CC-BY 4.0):
+<p>Kajutová plachetnica, športová plachetnica 8 m, TP52 a Santa María sú upravené 3D modely zo Sketchfabu (licencia CC-BY 4.0):
 „Pocket Cruiser Sailboat“ – <b>parsonsben</b>, „Velero J70“ – <b>elidiaz_4</b>, „Sailboat 1“ – <b>masterjack20</b>,
 „St Maria“ – <b>gogiart</b>, motorový čln „Boat power“ – <b>Leaf_dev</b> (zväčšený na 6,5 m podľa proporcií modelu). Veslica je fotogrametrický model tradičného
 šetlandského člna „Venus“ zo <b>Scottish Maritime Museum</b> (CC0) – čln s kolíkmi na veslá, aké vozili aj karaky
