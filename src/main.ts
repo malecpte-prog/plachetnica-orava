@@ -230,7 +230,7 @@ async function main() {
       cam = add(bp, mv3(BR, B.def.eye));
       Rc = rot3(-B.hdg + G.camYaw, -0.05 + (B.pitch + B.trim) * 0.8, -(B.heel + B.rollW) * 0.8);
     } else {
-      const dist = dbg.dist ?? (G.camMode === 2 ? 70 : B.def.camDist), pt = G.camMode === 2 ? Math.max(0.6, G.camPitch) : G.camPitch, ya = B.hdg + G.camYaw;
+      const dist = dbg.dist ?? (G.camMode === 2 ? 70 : B.def.camDist) * G.camZoom[G.camMode], pt = G.camPitch, ya = B.hdg + G.camYaw;
       const tgt = add(bp, [0, G.camMode === 2 ? 0 : B.def.camDist * 0.13, 0]);
       let p: V3 = [tgt[0] - Math.sin(ya) * Math.cos(pt) * dist, tgt[1] + Math.sin(pt) * dist, tgt[2] + Math.cos(ya) * Math.cos(pt) * dist];
       if (!camS || Math.hypot(camS[0] - p[0], camS[2] - p[2]) > 300) camS = p; // po presune lode kamera skočí

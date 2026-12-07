@@ -420,7 +420,7 @@ export function careerStatus(): string {
 const BASE: Partial<Record<BoatType, number>> = { dinghy: 600, cabin: 1200, runabout: 2000, yacht: 3500, tp52: 12000, santamaria: 4000 };
 const UPG: { id: string; name: string; info: string; for: (t: BoatType) => boolean; price: (base: number) => number }[] = [
   { id: 'plachty', name: 'Nové plachty', info: 'o 8 % viac sily – rýchlejšia loď', for: (t) => DEFS[t].sails, price: (b) => b * 0.25 },
-  { id: 'motor', name: 'Silnejší motor', info: 'o 25 % viac ťahu', for: (t) => t === 'runabout' || t === 'yacht', price: (b) => b * 0.3 },
+  { id: 'motor', name: 'Silnejší motor', info: 'o 25 % viac ťahu', for: (t) => t === 'runabout' || t === 'yacht' || t === 'cabin', price: (b) => b * 0.3 },
   { id: 'trup', name: 'Spevnený trup', info: 'opravy po nárazoch o 60 % lacnejšie', for: () => true, price: (b) => b * 0.15 + 50 },
   { id: 'hlbkomer', name: 'Hĺbkomer s alarmom', info: 'pípa, keď je pod kýlom málo vody', for: () => true, price: () => 80 },
 ];

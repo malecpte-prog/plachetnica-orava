@@ -84,7 +84,7 @@ const HELP: Record<string, string> = {
   yacht: 'Plachetnica 8 m\nStojíš pri móle. „Odraziť“ (H) odviaže loď. Pláva sa buď na motor, alebo pod plachtami – podľa toho sa zmení ovládanie.\nMotor: pravý okraj páka SMER (V / N / S, E/Q) a VÝKON (W/S). „Plachty ↑“ (L) ide len v neutráli – potom motor stojí a vpravo je jeden ovládač ŠOTY (druhú plachtu dolaďuje posádka). „Hlavná ↓“ / „Kosatka ↓“ stiahne jednu plachtu.\nVietor fúka od západu.',
   runabout: 'Motorový čln\nStojíš pri móle. „Odraziť“ (H) odviaže čln.\nĽavý palec: volant (drží polohu). Pravý okraj: páka plynu – hore vpred, celkom dole spätný chod, N = neutrál (W/S).\nAž pri vyššom plyne sa čln dostane do kĺzania.\nVedľa plynu páka TRIM motora (E/Q): pri rozbehu dolu, v kĺzaní do zeleného pásma. Palivo natankuješ po priviazaní v prístave.',
   dinghy: 'Okruhová jednoplachetnica\n„Odraziť“ (H) od mola a vytiahni plachtu (L). Vľavo dole kormidelná páka – ťahaj ju prstom (páka doľava = loď doprava).\nPravý okraj: HLAVNÁ šota a VYSEDÁVANIE – čím vyššie, tým viac sa kormidelník vykloní cez bok.\nUdržuj loď rovno: pri náraze vetra povoľ šotu alebo viac vysedávaj. Prevrátenú loď postavíš tlačidlom „Vzpriamiť“ (V).',
-  cabin: 'Malá kajutová plachetnica 6 m\n„Odraziť“ (H) od mola a vytiahni plachty (L). Motor nemá – z prístavu vyplávaš pod plachtami.\nĽavý palec: kormidelná páka (páka doľava = loď doprava). Pravý okraj: ŠOTY – druhú plachtu dolaďuje posádka.',
+  cabin: 'Malá kajutová plachetnica 6 m\n„Odraziť“ (H) od mola a vytiahni plachty (L). Má prívesný motor: so stiahnutými plachtami sa spustí do vody a pravý okraj je SMER (V / N / S) a VÝKON. Po vytiahnutí plachiet (L, len v neutráli) sa motor vyklopí z vody.\nĽavý palec: kormidelná páka (páka doľava = loď doprava), motor sa natáča s kormidlom. Pravý okraj pod plachtami: ŠOTY – druhú plachtu dolaďuje posádka.',
   santamaria: 'Santa María – karaka Krištofa Kolumba (1492)\nZdvihni kotvu (K) a vytiahni plachty (L). Ráhnové plachty neostria proti vetru – plávaj zboku a po vetre.\nPravý okraj: ŠOTY (ráhna sa natáčajú samé), ľavý palec kormidlo. Je ťažká a otáča sa pomaly.',
   veslica: 'Veslica\nPravý okraj: páka VESLÁ – hore vpred, stred stoj, dole späť (W/S). Ľavý palec: kormidlo (veslár zaberie viac jedným veslom).',
   orava: 'MP Orava – výletná loď 26 m, jeden motor\nStojí priviazaná v Prístave č. 1. Tlačidlo „Výhliadková plavba“ (v menu aj na lište) spustí okruh na Slanický ostrov a späť.\n„Odraziť“ (H) odviaže loď. Pravý okraj: páka SMERU (prevodovka VPRED / N / SPÄŤ, E/Q) a páka VÝKONU (W/S). Prerádzaj len pri malom výkone. Ľavý palec: kormidlo.\nLoď je ťažká – rozbieha sa a zastavuje pomaly. Pristávanie: pod 1 uzol bokom k mólu a „Priraziť“ (H).\nV rohu namiesto mapy je radar (📡 / 🗺 prepína, + / − dosah).',
@@ -749,6 +749,10 @@ export function toggleTrim() {
   G.autoTrim = !G.autoTrim;
   $('trim').textContent = 'Trim: ' + (G.autoTrim ? 'auto' : 'ručne');
 }
+/** zmena sklonu kamery: pohľad zhora ide od zenitu až po tesne nad hladinu */
+const camTilt = (d: number) => { G.camPitch = clamp(G.camPitch + d, 0.02, G.camMode === 2 ? 1.55 : 1.2); };
+/** priblíženie / oddialenie (k < 1 = bližšie) */
+const camZoomBy = (k: number) => { if (G.camMode !== 1) G.camZoom[G.camMode] = clamp(G.camZoom[G.camMode] * k, G.camMode === 2 ? 0.2 : 0.35, G.camMode === 2 ? 2.5 : 3); };
 export function cycleCam() {
   G.camMode = (G.camMode + 1) % 3;
   G.camYaw = 0;
@@ -812,12 +816,14 @@ export function sailChange() {
 export function initInput(ov: HTMLCanvasElement): void {
   // koliesko myši nad mapou: zväčšenie
   ov.addEventListener('wheel', (e) => {
-    if (!inMap(e.clientX, e.clientY, 0)) return;
+    if (!inMap(e.clientX, e.clientY, 0)) { e.preventDefault(); camZoomBy(e.deltaY > 0 ? 1.12 : 1 / 1.12); return; }
     e.preventDefault();
     if (UI.mapBig) zoomBigAt(e.clientX, e.clientY, e.deltaY > 0 ? 1.25 : 0.8);
     else zoomSmall(e.deltaY < 0 ? 1 : -1);
   }, { passive: false });
   let camDrag = { x: 0, y: 0 };
+  /** druhý prst na kamere = priblíženie (roztiahnutie / stiahnutie prstov) */
+  let pinch: { id: number; x: number; y: number } | null = null;
   /** ťuknutie do veľkej mapy (prst sa nepohol) = cieľ plavby */
   let tap: { id: number; x: number; y: number; t: number } | null = null;
   const onBtn = (e: Event) => !!(e.target as HTMLElement).closest?.('.btn, #jobPanel');
@@ -840,6 +846,7 @@ export function initInput(ov: HTMLCanvasElement): void {
       if (s && UI.touchSh[s.k] == null) { UI.touchSh[s.k] = t.identifier; setSheet(s, y); continue; }
       if ((nearWheel(x, y) || (x < UI.W * 0.45 && y > UI.H * 0.3)) && UI.touchRud === null) { UI.touchRud = t.identifier; wheelGrab(x, y); continue; }
       if (UI.touchCam === null) { UI.touchCam = t.identifier; camDrag = { x, y }; }
+      else if (!pinch) pinch = { id: t.identifier, x, y };
     }
   }, { passive: false });
 
@@ -864,14 +871,22 @@ export function initInput(ov: HTMLCanvasElement): void {
         if (d1 > 10) zoomBigAt(m1[0], m1[1], d0 / d1);
       }
     }
+    const pd0 = pinch && UI.touchCam !== null ? Math.hypot(pinch.x - camDrag.x, pinch.y - camDrag.y) : 0;
     for (const t of Array.from(e.changedTouches)) {
       if (t.identifier === UI.touchRud) wheelDrag(t.clientX, t.clientY);
       for (const s of UI.sliders) if (UI.touchSh[s.k] === t.identifier) setSheet(s, t.clientY);
+      if (pinch && t.identifier === pinch.id) { pinch.x = t.clientX; pinch.y = t.clientY; }
       if (t.identifier === UI.touchCam) {
-        G.camYaw -= (t.clientX - camDrag.x) * 0.008;
-        G.camPitch = clamp(G.camPitch + (t.clientY - camDrag.y) * 0.004, 0.02, 1.2);
+        if (!pinch) {
+          G.camYaw -= (t.clientX - camDrag.x) * 0.008;
+          camTilt((t.clientY - camDrag.y) * 0.004);
+        }
         camDrag = { x: t.clientX, y: t.clientY };
       }
+    }
+    if (pinch && pd0 > 20) {
+      const pd1 = Math.hypot(pinch.x - camDrag.x, pinch.y - camDrag.y);
+      if (pd1 > 20) camZoomBy(pd0 / pd1);
     }
   }, { passive: false });
 
@@ -883,7 +898,8 @@ export function initInput(ov: HTMLCanvasElement): void {
       if (tap && tap.id === t.identifier) tap = null;
       mapT.delete(t.identifier);
       if (t.identifier === UI.touchRud) UI.touchRud = null; // koleso ostáva tam, kde ho prst nechal
-      if (t.identifier === UI.touchCam) UI.touchCam = null;
+      if (t.identifier === UI.touchCam) { UI.touchCam = null; pinch = null; }
+      if (pinch && t.identifier === pinch.id) pinch = null;
       for (const k in UI.touchSh) if (UI.touchSh[k] === t.identifier) UI.touchSh[k] = null;
     }
   };
@@ -913,7 +929,7 @@ export function initInput(ov: HTMLCanvasElement): void {
     else if (mdown.wheel) wheelDrag(e.clientX, e.clientY);
     else {
       G.camYaw -= (e.clientX - mdown.x!) * 0.008;
-      G.camPitch = clamp(G.camPitch + (e.clientY - mdown.y!) * 0.004, 0.02, 1.2);
+      camTilt((e.clientY - mdown.y!) * 0.004);
       mdown.x = e.clientX;
       mdown.y = e.clientY;
     }

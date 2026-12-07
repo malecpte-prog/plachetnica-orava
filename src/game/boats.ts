@@ -33,8 +33,8 @@ export const DEFS: Record<BoatType, BoatDef> = {
     bow: 2.1, stern: 2.1, beam: 0.7, sails: true, motor: null, dialMax: 12, camDist: 11, eye: [0.25, 1.2, 1.4], rode: 8, draft: 0.9,
   },
   cabin: {
-    type: 'cabin', name: 'Malá kajutová plachetnica', info: '6 m, hlavná a kosatka, bez motora', ready: true,
-    bow: 3, stern: 3, beam: 1.0, sails: true, motor: null, dialMax: 12, camDist: 18, eye: [0.3, 1.75, 2.4], rode: 12, draft: 1.1,
+    type: 'cabin', name: 'Malá kajutová plachetnica', info: '6 m, hlavná a kosatka, prívesný motor', ready: true,
+    bow: 3, stern: 3, beam: 1.0, sails: true, motor: 'aux', dialMax: 12, camDist: 18, eye: [0.3, 1.75, 2.4], rode: 12, draft: 1.1,
   },
   tp52: {
     type: 'tp52', name: 'TP52', info: 'pretekárska 15,85 m, genaker, bez motora', ready: true,
