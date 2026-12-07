@@ -77,11 +77,29 @@ void main(){
     vec3 dc = texture2D(uDet, du).rgb;
     col = mix(dc, col, smoothstep(uDF * 0.6, uDF, dist));
   }
-  // zblízka je 1 m ortofoto rozmazané – textúra trávy (jas, farbu necháva ortofotu), dve mierky proti opakovaniu
+  // --- farba ortofota: letecká snímka má modrozelený nádych a modré tiene → vegetácia k žltozelenej
+  //     (sivé cesty, strechy a polia sa nemenia, veg ≈ 0) ---
+  float veg = clamp((col.g - col.r) / max(col.g, 1e-4) * 3.0, 0.0, 1.0);
+  col.b = mix(col.b, min(col.b, col.r * 0.6 + col.g * 0.12), veg * 0.7);
+  col.g = max(col.g, mix(col.g, col.b * 1.15, veg));
+  // zblízka: ortofoto má zapečené tiene korún a budov (tmavé škvrny pod stromami, ktoré už kreslíme v 3D) –
+  // tmavé miesta sa zdvihnú k priemeru okolia (rozmazaná úroveň tej istej snímky), svetlé ostávajú
+  if (dist < 700.0) {
+    vec3 avg = texture2D(uOrtho, uv, 3.5).rgb;
+    float L = dot(col, vec3(0.2126, 0.7152, 0.0722)), La = dot(avg, vec3(0.2126, 0.7152, 0.0722));
+    col *= pow(clamp(La / max(L, 1e-4), 1.0, 3.0), 0.4 * (1.0 - smoothstep(250.0, 700.0, dist)));
+  }
+  // zblízka je 1 m ortofoto rozmazané – textúra trávy (jas, farbu necháva ortofotu), dve mierky proti opakovaniu;
+  // k tomu škvrny sviežej a suchšej trávy (veľké pomalé + menšie) a výška trávy pre jemný reliéf nižšie
+  float gh = 0.5, nearF = 0.0;
   if (dist < 450.0) {
     float fade = 1.0 - smoothstep(180.0, 450.0, dist);
-    float gd = texture2D(uGrass, vW.xz / 3.1).r * texture2D(uGrass, vW.xz / 13.7 + 0.37).r * 4.0;
-    col *= mix(1.0, gd, 0.5 * fade);
+    float ga = texture2D(uGrass, vW.xz / 3.1).r, gb = texture2D(uGrass, vW.xz / 13.7 + 0.37).r;
+    col *= mix(1.0, ga * gb * 4.0, 0.5 * fade);
+    float pv = vnoise(vW.xz * 0.045) * 0.6 + vnoise(vW.xz * 0.21 + 1.7) * 0.4;
+    col *= mix(vec3(1.0), mix(vec3(0.86, 1.0, 1.08), vec3(1.16, 1.05, 0.72), pv), veg * fade * 0.8);
+    gh = texture2D(uGrass, vW.xz / 3.1, 2.0).r * 0.5 + gb * 0.5;
+    nearF = 1.0 - smoothstep(60.0, 160.0, dist);
   }
   // lesná pôda: kde sa kreslia všetky stromy, ortofoto by pod nimi ukazovalo koruny zhora →
   // ihličie a lístie v tieni korún (ďalej, kde sa les riedi, ostáva ortofoto – dopĺňa riedke stromy)
@@ -96,6 +114,28 @@ void main(){
   }
   vec2 nn = texture2D(uNrm, uv).rg * 2.0 - 1.0;
   vec3 n = normalize(vec3(nn.x, sqrt(max(0.0, 1.0 - dot(nn, nn))), nn.y));
+  // --- strmé svahy (nad ~30°): v tráve presvitá hlina a kamene, v škvrnách podľa šumu (len nad jazerom) ---
+  if (vW.y > uWL + 1.5 && n.y < 0.9) {
+    float st = 1.0 - smoothstep(0.7, 0.9, n.y);
+    float pn = vnoise(vW.xz * 0.11) * 0.55 + vnoise(vW.xz * 0.53 + 4.2) * 0.3 + vnoise(vW.xz * 2.3) * 0.15;
+    float soil = st * smoothstep(0.62, 0.35, pn - st * 0.35) * smoothstep(uWL + 1.5, uWL + 4.0, vW.y);
+    if (soil > 0.01) {
+      vec3 tx = vec3(1.0);
+      if (dist < uShoreD) tx = mix(vec3(1.0), texture2D(uShore, vW.xz / 2.3 + 0.61).rgb * 2.0, 1.0 - smoothstep(uShoreD * 0.55, uShoreD, dist));
+      vec3 sc = mix(SH_MUD * 1.25 * tx.b, SH_GRAVEL * tx.r, smoothstep(0.4, 0.7, pn));
+      sc = mix(sc, sc * col / max(dot(col, vec3(0.33)), 0.02), 0.2) * (0.85 + 0.3 * vnoise(vW.xz * 0.9));
+      col = mix(col, sc, soil * 0.85);
+      gh = mix(gh, tx.r * 0.5, soil);
+    }
+  }
+  // jemný reliéf zblízka: výška trávy/hliny → naklonená normála (derivácie na obrazovke, bez ďalších textúr)
+  if (nearF > 0.01) {
+    vec3 dpx = dFdx(vW), dpy = dFdy(vW);
+    vec3 r1 = cross(dpy, n), r2 = cross(n, dpx);
+    float det = dot(dpx, r1);
+    vec3 gr = sign(det) * (dFdx(gh) * r1 + dFdy(gh) * r2);
+    n = normalize(abs(det) * n - gr * 0.25 * nearF);
+  }
   float d = max(dot(n, uL), 0.0);
   // --- breh: pásmo štrku a okruhliakov 0 až ~2 m nad hladinou (len pri jazere), tmavý mokrý pás pri vode,
   //     pod hladinou bahno s kamienkami; hranice rozbíja šum, aby nekopírovali 5 m mriežku terénu ---
