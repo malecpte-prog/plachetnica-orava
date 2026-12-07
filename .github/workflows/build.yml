@@ -1,7 +1,7 @@
-name: Build APK a EXE
+name: Build APK, EXE a Linux
 
 # Spúšťa sa pri každom pushnutí do main, pri pull requeste, ručne (Actions → Run workflow)
-# a pri značke v*. Pri každom nahratí do main (aj pri značke) sa vytvorí GitHub Release v<verzia> s APK a EXE –
+# a pri značke v*. Pri každom nahratí do main (aj pri značke) sa vytvorí GitHub Release v<verzia> s APK, EXE a Linux (AppImage, deb) –
 # z neho si hra stiahne aktualizáciu (src/platform/update.ts).
 on:
   push:
@@ -106,10 +106,46 @@ jobs:
           path: out/*.exe
           if-no-files-found: error
 
+  linux:
+    name: Linux AppImage a deb
+    needs: version
+    # staršie Ubuntu = AppImage beží aj na starších distribúciách (glibc 2.35)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Systémové knižnice (WebKitGTK)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf file
+      - run: npm ci
+      - name: Tauri build (web + Rust + AppImage + deb)
+        env:
+          APP_VERSION: ${{ needs.version.outputs.name }}
+        run: npx tauri build --bundles appimage deb --config "{\"version\":\"${{ needs.version.outputs.name }}\"}"
+      - name: Zbalenie výstupov
+        run: |
+          mkdir -p out
+          cp src-tauri/target/release/bundle/appimage/*.AppImage "out/Plachetnica-Orava-${{ needs.version.outputs.name }}-linux.AppImage"
+          cp src-tauri/target/release/bundle/deb/*.deb "out/Plachetnica-Orava-${{ needs.version.outputs.name }}-linux.deb"
+          ls -la out
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Plachetnica-Orava-Linux-${{ needs.version.outputs.name }}
+          path: out/*
+          if-no-files-found: error
+
   release:
     name: GitHub Release
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    needs: [version, android, windows]
+    needs: [version, android, windows, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write

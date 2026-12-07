@@ -2,7 +2,8 @@
  * Automatická aktualizácia: hra pri štarte (len aplikácia Android/Windows) pozrie najnovšiu verziu
  * v GitHub Releases. Ak je novšia, v menu sa ukáže tlačidlo „Aktualizovať“:
  *  - Android: doplnok OravaApp stiahne APK a otvorí systémový inštalátor (používateľ potvrdí),
- *  - Windows: príkaz `aktualizovat` (src-tauri/src/lib.rs) stiahne inštalátor, spustí ho a hru zavrie.
+ *  - Windows: príkaz `aktualizovat` (src-tauri/src/lib.rs) stiahne inštalátor, spustí ho a hru zavrie,
+ *  - Linux (AppImage): ten istý príkaz stiahne nový AppImage, nahradí ním spustený súbor a hru spustí znova.
  * Releases vytvára CI pri každom nahratí do main (.github/workflows/build.yml).
  */
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
@@ -39,7 +40,9 @@ export async function checkUpdate(): Promise<Update | null> {
     const j = (await r.json()) as { tag_name: string; assets: { name: string; browser_download_url: string; size: number }[] };
     const ver = j.tag_name.replace(/^v/, '');
     if (!newer(ver, APP_VERSION)) return null;
-    const a = j.assets.find((x) => (android ? x.name.endsWith('.apk') : x.name.endsWith('-instalator.exe')));
+    const os = android ? 'android' : String(await tauri()!.core.invoke('platforma').catch(() => 'windows'));
+    const end = os === 'android' ? '.apk' : os === 'linux' ? '.AppImage' : '-instalator.exe';
+    const a = j.assets.find((x) => x.name.endsWith(end));
     return a ? { ver, url: a.browser_download_url, mb: a.size / 1048576 } : null;
   } catch {
     return null; // bez internetu: nič
@@ -61,7 +64,8 @@ export async function installUpdate(u: Update, msg: (t: string) => void): Promis
       h.remove();
     }
   } else if (tauri()) {
-    msg('Sťahujem verziu ' + u.ver + ' (' + u.mb.toFixed(0) + ' MB)… hra sa potom zavrie a spustí sa inštalátor.');
+    const lin = u.url.endsWith('.AppImage');
+    msg('Sťahujem verziu ' + u.ver + ' (' + u.mb.toFixed(0) + ' MB)… ' + (lin ? 'hra sa potom spustí znova v novej verzii.' : 'hra sa potom zavrie a spustí sa inštalátor.'));
     try {
       await tauri()!.core.invoke('aktualizovat', { url: u.url });
     } catch (e) {
