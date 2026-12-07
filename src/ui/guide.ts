@@ -331,9 +331,9 @@ vysedávaní skutočne vykláňa a ruka drží predĺženie páky.</p>
 blízko aj ďaleko, v diaľke sa les len plynulo riedi. Lesná pôda a tráva zblízka sú textúry z Poly Haven (CC0).</p>
 <p>Kajutová plachetnica, plachetnica 8 m, TP52 a Santa María sú upravené 3D modely zo Sketchfabu (licencia CC-BY 4.0):
 „Pocket Cruiser Sailboat“ – <b>parsonsben</b>, „Velero J70“ – <b>elidiaz_4</b>, „Sailboat 1“ – <b>masterjack20</b>,
-„St Maria“ – <b>gogiart</b>, motorový čln „Boat power“ – <b>Leaf_dev</b>. Veslica je fotogrametrický model tradičného
+„St Maria“ – <b>gogiart</b>, motorový čln „Boat power“ – <b>Leaf_dev</b> (zväčšený na 6,5 m podľa proporcií modelu). Veslica je fotogrametrický model tradičného
 šetlandského člna „Venus“ zo <b>Scottish Maritime Museum</b> (CC0) – čln s kolíkmi na veslá, aké vozili aj karaky
-ako Santa María. Plachty plachetníc kreslí hra, aby sa vydúvali a trepotali podľa vetra; ráhna, kormidlo
+ako Santa María; lavičku a veslára s rukami na rukovätiach vesiel dopĺňa hra. Plachty plachetníc kreslí hra, aby sa vydúvali a trepotali podľa vetra; ráhna, kormidlo
 a plachty Santa Maríe sa hýbu s ovládaním.</p>
 <p>Svetlo: hmla s rozptylom slnka (k slnku teplejšia, od slnka modrejšia) a ranný opar pri hladine, jemná žiara
 (odlesk slnka na vode iskrí), lode odrážajú oblohu, stromy, tráva a kríky na brehu sa kývu vo vetre. Na slabších

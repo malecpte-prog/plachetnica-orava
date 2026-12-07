@@ -25,8 +25,8 @@ export const DEFS: Record<BoatType, BoatDef> = {
     bow: 4.1, stern: 3.9, beam: 1.2, sails: true, motor: 'aux', dialMax: 12, camDist: 24, eye: [0.4, 2.15, 3.3], rode: 14, draft: 1.95,
   },
   runabout: {
-    type: 'runabout', name: 'Motorový čln', info: 'otvorený čln 5,6 m, 115 koní, kĺže po hladine', ready: true,
-    bow: 2.8, stern: 2.6, beam: 1.0, sails: false, motor: 'main', dialMax: 36, camDist: 15, eye: [0.45, 1.55, 0.9], rode: 10, draft: 0.45,
+    type: 'runabout', name: 'Motorový čln', info: 'otvorený čln 6,5 m, 115 koní, kĺže po hladine', ready: true,
+    bow: 3.25, stern: 3.25, beam: 1.08, sails: false, motor: 'main', dialMax: 36, camDist: 16, eye: [0.61, 1.22, -0.25], rode: 10, draft: 0.45,
   },
   dinghy: {
     type: 'dinghy', name: 'Okruhová jednoplachetnica', info: '4,2 m, jedna plachta, vysedávanie, môže sa prevrátiť', ready: true,
