@@ -1,0 +1,424 @@
+{
+ "cabin": {
+  "src": "Pocket Cruiser Sailboat (parsonsben)",
+  "center": [
+   0,
+   0.05,
+   0.52
+  ],
+  "bow": "-y",
+  "scale": 1.25,
+  "decimate": {
+   "hull": 0.55
+  },
+  "rules": [
+   {
+    "when": "y0 < -2.2 and y1 > -1.7 and y1 < -1.6 and z1 > 3.7 and z1 < 3.8",
+    "part": "drop"
+   },
+   {
+    "obj": "SailsUp",
+    "part": "drop"
+   },
+   {
+    "obj": "Rudder",
+    "part": "rudder"
+   },
+   {
+    "when": "z0 > 1.95 and dy > 2",
+    "part": "boom"
+   },
+   {
+    "when": "z0 > 1.9 and z1 < 2.25 and y0 > -0.8 and y1 < 2.0 and dx < 0.25",
+    "part": "boom"
+   }
+  ],
+  "pivots": {
+   "rudder": [
+    0,
+    2.45,
+    0.5
+   ],
+   "boom": [
+    0,
+    -0.8,
+    2.05
+   ]
+  },
+  "points": {
+   "goose": [
+    0,
+    -0.8,
+    2.05
+   ],
+   "main_head": [
+    0,
+    -0.8,
+    7.09
+   ],
+   "mast_top": [
+    0,
+    -0.85,
+    7.32
+   ],
+   "jib_tack": [
+    0,
+    -2.28,
+    1.18
+   ],
+   "jib_head": [
+    0,
+    -1.18,
+    5.94
+   ],
+   "jib_clew": [
+    0,
+    -0.45,
+    1.5
+   ],
+   "tiller_end": [
+    0,
+    1.52,
+    0.94
+   ],
+   "bow": [
+    0,
+    -2.3,
+    0.95
+   ],
+   "stern": [
+    0,
+    2.4,
+    0.9
+   ],
+   "deck": [
+    0.95,
+    0.5,
+    0.95
+   ]
+  },
+  "values": {
+   "boom_len": 2.64
+  }
+ },
+ "yacht": {
+  "src": "Velero J70 (elidiaz_4)",
+  "center": [
+   -0.04,
+   -0.007,
+   0.025
+  ],
+  "bow": "-x",
+  "scale": 10.5,
+  "decimate": {
+   "hull": 0.7
+  },
+  "rules": [
+   {
+    "when": "dz > 0.25 and dx > 0.1 and dy > 0.02",
+    "part": "drop"
+   },
+   {
+    "when": "z0 > 0.15 and z1 < 0.2 and dx > 0.15",
+    "part": "boom"
+   },
+   {
+    "when": "z1 > 0.2",
+    "part": "drop"
+   }
+  ],
+  "pivots": {
+   "boom": [
+    -0.035,
+    -0.007,
+    0.175
+   ]
+  },
+  "points": {
+   "goose": [
+    -0.035,
+    -0.007,
+    0.175
+   ],
+   "main_head": [
+    -0.035,
+    -0.007,
+    0.99
+   ],
+   "mast_top": [
+    -0.04,
+    -0.007,
+    1.01
+   ],
+   "jib_tack": [
+    -0.39,
+    -0.007,
+    0.12
+   ],
+   "jib_head": [
+    -0.07,
+    -0.007,
+    0.91
+   ],
+   "jib_clew": [
+    -0.06,
+    -0.007,
+    0.125
+   ],
+   "bow": [
+    -0.41,
+    -0.007,
+    0.1
+   ],
+   "stern": [
+    0.335,
+    -0.007,
+    0.1
+   ],
+   "rudder": [
+    0.3,
+    -0.007,
+    0.0
+   ],
+   "deck": [
+    0.1,
+    0.09,
+    0.1
+   ]
+  },
+  "values": {
+   "boom_len": 0.335
+  },
+  "stays": true
+ },
+ "tp52": {
+  "src": "Sailboat 1 (masterjack20)",
+  "center": [
+   0.03,
+   -0.256,
+   -0.113
+  ],
+  "bow": "+x",
+  "scale": 51.3,
+  "beam": 0.77,
+  "stretch": [
+   -0.062,
+   1.6
+  ],
+  "decimate": {
+   "hull": 1.0
+  },
+  "rules": [
+   {
+    "when": "z0 > -0.09 and dz > 0.05 and dx > 0.04",
+    "part": "drop"
+   },
+   {
+    "when": "z0 > -0.07 and z1 < -0.055 and dx > 0.05",
+    "part": "boom"
+   },
+   {
+    "when": "z0 > -0.087 and z1 < -0.058 and dx > 0.03 and dz > 0.012",
+    "part": "drop"
+   },
+   {
+    "when": "x1 < -0.105 and z1 < -0.105",
+    "part": "drop"
+   },
+   {
+    "when": "dz > 0.08 and z1 > 0.0",
+    "part": "hull",
+    "stretch": true
+   }
+  ],
+  "pivots": {
+   "boom": [
+    0.06,
+    -0.256,
+    -0.062
+   ]
+  },
+  "points": {
+   "goose": [
+    0.06,
+    -0.256,
+    -0.062
+   ],
+   "main_head": [
+    0.06,
+    -0.256,
+    0.145,
+    "s"
+   ],
+   "jib_head": [
+    0.065,
+    -0.256,
+    0.14,
+    "s"
+   ],
+   "jib_tack": [
+    0.183,
+    -0.256,
+    -0.09
+   ],
+   "jib_clew": [
+    0.07,
+    -0.256,
+    -0.083
+   ],
+   "bow": [
+    0.186,
+    -0.256,
+    -0.095
+   ],
+   "stern": [
+    -0.12,
+    -0.256,
+    -0.095
+   ],
+   "rudder": [
+    -0.115,
+    -0.256,
+    -0.11
+   ],
+   "deck": [
+    0.0,
+    -0.205,
+    -0.095
+   ]
+  },
+  "values": {
+   "boom_len": 0.13
+  }
+ },
+ "santamaria": {
+  "src": "St Maria (gogiart)",
+  "center": [
+   0.138,
+   0,
+   -3.45
+  ],
+  "bow": "-x",
+  "scale": 2.6,
+  "decimate": {
+   "hull": 0.4,
+   "*": 0.8
+  },
+  "rules": [
+   {
+    "obj": "Object_10",
+    "when": "x0 > -1.3 and z0 > 2.0",
+    "part": "m_top"
+   },
+   {
+    "obj": "Object_10",
+    "when": "x0 > -1.3",
+    "part": "m_course"
+   },
+   {
+    "obj": "Object_10",
+    "when": "x0 < -4.5",
+    "part": "sprit"
+   },
+   {
+    "obj": "Object_10",
+    "part": "f_sail"
+   },
+   {
+    "obj": "Object_2",
+    "part": "lateen"
+   },
+   {
+    "obj": "Object_17",
+    "when": "dx > 1.5",
+    "part": "lateen"
+   },
+   {
+    "obj": "Object_14",
+    "when": "dy > 5 and dz < 0.2",
+    "part": "m_yards"
+   },
+   {
+    "obj": "Object_13",
+    "when": "x0 > 0.4 and x1 < 0.51 and z0 > 3.6",
+    "part": "m_yards"
+   },
+   {
+    "obj": "Object_14",
+    "when": "x0 > -3.3 and x1 < -3.1 and dy > 3.5 and dz < 0.2",
+    "part": "f_yard"
+   },
+   {
+    "obj": "Object_13",
+    "when": "x0 > -5.7 and x1 < -5.59",
+    "part": "sprit"
+   }
+  ],
+  "pivots": {
+   "m_course": [
+    0.5,
+    0,
+    1.56
+   ],
+   "m_top": [
+    0.46,
+    0,
+    3.72
+   ],
+   "m_yards": [
+    0.5,
+    0,
+    0
+   ],
+   "f_sail": [
+    -3.21,
+    0,
+    1.32
+   ],
+   "f_yard": [
+    -3.21,
+    0,
+    0
+   ],
+   "sprit": [
+    -5.65,
+    0,
+    -0.76
+   ],
+   "lateen": [
+    3.95,
+    0,
+    0
+   ]
+  },
+  "points": {
+   "bow": [
+    -4.4,
+    0,
+    -2.2
+   ],
+   "stern": [
+    4.3,
+    0,
+    -1.6
+   ],
+   "deck": [
+    0.5,
+    1.2,
+    -2.0
+   ]
+  },
+  "predecimate": {
+   "Object_14": 0.2,
+   "Object_24": 0.06,
+   "Object_23": 0.1,
+   "Object_26": 0.08,
+   "Object_25": 0.06,
+   "Object_21": 0.15,
+   "Object_15": 0.2,
+   "Object_17": 0.3,
+   "Object_18": 0.4,
+   "Object_19": 0.5
+  }
+ }
+}

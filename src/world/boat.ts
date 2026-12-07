@@ -8,7 +8,7 @@ import { jobBuoys } from '../game/career';
 import { waveH } from '../game/waves';
 import { SHADOW_LAYER } from '../render/shadow';
 import { boatMaterial, sailMaterial } from './boatMaterials';
-import { YACHT_SPEC, buildBoomGeometry, buildHullGeometry, buildRopeGeometry, buildRudderGeometry, hullMap, rigMap, type YachtSpec } from './boatModel';
+import { YACHT_SPEC, buildBoomGeometry, buildHullGeometry, buildRopeGeometry, buildRudderGeometry, buildRigGeometry, hullMap, rigMap, type YachtSpec } from './boatModel';
 import { DZ_STERN, D_MAST_Z, buildDinghyBoom, buildDinghyHull, buildDinghyRudder, buildSailor, buildDinghyExt, D_TILLER_END, D_EXT_FREE } from './dinghyModel';
 import { RZ_STERN, buildOutboard, buildRunaboutHull } from './runaboutModel';
 import { buildShipHull, sheerS } from './shipModel';
@@ -16,6 +16,7 @@ import { CZ_BOW, CZ_STERN, MAST, OARLOCK, YARDS, buildCarrackHull, buildLateen, 
 import { WL } from './data';
 import { dinghySailor, runaboutDriver, shipCrew, yachtCrew } from './crew';
 import type { Avatar } from './people';
+import { boatModel, modelPart, type BoatModel } from './boatModels';
 
 const DINGHY_CREW: Avatar[] = ['Sports_Male_04', 'Male_Adult_16', 'Female_Adult_17', 'Male_Adult_06', 'Female_Party_02', 'Male_Adult_09'];
 const YACHT_CREW: Avatar[] = ['Male_Adult_01', 'Female_Adult_17', 'Male_Adult_06', 'Male_Adult_16', 'Female_Adult_01', 'Male_Adult_09', 'Sports_Male_04', 'Female_Party_02'];
@@ -119,7 +120,7 @@ export interface BoatView {
 }
 
 // geometria je spoločná pre všetky lode rovnakého typu
-type YGeo = { hull: THREE.BufferGeometry; rudder: THREE.BufferGeometry; boom: THREE.BufferGeometry; rope: THREE.BufferGeometry };
+type YGeo = { hull: THREE.BufferGeometry | null; rig?: THREE.BufferGeometry; rudder: THREE.BufferGeometry; boom: THREE.BufferGeometry; rope: THREE.BufferGeometry };
 const yGeos = new Map<string, YGeo>();
 let ropeGeo0: THREE.BufferGeometry | null = null;
 const ropeGeoShared = () => (ropeGeo0 ??= buildRopeGeometry());
@@ -164,27 +165,87 @@ export function anchorRope(scene: THREE.Object3D, bowLocal: number[], sternLocal
   };
 }
 
+/** body oplachtenia a trupu jednej lode (z kódu alebo z modelu) */
+interface Rig {
+  goose: number[]; mainTop: number[]; mainBot: number[]; mainA: number[]; mainFoot: number; mainSheet: (cx: number) => number[];
+  jibA: number[]; jibTop: number[]; jibFoot: number; jibLift: number; jibLead: (s: number) => number[];
+  spiA: number[]; spiTop: number[]; spiK: number; spiSy: number; spiSz: number; spiLead: (s: number) => number[];
+  rudder: number[]; tillerEnd: number[]; bow: number[]; stern: number[];
+  sizes: [number, number][];
+}
+
+/** miesta posádky na modeloch: x = vzdialenosť od osi (strana podľa vetra), podlaha kokpitu */
+export const MODEL_SEATS: Record<string, { helm: number[]; crew: number[]; floor: number; rail?: (z: number) => number[] }> = {
+  cabin: { helm: [0.55, 0.3, 2.25], crew: [0.55, 0.3, 1.2], floor: 0.0 },
+  yacht: { helm: [0.68, 0.77, 3.3], crew: [0.68, 0.77, 2.6], floor: 0.46 },
+  tp52: { helm: [1.0, 0.86, 5.7], crew: [1.0, 0.86, 4.6], floor: 0.54, rail: (z) => [1.86 + 0.05 * Math.min(0, z), 0.93] },
+};
+/** modely bez vlastného stožiara a lanovia – kreslí ich kód */
+const RIG_FROM_CODE = new Set(['yacht']);
+
+function codeRig(S: YachtSpec): Rig {
+  const R = rigMap(S), Hm = hullMap(S), k = (S.sz + S.ry) / 2;
+  return {
+    goose: R([0, 1.72, -0.93]), mainTop: R([0, 12.35, -0.97]), mainBot: R([0, 1.95, -0.93]), mainA: R([0, 1.8, -0.93]), mainFoot: 3.3 * S.sz,
+    mainSheet: (cx) => [clamp(cx, -0.55 * S.sx, 0.55 * S.sx), 0.52 * S.sy, 1.68 * S.sz],
+    jibA: R([0, 1.1, -4.02]), jibTop: R([0, 10.85, -1.07]), jibFoot: 3.3 * S.sz, jibLift: 0.35 * S.sy, jibLead: (s) => Hm([s * 0.8, 1.2, 1.85]),
+    spiA: R([0, 1.02, -5.12]), spiTop: R([0, 11.65, -1.05]), spiK: k, spiSy: S.sy, spiSz: S.sz, spiLead: (s) => Hm([s * 1.0, 1.05, 3.9]),
+    rudder: Hm([0, 0, 4.16]), tillerEnd: [0, 1.08 * S.sy, -1.3 * Math.min(S.sz, 1.3)],
+    bow: Hm([0, 0.95, -4.05]), stern: Hm([0, 0.9, 3.85]),
+    sizes: [[10.5 * S.ry, 3.3 * S.sz], [9.8 * S.ry, 3.3 * S.sz], [10.6 * S.ry, 6.5 * k]],
+  };
+}
+
+function modelRig(M: BoatModel, S: YachtSpec): Rig {
+  const P = M.p, g = P('goose'), mh = P('main_head'), jA = P('jib_tack'), jH = P('jib_head'), jC = P('jib_clew');
+  const bow = P('bow'), stern = P('stern'), hb = Math.abs(P('deck')[0]), dy = P('deck')[1];
+  const L = stern[2] - bow[2], sz = L / 8, ry = (mh[1] - g[1]) / (12.35 - 1.72), sy = dy / 0.9, k = (sz + ry) / 2;
+  const foot = M.v('boom_len') * 0.97, jibFoot = Math.hypot(jC[0] - jA[0], jC[2] - jA[2]);
+  const jibTop = add(jA, mulS(sub(jH, jA), 1 / 0.97));
+  const spiTopY = Math.max(jH[1], mh[1] * 0.96);
+  const hasRud = M.parts.has('rudder');
+  const rudder = hasRud ? P('pivot_rudder') : [0, 0, stern[2] + 0.06 * sz];
+  return {
+    goose: g, mainTop: [0, mh[1], mh[2] - 0.04], mainBot: [0, g[1] + 0.23, g[2]], mainA: [0, g[1] + 0.08, g[2]], mainFoot: foot,
+    mainSheet: (cx) => [clamp(cx, -0.45 * hb, 0.45 * hb), dy - 0.3, g[2] + 0.77 * foot],
+    jibA: jA, jibTop, jibFoot, jibLift: jC[1] - jA[1], jibLead: (s) => [s * 0.62 * hb, dy + 0.2, jC[2] + 0.7 * jibFoot],
+    spiA: [0, bow[1] + 0.15, bow[2] - 0.6 * sz], spiTop: [0, spiTopY, jH[2] + 0.1], spiK: k, spiSy: sy, spiSz: sz,
+    spiLead: (s) => [s * 0.85 * hb, dy + 0.15, stern[2] - 0.1 * L],
+    rudder, tillerEnd: hasRud ? sub(P('tiller_end'), rudder) : [0, 1.08 * S.sy, -1.3 * Math.min(S.sz, 1.3)],
+    bow: [0, bow[1] + 0.1, bow[2] + 0.15], stern: [0, stern[1] + 0.1, stern[2] - 0.15],
+    sizes: [[mh[1] - g[1], foot], [len(sub(jH, jA)), jibFoot], [10.6 * ry, 6.5 * k]],
+  };
+}
+
 export function buildYacht(scene: THREE.Object3D, b0: Boat): BoatView {
   const mat = boatMat();
-  const S = SPECS[b0.type] ?? YACHT_SPEC, R = rigMap(S), Hm = hullMap(S), k = (S.sz + S.ry) / 2;
+  const S = SPECS[b0.type] ?? YACHT_SPEC, Hm = hullMap(S);
+  const M = boatModel(b0.type);
   let yachtGeo = yGeos.get(b0.type);
-  if (!yachtGeo) yGeos.set(b0.type, (yachtGeo = { hull: buildHullGeometry(S), rudder: buildRudderGeometry(S), boom: buildBoomGeometry(S), rope: ropeGeoShared() }));
-  const shadowed = (m: THREE.Mesh) => { m.layers.enable(SHADOW_LAYER); return m; };
-  const hull = shadowed(manualMesh(yachtGeo.hull, mat));
-  const rudder = shadowed(manualMesh(yachtGeo.rudder, mat));
-  const boom = shadowed(manualMesh(yachtGeo.boom, mat));
+  if (!yachtGeo) yGeos.set(b0.type, (yachtGeo = { hull: M ? null : buildHullGeometry(S), rudder: buildRudderGeometry(S), boom: buildBoomGeometry(S), rope: ropeGeoShared() }));
+  const shadowed = <T extends THREE.Object3D>(m: T) => { m.layers.enable(SHADOW_LAYER); return m; };
+  const G0 = M ? modelRig(M, S) : codeRig(S);
+  const hull: THREE.Object3D = (M && modelPart(M, 'hull')) || shadowed(manualMesh(yachtGeo.hull ?? buildHullGeometry(S), mat));
+  const rudder: THREE.Object3D = (M && modelPart(M, 'rudder')) || shadowed(manualMesh(yachtGeo.rudder, mat));
+  const boom: THREE.Object3D = (M && modelPart(M, 'boom')) || shadowed(manualMesh(yachtGeo.boom, mat));
+  const extra: THREE.Object3D[] = [];
+  if (M && RIG_FROM_CODE.has(b0.type)) {
+    const top = M.p('mast_top'), g = M.p('goose'), st = M.p('stern'), d = M.p('deck');
+    yachtGeo.rig ??= buildRigGeometry({ foot: [0, d[1] + 0.25, g[2]], top: [0, top[1], g[2] - 0.03], fore: M.p('jib_tack'), back: [0, st[1] + 0.15, st[2] - 0.2], halfB: Math.abs(d[0]), deckY: d[1] });
+    extra.push(shadowed(manualMesh(yachtGeo.rig, mat)));
+  }
   const ropeGeo = yachtGeo.rope;
   const ropes = [0, 1, 2].map(() => shadowed(manualMesh(ropeGeo, mat)));
 
-  const main = new SailMesh(16, 22, sailMaterial(0, 10.5 * S.ry, 3.3 * S.sz));
-  const jib = new SailMesh(12, 18, sailMaterial(1, 9.8 * S.ry, 3.3 * S.sz));
-  const spi = new SailMesh(16, 20, sailMaterial(2, 10.6 * S.ry, 6.5 * k));
+  const main = new SailMesh(16, 22, sailMaterial(0, ...G0.sizes[0]));
+  const jib = new SailMesh(12, 18, sailMaterial(1, ...G0.sizes[1]));
+  const spi = new SailMesh(16, 20, sailMaterial(2, ...G0.sizes[2]));
 
-  scene.add(hull, rudder, boom, ...ropes, main.mesh, jib.mesh, spi.mesh);
-  const anchor = anchorRope(scene, Hm([0, 0.95, -4.05]), Hm([0, 0.9, 3.85]));
-  const n0 = yachtN++ * 3, crew = yachtCrew(scene, b0.type, Hm, YACHT_CREW.map((_, i) => YACHT_CREW[(n0 + i) % YACHT_CREW.length]));
-  // koniec kormidlovej páky v súradniciach kormidla (rovnaká mierka ako buildRudderGeometry)
-  const tillerEnd = [0, 1.08 * S.sy, -1.3 * Math.min(S.sz, 1.3)];
+  scene.add(hull, rudder, boom, ...extra, ...ropes, main.mesh, jib.mesh, spi.mesh);
+  const anchor = anchorRope(scene, G0.bow, G0.stern);
+  const n0 = yachtN++ * 3, crew = yachtCrew(scene, b0.type, Hm, YACHT_CREW.map((_, i) => YACHT_CREW[(n0 + i) % YACHT_CREW.length]), M ? MODEL_SEATS[b0.type] : undefined);
+  // koniec kormidlovej páky v súradniciach kormidla
+  const tillerEnd = G0.tillerEnd;
 
   let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0);
   let lastT = G.simT, mLuff = 0, hLuff = 0, spiTh = NaN;
@@ -207,14 +268,14 @@ export function buildYacht(scene: THREE.Object3D, b0: Boat): BoatView {
     { // hlavná plachta
       const b = b0.boomA, c = [Math.sin(b), 0, Math.cos(b)], sg = Math.sign(b || 1), lee = [Math.cos(b) * sg, 0, -Math.sin(b) * sg];
       // stiahnutá plachta: vrchol (hlava) klesá po stožiari k ráhnu
-      const u = b0.mainUp, top = R([0, 12.35, -0.97]), bot = R([0, 1.95, -0.93]);
-      const A = R([0, 1.8, -0.93]), H = [0, lerp(bot[1], top[1], u), lerp(bot[2], top[2], u)], C = add(A, add(mulS(c, 3.3 * S.sz), [0, 0.04, 0]));
+      const u = b0.mainUp, top = G0.mainTop, bot = G0.mainBot, F = G0.mainFoot;
+      const A = G0.mainA, H = [0, lerp(bot[1], top[1], u), lerp(bot[2], top[2], u)], C = add(A, add(mulS(c, F), [0, 0.04, 0]));
       main.mesh.visible = u > 0.02;
       if (main.mesh.visible) main.set(shapeFn({
         A, H, C, lee, dep: (0.07 + 0.05 * b0.main) * (0.5 + 0.5 * fill) * u, dp: 0.45, twist: 0.1 + b0.main * 0.38,
         roach: 0.5, footDep: 0.35, luff: mLuff, flutter: flut,
       }, t));
-      rope(ropes[0], add(A, mulS(c, 2.55 * S.sz)), [clamp(c[0] * 2.55 * S.sz, -0.55 * S.sx, 0.55 * S.sx), 0.52 * S.sy, 1.68 * S.sz]);
+      rope(ropes[0], add(G0.goose, mulS(c, 0.77 * F)), G0.mainSheet(c[0] * 0.77 * F));
     }
     // predná plachta: pri výmene sa jedna spúšťa a druhá vyťahuje
     const ch = b0.change;
@@ -226,15 +287,14 @@ export function buildYacht(scene: THREE.Object3D, b0: Boat): BoatView {
     spi.mesh.visible = showSpi && hs > 0.03;
     ropes[1].visible = ropes[2].visible = false;
     if (jib.mesh.visible) {
-      const A = R([0, 1.1, -4.02]), top = R([0, 10.85, -1.07]);
+      const A = G0.jibA, top = G0.jibTop;
       const H = [lerp(A[0], top[0], 0.97 * hs), lerp(A[1], top[1], 0.97 * hs), lerp(A[2], top[2], 0.97 * hs)];
-      const C = add(A, [c[0] * 3.3 * S.sz, 0.35 * S.sy, c[2] * 3.3 * S.sz]);
+      const C = add(A, [c[0] * G0.jibFoot, G0.jibLift, c[2] * G0.jibFoot]);
       jib.set(shapeFn({
         A, H, C, lee, dep: (0.08 + 0.05 * b0.head) * (0.5 + 0.5 * fill) * hs, dp: 0.38, twist: 0.14 + b0.head * 0.32,
         roach: 0, footDep: 0.8, luff: hLuff, flutter: flut * 0.8,
       }, t));
-      const side = Math.sign(C[0] || 1);
-      rope(ropes[1], C, Hm([side * 0.8, 1.2, 1.85]));
+      rope(ropes[1], C, G0.jibLead(Math.sign(C[0] || 1)));
     }
     if (spi.mesh.visible) {
       // spinaker pri prehadzovaní prechádza pred prednou hranou (okolo provy), nie cez stožiar:
@@ -242,17 +302,16 @@ export function buildYacht(scene: THREE.Object3D, b0: Boat): BoatView {
       const tg = wrapA(b0.headA), tg2 = tg > 0 ? tg : tg + Math.PI * 2;
       spiTh = Number.isNaN(spiTh) ? tg2 : spiTh + clamp(tg2 - spiTh, -1.8 * dt, 1.8 * dt);
       const sth = Math.sin(spiTh), cth = Math.cos(spiTh), ss = sth >= 0 ? 1 : -1, reach = 0.55 + 0.45 * Math.min(1, Math.abs(sth) * 1.6);
-      const sLee = [cth * ss, 0, -sth * ss];
-      const A = R([0, 1.02, -5.12]), top = R([0, 11.65, -1.05]);
+      const sLee = [cth * ss, 0, -sth * ss], k = G0.spiK;
+      const A = G0.spiA, top = G0.spiTop;
       const H = [lerp(A[0], top[0], hs), lerp(A[1], top[1], hs), lerp(A[2], top[2], hs)];
-      const C = add(A, [sth * 7.0 * k * reach, 1.3 * hs * S.sy, cth * 6.2 * k * reach - 2.0 * S.sz * reach]);
+      const C = add(A, [sth * 7.0 * k * reach, 1.3 * hs * G0.spiSy, cth * 6.2 * k * reach - 2.0 * G0.spiSz * reach]);
       const lee = sLee;
       spi.set(shapeFn({
         A, H, C, lee, dep: 0.27 * (0.4 + 0.6 * fill) * hs, dp: 0.45, twist: 0.2, roach: 0, footDep: 0.75, luff: hLuff,
         flutter: flut * 1.5, luffOut: mulS(norm(add([0, 0, -1], mulS(lee, 0.7))), 1.1 * k * hs * fill), leechOut: 0.9 * k * hs * fill,
       }, t));
-      const side = Math.sign(C[0] || 1);
-      rope(ropes[2], C, Hm([side * 1.0, 1.05, 3.9]));
+      rope(ropes[2], C, G0.spiLead(Math.sign(C[0] || 1)));
     }
   }
 
@@ -263,16 +322,17 @@ export function buildYacht(scene: THREE.Object3D, b0: Boat): BoatView {
     update() {
       [bp, BR] = placeBoat(b0);
       setMatrix(hull, bp, BR);
-      setMatrix(boom, add(bp, mv3(BR, R([0, 1.72, -0.93]))), mulR(BR, rot3(b0.boomA, 0, 0)));
-      setMatrix(rudder, add(bp, mv3(BR, Hm([0, 0, 4.16]))), mulR(BR, rot3(b0.rud, 0, 0)));
+      for (const e of extra) setMatrix(e, bp, BR);
+      setMatrix(boom, add(bp, mv3(BR, G0.goose)), mulR(BR, rot3(b0.boomA, 0, 0)));
+      const rp = add(bp, mv3(BR, G0.rudder)), rR = mulR(BR, rot3(b0.rud, 0, 0));
+      setMatrix(rudder, rp, rR);
       buildSails();
       for (const s of [main, jib, spi]) setMatrix(s.mesh, bp, BR);
-      crew?.(b0, bp, BR, add(add(bp, mv3(BR, Hm([0, 0, 4.16]))), mv3(mulR(BR, rot3(b0.rud, 0, 0)), tillerEnd)));
+      crew?.(b0, bp, BR, add(rp, mv3(rR, tillerEnd)));
       anchor(b0, bp, BR);
     },
   };
 }
-
 /** bóje regaty */
 export function buildBuoys(scene: THREE.Object3D): () => void {
   // bóje regaty
@@ -327,6 +387,8 @@ let carGeo: { hull: THREE.BufferGeometry; sails: THREE.BufferGeometry[]; lateen:
 
 /** karaka Santa María (skrytá loď): ráhnové plachty sa natáčajú s ráhnom (boomA), pri sťahovaní sa skracujú k ráhnu */
 export function buildCarrack(scene: THREE.Object3D, b0: Boat): BoatView {
+  const M = boatModel('santamaria');
+  if (M) return buildCarrackModel(scene, b0, M);
   carGeo ??= { hull: buildCarrackHull(), sails: YARDS.map((y) => buildSquareSail(y.w, y.h, y.cross)), lateen: buildLateen() };
   const mat = boatMat();
   const sh = (m: THREE.Mesh) => { m.layers.enable(SHADOW_LAYER); return m; };
@@ -354,6 +416,42 @@ export function buildCarrack(scene: THREE.Object3D, b0: Boat): BoatView {
       });
       lateen.visible = vis && b0.mainUp > 0.05;
       setMatrix(lateen, add(bp, mv3(BR, [0, 0, MAST.mizzen])), mulR(BR, rot3(b * 0.6, 0, 0)), sg, 1, 1);
+      anchor(b0, bp, BR);
+    },
+  };
+}
+
+/** Santa María z modelu: ráhna s plachtami sa otáčajú okolo stožiarov, pri sťahovaní sa plachta zdvíha k ráhnu */
+function buildCarrackModel(scene: THREE.Object3D, b0: Boat, M: BoatModel): BoatView {
+  const hull = modelPart(M, 'hull')!;
+  // [časť, pivot, ktorá plachta (0 = hlavné, 1 = predné), otáčanie s ráhnom, plachta]
+  const spec: [string, number, number, boolean][] = [
+    ['m_course', 0, 1, true], ['m_top', 0, 1, true], ['m_yards', 0, 1, false], ['f_sail', 1, 1, true], ['f_yard', 1, 1, false],
+    ['sprit', 1, 0.3, true], ['lateen', 0, 0.6, true],
+  ];
+  const parts = spec.map(([n, ...r]) => ({ o: modelPart(M, n), piv: M.p('pivot_' + n), r })).filter((q) => q.o) as { o: THREE.Object3D; piv: number[]; r: [number, number, boolean] }[];
+  scene.add(hull, ...parts.map((q) => q.o));
+  const anchor = anchorRope(scene, M.p('bow'), M.p('stern'));
+  let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0);
+  return {
+    boat: b0,
+    boatPos: () => bp,
+    boatR: () => BR,
+    update() {
+      const vis = !b0.hidden;
+      hull.visible = vis;
+      [bp, BR] = placeBoat(b0);
+      setMatrix(hull, bp, BR);
+      // ráhno sa natáča ako ráhno plachetnice: boomA = uhol od osi lode; plachta sa pri slabom vetre splošťuje
+      const b = b0.boomA, fill = 0.35 + 0.65 * clamp(b0.AW.s / 3, 0, 1);
+      for (const { o, piv, r: [which, turn, sail] } of parts) {
+        const up = which ? b0.headUp : b0.mainUp;
+        o.visible = vis && (!sail || up > 0.03);
+        if (!o.visible) continue;
+        // ráhnové plachty (otáčanie 1:1) sa sťahujú k ráhnu a vydúvajú podľa vetra; latinská a pod čelenom len miznú
+        const sq = sail && turn > 0.9;
+        setMatrix(o, add(bp, mv3(BR, piv)), mulR(BR, rot3(b * turn, 0, 0)), 1, sq ? Math.max(0.04, up) : 1, sq ? fill : 1);
+      }
       anchor(b0, bp, BR);
     },
   };

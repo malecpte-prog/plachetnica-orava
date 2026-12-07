@@ -64,13 +64,17 @@ export function dinghySailor(scene: THREE.Object3D, avatar: Avatar): ((b: Boat, 
  * Plachetnica 8 m, kajutová a TP52: kormidelník na návetrnej lavici drží páku, posádka na návetrnej strane
  * (na TP52 vysedáva na hrane paluby s nohami cez bok). hm = mierka trupu (hullMap).
  */
-export function yachtCrew(scene: THREE.Object3D, type: string, hm: (p: number[]) => number[], avatars: Avatar[]): ((b: Boat, bp: V3, BR: M3, tiller: V3) => void) | null {
+export function yachtCrew(
+  scene: THREE.Object3D, type: string, hm0: (p: number[]) => number[], avatars: Avatar[],
+  seats?: { helm: number[]; crew: number[]; floor: number; rail?: (z: number) => number[] },
+): ((b: Boat, bp: V3, BR: M3, tiller: V3) => void) | null {
   if (!peopleReady()) return null;
   const tp = type === 'tp52';
   const helm = new Person(avatars[0], true).pose('sit', 0.6);
   const crew = avatars.slice(1, tp ? 5 : 2).map((a, i) => new Person(a, true).pose('sit', 0.4 + i * 0.7));
   for (const q of [helm, ...crew]) scene.add(q.root);
-  const sy = hm([0, 1, 0])[1];
+  // model lode: miesta zo zoznamu (seats), inak z tvaru trupu v kóde
+  const hm = seats ? (p: number[]) => p : hm0, sy = hm0([0, 1, 0])[1];
   let w = 1, posedW = 0;
   return (b, bp, BR, tiller) => {
     const vis = nearCam(bp);
@@ -79,7 +83,8 @@ export function yachtCrew(scene: THREE.Object3D, type: string, hm: (p: number[])
     // návetrná strana: ráhno je na záveternej
     if (b.boomA > 0.1) w = -1;
     else if (b.boomA < -0.1) w = 1;
-    const hipH = hm([w * 0.52, 0.9, 3.15]), floorY = 0.5 * sy + 0.1;
+    const hipH = seats ? [w * seats.helm[0], seats.helm[1], seats.helm[2]] : hm([w * 0.52, 0.9, 3.15]);
+    const floorY = seats ? seats.floor : 0.5 * sy + 0.1;
     const h = sit(helm, bp, BR, hipH, [-w, 0, -0.45], 0.45, floorY);
     const aft = w > 0 ? 'L' : 'R';
     helm.reach(`${aft} arm`, V(tiller), helm.world(aft + ' UpperArm').addScaledVector(h.up, -0.5).addScaledVector(h.xW, w > 0 ? 0.3 : -0.3));
@@ -88,14 +93,14 @@ export function yachtCrew(scene: THREE.Object3D, type: string, hm: (p: number[])
     posedW = w;
     crew.forEach((q, i) => {
       if (!tp) {
-        const hip = hm([w * 0.52, 0.9, 1.85]), fB = [-w, 0, 0.2];
+        const hip = seats ? [w * seats.crew[0], seats.crew[1], seats.crew[2]] : hm([w * 0.52, 0.9, 1.85]), fB = [-w, 0, 0.2];
         if (again) sit(q, bp, BR, hip, fB, 0.45, floorY);
         else q.place(add(bp, mv3(BR, hip)), mulR(BR, faceR(fB)));
         return;
       }
       // TP52: hrana paluby, pohľad von, nohy cez bok, trup mierne von
-      const zb = -1.55 + i * 0.68, u = (zb - Z_BOW) / (Z_STERN - Z_BOW);
-      const hip = hm([w * (halfB(u) - 0.12), sheer(u) + 0.08, zb]), fB = [w, 0, 0.05];
+      const zb = -1.55 + i * 0.68, u = (zb - Z_BOW) / (Z_STERN - Z_BOW), zr = hm0([0, 0, zb])[2], rl = seats?.rail?.(zr);
+      const hip = rl ? [w * (rl[0] - 0.12), rl[1] + 0.08, zr] : hm([w * (halfB(u) - 0.12), sheer(u) + 0.08, zb]), fB = [w, 0, 0.05];
       if (!again) { q.place(add(bp, mv3(BR, hip)), mulR(BR, faceR(fB))); return; }
       const c = sit(q, bp, BR, hip, fB, 0.35, hip[1] - 0.55, 0.14);
       q.turn('Spine', c.xW, 0.3, ['L Thigh', 'R Thigh']);
