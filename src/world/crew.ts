@@ -66,7 +66,7 @@ export function dinghySailor(scene: THREE.Object3D, avatar: Avatar): ((b: Boat, 
  */
 export function yachtCrew(
   scene: THREE.Object3D, type: string, hm0: (p: number[]) => number[], avatars: Avatar[],
-  seats?: { helm: number[]; crew: number[]; floor: number; rail?: (z: number) => number[] },
+  seats?: { helm: number[]; crew: number[][]; floor: number; rail?: (z: number) => number[] },
 ): ((b: Boat, bp: V3, BR: M3, tiller: V3) => void) | null {
   if (!peopleReady()) return null;
   const tp = type === 'tp52';
@@ -92,8 +92,9 @@ export function yachtCrew(
     const again = posedW !== w;
     posedW = w;
     crew.forEach((q, i) => {
-      if (!tp) {
-        const hip = seats ? [w * seats.crew[0], seats.crew[1], seats.crew[2]] : hm([w * 0.52, 0.9, 1.85]), fB = [-w, 0, 0.2];
+      if (!tp || (seats && !seats.rail)) {
+        const sc = seats?.crew[i % seats.crew.length], ww = sc && sc[0] < 0 ? -w : w;
+        const hip = sc ? [ww * Math.abs(sc[0]), sc[1], sc[2]] : hm([w * 0.52, 0.9, 1.85]), fB = [-ww, 0, 0.2];
         if (again) sit(q, bp, BR, hip, fB, 0.45, floorY);
         else q.place(add(bp, mv3(BR, hip)), mulR(BR, faceR(fB)));
         return;

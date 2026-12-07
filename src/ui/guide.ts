@@ -315,7 +315,7 @@ ${legend([
 <tr><td>Kariéra: úlohy · rádio</td><td>„Úlohy“ · „📻 Prijať“</td><td>U · R</td></tr>
 <tr><td>Výhliadková plavba · siréna</td><td>tlačidlá</td><td>J · B</td></tr>
 <tr><td>Zvuk</td><td>„Zvuk“</td><td>M</td></tr>
-<tr><td>Kamera</td><td>ťahaj prstom, „Kamera“</td><td>C</td></tr>
+<tr><td>Kamera</td><td>ťahaj prstom (otáčanie, sklon), dva prsty = priblíženie, „Kamera“ = za loďou / z paluby / zhora; zhora sa sklon mení od kolmého pohľadu až po tesne nad hladinu</td><td>C, myš ťahaním, koliesko = priblíženie</td></tr>
 <tr><td>Pauza · návod</td><td>„☰ Menu“ → Návod</td><td>Esc</td></tr>
 </table>`,
   },

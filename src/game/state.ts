@@ -114,6 +114,8 @@ export const G = {
   mode: 'free' as 'free' | 'regatta' | 'career', // voľná plavba / regata / kariéra
   autoTrim: false,
   camMode: 0, camYaw: 0, camPitch: 0.22,
+  /** priblíženie kamery pre každý pohľad (násobok vzdialenosti): koliesko myši, dva prsty */
+  camZoom: [1, 1, 1],
   windLvl: 1,
   muted: false,
   simT: 0, st: 0,

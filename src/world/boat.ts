@@ -175,10 +175,11 @@ interface Rig {
 }
 
 /** miesta posádky na modeloch: x = vzdialenosť od osi (strana podľa vetra), podlaha kokpitu */
-export const MODEL_SEATS: Record<string, { helm: number[]; crew: number[]; floor: number; rail?: (z: number) => number[] }> = {
-  cabin: { helm: [0.55, 0.3, 2.25], crew: [0.55, 0.3, 1.2], floor: 0.0 },
-  yacht: { helm: [0.68, 0.77, 3.3], crew: [0.68, 0.77, 2.6], floor: 0.46 },
-  tp52: { helm: [1.0, 0.86, 5.7], crew: [1.0, 0.86, 4.6], floor: 0.54, rail: (z) => [1.86 + 0.05 * Math.min(0, z), 0.93] },
+export const MODEL_SEATS: Record<string, { helm: number[]; crew: number[][]; floor: number; rail?: (z: number) => number[] }> = {
+  cabin: { helm: [0.55, 0.3, 2.25], crew: [[0.55, 0.3, 1.2]], floor: 0.0 },
+  yacht: { helm: [0.68, 0.77, 3.3], crew: [[0.68, 0.77, 2.6]], floor: 0.46 },
+  // TP52: posádka na lavici kokpitu na návetrnej strane, pred kormidelníkom
+  tp52: { helm: [1.0, 0.86, 5.7], crew: [[1.0, 0.86, 4.85], [1.0, 0.86, 4.15], [1.0, 0.86, 3.45], [-1.0, 0.86, 4.5]], floor: 0.54 },
 };
 /** modely bez vlastného stožiara a lanovia – kreslí ich kód */
 const RIG_FROM_CODE = new Set(['yacht']);
@@ -229,6 +230,11 @@ export function buildYacht(scene: THREE.Object3D, b0: Boat): BoatView {
   const rudder: THREE.Object3D = (M && modelPart(M, 'rudder')) || shadowed(manualMesh(yachtGeo.rudder, mat));
   const boom: THREE.Object3D = (M && modelPart(M, 'boom')) || shadowed(manualMesh(yachtGeo.boom, mat));
   const extra: THREE.Object3D[] = [];
+  // prívesný motor (kajutová): v motorovom režime spustený do vody a natáča sa s kormidlom, pod plachtami vyklopený
+  const outboard = M && modelPart(M, 'outboard'), obPiv = M?.has('pivot_outboard') ? M.p('pivot_outboard') : [0, 0, 0];
+  const obOff = M?.has('outboard_shaft') ? sub(M.p('outboard_shaft'), obPiv) : [0, 0, 0];
+  let obTilt = b0.sailsUp ? 1 : 0, obT = G.simT;
+  if (outboard) scene.add(outboard);
   if (M && RIG_FROM_CODE.has(b0.type)) {
     const top = M.p('mast_top'), g = M.p('goose'), st = M.p('stern'), d = M.p('deck');
     yachtGeo.rig ??= buildRigGeometry({ foot: [0, d[1] + 0.25, g[2]], top: [0, top[1], g[2] - 0.03], fore: M.p('jib_tack'), back: [0, st[1] + 0.15, st[2] - 0.2], halfB: Math.abs(d[0]), deckY: d[1] });
@@ -328,6 +334,18 @@ export function buildYacht(scene: THREE.Object3D, b0: Boat): BoatView {
       setMatrix(rudder, rp, rR);
       buildSails();
       for (const s of [main, jib, spi]) setMatrix(s.mesh, bp, BR);
+      if (outboard) {
+        const dt = clamp(G.simT - obT, 0, 0.1);
+        obT = G.simT;
+        obTilt = clamp(obTilt + (b0.sailsUp ? dt : -dt) * 0.7, 0, 1);
+        const e = obTilt * obTilt * (3 - 2 * obTilt), th = -1.3 * e, c = Math.cos(th), s = Math.sin(th);
+        const Rt: M3 = [1, 0, 0, 0, c, -s, 0, s, c];
+        // natáčanie okolo hriadeľa (zvislá os v spustenej polohe), pri behu jemné chvenie
+        const Rl = mulR(Rt, rot3(b0.rud * 1.3, 0, 0));
+        const shake = b0.rpm > 100 ? Math.sin(G.simT * 95) * 0.0035 : 0;
+        const pl = add(add(obPiv, sub(mv3(Rt, obOff), mv3(Rl, obOff))), [0, shake, 0]);
+        setMatrix(outboard, add(bp, mv3(BR, pl)), mulR(BR, Rl));
+      }
       crew?.(b0, bp, BR, add(rp, mv3(rR, tillerEnd)));
       anchor(b0, bp, BR);
     },

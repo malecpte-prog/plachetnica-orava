@@ -171,7 +171,8 @@ function sailing(b: Boat, dt: number): void {
   // ráhno a kosatka sa otáčajú k rovnovážnemu uhlu; prehodenie ráhna = buchnutie
   const turn = (a: number, t: number) => a + clamp(wrapA(t - a), -2.2 * dt, 2.2 * dt);
   const ob = b.boomA;
-  b.boomA = wrapA(turn(b.boomA, m.beta));
+  // stiahnutá hlavná plachta (napr. plavba na motor): posádka pritiahne ráhno do osi lode
+  b.boomA = wrapA(turn(b.boomA, b.mainUp < 0.05 ? 0 : m.beta));
   b.headA = wrapA(turn(b.headA, h.beta));
   if (Math.sign(ob) !== Math.sign(b.boomA) && Math.abs(ob) > 0.5 && AWS > 4) {
     me(b) && thud(0.4);
@@ -187,7 +188,7 @@ function sailing(b: Boat, dt: number): void {
   if (b.def.motor === 'aux') {
     const thrT = b.gear * clamp((b.rpm - RPM.aux[0]) / RPM.aux[1], 0, 1);
     b.thr += clamp(thrT - b.thr, -dt * 0.8, dt * 0.8);
-    Fx += b.thr * 360 * b.motorK * (b.thr < 0 ? 0.75 : 1);
+    Fx += b.thr * 360 * Math.min(1, P.mass / 1900) * b.motorK * (b.thr < 0 ? 0.75 : 1); // ľahšia loď = slabší motor
   }
   b.u += ((Fx - R) / P.mass) * dt;
   const lk = P.lat / 2600;
