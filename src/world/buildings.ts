@@ -13,46 +13,79 @@ import buildingsUrl from '../assets/terrain/buildings.json?url';
  */
 interface Rec { e: number; r: number; c: number[]; b?: number[]; p?: number[][] }
 
-const WALLS = ['#eee9df', '#e8e0cc', '#f1ead6', '#dcd7cf', '#e9dfc6', '#d9d2c4', '#efe6d2'].map(hx);
+/*
+ * Fasády (sRGB): omietky rodinných domov v pastelových farbách (nie biele – skutočná omietka odráža ~50–70 % svetla),
+ * drevenice (tmavé zrubové steny, biele okná – typické pre Oravu), paneláky (svetlé, s farebnými parapetmi a balkónmi).
+ */
+const PLASTER = ['#e2d3b0', '#e6c98f', '#d8c2a2', '#d7b39b', '#c9d0b4', '#c3cacd', '#ddcabd', '#ecdcb4', '#c6b59c', '#b8b0a4', '#e0c7a0', '#cdbfa8', '#d4a98c', '#bfc6b0'].map(hx);
+const WOOD = ['#5e4130', '#6b4a33', '#55392a', '#73523a'].map(hx);
+const BLOCK = ['#d6cfc2', '#cdc6b8', '#ddd2bb', '#c9c9c4', '#d9cdb5'].map(hx);
+const ACCENT = ['#c4674a', '#d9a23e', '#6f9a66', '#5d84a6', '#b4596c', '#d8be5a', '#8a6fa6', '#4f9a96'].map(hx);
+const CHIMNEY = ['#8a4c3a', '#7a7470', '#a8a094'].map(hx);
 const CHUNK = 800;
 /** druh plochy pre shader (aA.x) */
-const WALL = 0, TILE = 1, METAL = 2, FLAT = 3;
+const WALL = 0, TILE = 1, METAL = 2, FLAT = 3, PLAIN = 4;
+/** štýl steny (aU.w = štýl·2 + štít) */
+const HOUSE = 0, LOG = 1, BLOCKS = 2;
+/** mriežka okien – rovnaká v shaderi (H, S) */
+const FH = 2.85, WS = 3.2;
 
 export interface BuildingChunk { mesh: THREE.Mesh; cx: number; cz: number; r: number }
+
+const pick = <T>(a: T[], r: number): T => a[Math.min(a.length - 1, (r * a.length) | 0)];
+/** má panelák balkóny a na ktorých stĺpcoch okien (rovnaký vzorec v shaderi) */
+/** dĺžky a výšky pre mriežku okien zaokrúhlené na 1/16 m – v shaderi sa po interpolácii zaokrúhlia rovnako
+ *  (inak počet okien na hranici preskakuje pixel od pixla) */
+const q16 = (x: number) => Math.round(x * 16) / 16;
+const hasBal = (seed: number) => seed % 10 >= 3;
+const balPar = (seed: number) => Math.floor(seed / 10) % 2;
 
 function roofCol(c: number[]): number[] {
   // ortofoto je tmavšie a menej sýte ako skutočná strecha na slnku
   const m = (c[0] + c[1] + c[2]) / 3;
-  return c.map((v) => Math.min(1, ((m + (v - m) * 1.25) / 255) * 1.12));
+  return c.map((v) => Math.min(1, ((m + (v - m) * 1.25) / 255) * 1.05));
 }
 /** škridla (červenohnedá) alebo plech (sivý, zelený, modrý, tmavý) podľa farby strechy z ortofota */
 const roofKind = (c: number[]) => (c[0] > c[1] * 1.12 && c[0] > c[2] * 1.2 ? TILE : METAL);
 
 /**
  * Staviteľ geometrie budov: okrem polohy, normály a farby nesie každý vrchol
- * aA = (druh plochy, výška terénu pri dome, výška odkvapu, náhodné číslo domu) a
- * aU = (vzdialenosť pozdĺž steny od rohu, dĺžka steny) – z nich shader kreslí okná po podlažiach.
+ * aA = (druh plochy, výška terénu pri dome, výška odkvapu, číslo domu 0..999) a
+ * aU = (poloha pozdĺž steny od rohu, dĺžka steny, poloha dverí / výška štítu, štýl·2 + štít) – z nich shader kreslí okná.
  */
 class BB {
   p: number[] = []; n: number[] = []; c: number[] = []; a: number[] = []; u: number[] = [];
-  tri(p1: number[], p2: number[], p3: number[], col: number[], ctr: number[], A: number[], us = [0, 0, 0], len = 0) {
+  tri(p1: number[], p2: number[], p3: number[], col: number[], ctr: number[], A: number[], us = [0, 0, 0], U = [0, -1, 0]) {
     let n = norm(cross(sub(p2, p1), sub(p3, p1)));
     const m = [(p1[0] + p2[0] + p3[0]) / 3 - ctr[0], (p1[1] + p2[1] + p3[1]) / 3 - ctr[1], (p1[2] + p2[2] + p3[2]) / 3 - ctr[2]];
     if (dot(n, m) < 0) n = mulS(n, -1);
     [p1, p2, p3].forEach((q, i) => {
       this.p.push(q[0], q[1], q[2]); this.n.push(n[0], n[1], n[2]); this.c.push(col[0], col[1], col[2]);
-      this.a.push(A[0], A[1], A[2], A[3]); this.u.push(us[i], len);
+      this.a.push(A[0], A[1], A[2], A[3]); this.u.push(us[i], U[0], U[1], U[2]);
     });
   }
-  /** stena a→b od spodku po odkvap; u ide od 0 po dĺžku steny */
-  wall(a: number[], b: number[], bot: number, top: number, col: number[], ctr: number[], A: number[]) {
-    const L = Math.hypot(b[0] - a[0], b[2] - a[2]);
+  /** stena a→b od spodku po odkvap; u ide od 0 po dĺžku steny; door = poloha dverí na stene (−1 = bez) */
+  wall(a: number[], b: number[], bot: number, top: number, col: number[], ctr: number[], A: number[], style: number, door = -1) {
+    const L = q16(Math.hypot(b[0] - a[0], b[2] - a[2]));
     const A0 = [a[0], bot, a[2]], B0 = [b[0], bot, b[2]], B1 = [b[0], top, b[2]], A1 = [a[0], top, a[2]];
-    this.tri(A0, B0, B1, col, ctr, A, [0, L, L], L);
-    this.tri(A0, B1, A1, col, ctr, A, [0, L, 0], L);
+    const U = [L, door, style * 2];
+    this.tri(A0, B0, B1, col, ctr, A, [0, L, L], U);
+    this.tri(A0, B1, A1, col, ctr, A, [0, L, 0], U);
   }
   quad(a: number[], b: number[], c: number[], d: number[], col: number[], ctr: number[], A: number[]) {
     this.tri(a, b, c, col, ctr, A); this.tri(a, c, d, col, ctr, A);
+  }
+  /** kváder s osami u (pozdĺž), o (von), výška – balkóny, komíny */
+  box(o: number[], du: number[], dn: number[], hu: number, hn: number, y0: number, y1: number, col: number[], A: number[], top = true) {
+    const P = (s: number, t: number, y: number) => [o[0] + du[0] * s + dn[0] * t, y, o[2] + du[2] * s + dn[2] * t];
+    const ctr = [o[0] + dn[0] * hn, (y0 + y1) / 2, o[2] + dn[2] * hn];
+    const c = [[-hu, 0], [hu, 0], [hu, 2 * hn], [-hu, 2 * hn]];
+    for (let k = 0; k < 4; k++) {
+      const [s0, t0] = c[k], [s1, t1] = c[(k + 1) % 4];
+      this.quad(P(s0, t0, y0), P(s1, t1, y0), P(s1, t1, y1), P(s0, t0, y1), col, ctr, A);
+    }
+    if (top) this.quad(P(-hu, 0, y1), P(hu, 0, y1), P(hu, 2 * hn, y1), P(-hu, 2 * hn, y1), col, ctr, A);
+    this.quad(P(-hu, 0, y0), P(hu, 0, y0), P(hu, 2 * hn, y0), P(-hu, 2 * hn, y0), col, ctr, A);
   }
   geometry(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
@@ -60,12 +93,42 @@ class BB {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.setAttribute('aA', new THREE.Float32BufferAttribute(this.a, 4));
-    g.setAttribute('aU', new THREE.Float32BufferAttribute(this.u, 2));
+    g.setAttribute('aU', new THREE.Float32BufferAttribute(this.u, 4));
     return g;
   }
 }
 
-function addRect(mb: BB, d: Rec, wall: number[], roof: number[], seed: number) {
+/** balkóny paneláka na stene a→b (vonkajšia strana = od stredu domu); rovnaká mriežka ako okná v shaderi */
+function balconies(mb: BB, a: number[], b: number[], ctr: number[], g: number, e: number, seed: number) {
+  const L = q16(Math.hypot(b[0] - a[0], b[2] - a[2]));
+  if (L <= 12 || !hasBal(seed)) return;
+  const du = [(b[0] - a[0]) / L, 0, (b[2] - a[2]) / L];
+  let dn = [-du[2], 0, du[0]];
+  const mx = (a[0] + b[0]) / 2 - ctr[0], mz = (a[2] + b[2]) / 2 - ctr[2];
+  if (dn[0] * mx + dn[2] * mz < 0) dn = mulS(dn, -1);
+  const nf = Math.floor((q16(e - g) - 0.4) / FH + 0.25), nw = Math.floor((L - 0.8) / WS), off = (L - nw * WS) / 2;
+  const par = balPar(seed);
+  const slab = [0.62, 0.61, 0.58], rail = pick(ACCENT, hash(seed, 5)), A = [PLAIN, g, e, seed];
+  const railC = hash(seed, 9) < 0.5 ? rail : [0.82, 0.8, 0.76];
+  for (let fi = 1; fi < nf; fi++) {
+    const y0 = g + 0.3 + fi * FH - 0.12;
+    for (let ci = 0; ci < nw; ci++) {
+      if (ci % 2 !== par) continue;
+      const uc = off + (ci + 0.5) * WS;
+      const o = [a[0] + du[0] * uc + dn[0] * 0.02, 0, a[2] + du[2] * uc + dn[2] * 0.02];
+      mb.box(o, du, dn, 1.35, 0.55, y0, y0 + 0.16, slab, A); // doska
+      // zábradlie: predná a bočné steny (bez vrchu)
+      const P = (s: number, t: number, y: number) => [o[0] + du[0] * s + dn[0] * t, y, o[2] + du[2] * s + dn[2] * t];
+      const c2 = [o[0] + dn[0] * 0.5, y0 + 0.5, o[2] + dn[2] * 0.5];
+      const yt = y0 + 1.15;
+      mb.quad(P(-1.35, 1.1, y0 + 0.16), P(1.35, 1.1, y0 + 0.16), P(1.35, 1.1, yt), P(-1.35, 1.1, yt), railC, [c2[0] - dn[0] * 2, c2[1], c2[2] - dn[2] * 2], A);
+      mb.quad(P(-1.35, 0, y0 + 0.16), P(-1.35, 1.1, y0 + 0.16), P(-1.35, 1.1, yt), P(-1.35, 0, yt), railC, [c2[0] + du[0] * 2, c2[1], c2[2] + du[2] * 2], A);
+      mb.quad(P(1.35, 0, y0 + 0.16), P(1.35, 1.1, y0 + 0.16), P(1.35, 1.1, yt), P(1.35, 0, yt), railC, [c2[0] - du[0] * 2, c2[1], c2[2] - du[2] * 2], A);
+    }
+  }
+}
+
+function addRect(mb: BB, d: Rec, seed: number) {
   const [cx, cz, L, Wd, a] = d.b!;
   const ux = Math.cos(a), uz = Math.sin(a), vx = -uz, vz = ux;
   const P = (s: number, t: number, y: number) => [cx + ux * s + vx * t, y, cz + uz * s + vz * t];
@@ -82,15 +145,27 @@ function addRect(mb: BB, d: Rec, wall: number[], roof: number[], seed: number) {
     eD = d.r - rh * 0.7;
   }
   const e = Math.max(eD, g + 2.6);
+  const tall = e - g >= 8.5 && area >= 150;
+  const style = tall ? BLOCKS : area < 140 && e - g < 6.5 && hash(seed, 3) < 0.12 ? LOG : HOUSE;
+  const wall = style === BLOCKS ? pick(BLOCK, hash(seed, 1)) : style === LOG ? pick(WOOD, hash(seed, 1)) : pick(PLASTER, hash(seed, 1));
+  const roof = roofCol(d.c);
   const ctr = [cx, (bot + e) / 2, cz];
   const A = [WALL, g, e, seed];
   const c = [[-l, -w], [l, -w], [l, w], [-l, w]];
   for (let k = 0; k < 4; k++) {
     const [s0, t0] = c[k], [s1, t1] = c[(k + 1) % 4];
-    mb.wall(P(s0, t0, 0), P(s1, t1, 0), bot, e, wall, ctr, A);
+    // dvere na prvej dlhej stene
+    const door = k === 0 && L > 4 ? (style === BLOCKS ? L / 2 : L * (0.25 + 0.5 * hash(seed, 4))) : -1;
+    mb.wall(P(s0, t0, 0), P(s1, t1, 0), bot, e, wall, ctr, A, style, door);
+    if (style === BLOCKS && (k === 0 || k === 2)) balconies(mb, P(s0, t0, 0), P(s1, t1, 0), ctr, g, e, seed);
   }
   if (rh < 1.0 || area > 1500) {
     mb.quad(P(-l, -w, e), P(l, -w, e), P(l, w, e), P(-l, w, e), roof, [cx, e - 10, cz], [FLAT, g, e, seed]);
+    // atika plochej strechy
+    if (style === BLOCKS) for (let k = 0; k < 4; k++) {
+      const [s0, t0] = c[k], [s1, t1] = c[(k + 1) % 4];
+      mb.quad(P(s0, t0, e), P(s1, t1, e), P(s1, t1, e + 0.6), P(s0, t0, e + 0.6), wall, [cx, e - 30, cz], [PLAIN, g, e, seed]);
+    }
     return;
   }
   const R = [roofKind(d.c), g, e, seed];
@@ -106,21 +181,38 @@ function addRect(mb: BB, d: Rec, wall: number[], roof: number[], seed: number) {
     mb.tri(P(-ol, -ow, ey), P(-ol, ow, ey), P(-rl, 0, top), roof, rc, R);
     mb.tri(P(ol, -ow, ey), P(ol, ow, ey), P(rl, 0, top), roof, rc, R);
   } else {
-    // štíty: nad odkvapom shader okná nekreslí
-    mb.tri(P(-l, -w, e), P(-l, w, e), P(-l, 0, top), wall, ctr, A, [0, Wd, Wd / 2], Wd);
-    mb.tri(P(l, -w, e), P(l, w, e), P(l, 0, top), wall, ctr, A, [0, Wd, Wd / 2], Wd);
+    // štíty: v shaderi podkrovné okno (aU.z = výška štítu)
+    const gU = [q16(Wd), top - e, style * 2 + 1];
+    mb.tri(P(-l, -w, e), P(-l, w, e), P(-l, 0, top), wall, ctr, A, [0, Wd, Wd / 2], gU);
+    mb.tri(P(l, -w, e), P(l, w, e), P(l, 0, top), wall, ctr, A, [0, Wd, Wd / 2], gU);
+  }
+  // komín (pri hrebeni) – na menších domoch
+  if (area < 400 && hash(seed, 6) < 0.8) {
+    const s = (hash(seed, 7) - 0.5) * L * 0.6, t = (hash(seed, 8) < 0.5 ? -1 : 1) * Math.min(0.8, w * 0.3);
+    const cc = pick(CHIMNEY, hash(seed, 10));
+    mb.box(P(s, t, 0), [ux, 0, uz], [vx, 0, vz], 0.3, 0.3, top - 1.2, top + 0.7, cc, [PLAIN, g, e, seed]);
   }
 }
 
-function addPoly(mb: BB, d: Rec, wall: number[], roof: number[], seed: number) {
+function addPoly(mb: BB, d: Rec, seed: number) {
   const p = d.p!;
   let g = Infinity, sx = 0, sz = 0;
   for (const q of p) { g = Math.min(g, groundH(q[0], q[1])); sx += q[0] / p.length; sz += q[1] / p.length; }
   const bot = g - 1, top = Math.max(d.r, g + 2.8), ctr = [sx, (bot + top) / 2, sz];
+  const style = top - g >= 8.5 ? BLOCKS : HOUSE;
+  const wall = style === BLOCKS ? pick(BLOCK, hash(seed, 1)) : pick(PLASTER, hash(seed, 1));
+  const roof = roofCol(d.c);
   const A = [WALL, g, top, seed];
+  let longest = 0, li = 0;
+  for (let k = 0; k < p.length; k++) {
+    const a = p[k], b = p[(k + 1) % p.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (L > longest) { longest = L; li = k; }
+  }
   for (let k = 0; k < p.length; k++) {
     const a = p[k], b = p[(k + 1) % p.length];
-    mb.wall([a[0], 0, a[1]], [b[0], 0, b[1]], bot, top, wall, ctr, A);
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    mb.wall([a[0], 0, a[1]], [b[0], 0, b[1]], bot, top, wall, ctr, A, style, k === li ? L / 2 : -1);
+    if (style === BLOCKS) balconies(mb, [a[0], 0, a[1]], [b[0], 0, b[1]], ctr, g, top, seed);
   }
   const tris = THREE.ShapeUtils.triangulateShape(p.map((q) => new THREE.Vector2(q[0], q[1])), []);
   const F = [FLAT, g, top, seed];
@@ -128,13 +220,16 @@ function addPoly(mb: BB, d: Rec, wall: number[], roof: number[], seed: number) {
 }
 
 /*
- * Materiál budov: fasáda s oknami po podlažiach (rám, sklo s odrazom oblohy a slnka, večer svetlo v časti okien),
- * sokel, špina pri zemi a tieň pod odkvapom; škridla v radoch, plech s drážkami a leskom, plochá strecha s nerovnosťami.
+ * Materiál budov. Steny: omietka so škvrnami, zrub (drevenice), panely s farebnými parapetmi; sokel, špina pri zemi,
+ * tmavšie rohy a tieň pod strechou. Okná po podlažiach: rám, parapet s tieňom, zapustené sklo (tieň nadpražia),
+ * odraz oblohy (Fresnel) a slnka, žalúzie; dvere; podkrovné okná v štítoch; pri balkónoch balkónové dvere.
+ * Svetlá v oknách: každý dom sa „zapne“ pri inej tme (so západom pribúdajú domy), v ňom sa okná rozsvecujú a zhasínajú
+ * po jednom (každé okno si v inom okamihu znova „hodí kockou“, podiel svietiacich podľa hodiny), časť okien svieti stálo.
  * Detaily sa s diaľkou plynulo menia na priemernú farbu (fwidth) – v diaľke nič nebliká.
  */
 const VS = /* glsl */ `
-attribute vec4 aA; attribute vec2 aU;
-varying vec3 vC; varying vec3 vW; varying vec3 vN; varying vec4 vA; varying vec2 vU;
+attribute vec4 aA; attribute vec4 aU;
+varying vec3 vC; varying vec3 vW; varying vec3 vN; varying vec4 vA; varying vec4 vU;
 void main(){
   vec4 w = modelMatrix * vec4(position, 1.0);
   vN = normalize((modelMatrix * vec4(normal, 0.0)).xyz);
@@ -143,55 +238,130 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FS = /* glsl */ `
-varying vec3 vC; varying vec3 vW; varying vec3 vN; varying vec4 vA; varying vec2 vU;
+varying vec3 vC; varying vec3 vW; varying vec3 vN; varying vec4 vA; varying vec4 vU;
 uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAmb; uniform vec3 uZen; uniform float uClipY;
+uniform float uHour; uniform vec4 uWindT;
 ${FOG_GLSL}
 float hh(vec2 p){ vec3 p3 = fract(vec3(mod(p.xyx, 289.0)) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
+vec3 accent(float r){
+  return r < 0.125 ? vec3(0.56, 0.14, 0.07) : r < 0.25 ? vec3(0.69, 0.36, 0.05) : r < 0.375 ? vec3(0.16, 0.32, 0.13)
+    : r < 0.5 ? vec3(0.11, 0.23, 0.38) : r < 0.625 ? vec3(0.46, 0.1, 0.14) : r < 0.75 ? vec3(0.69, 0.51, 0.1)
+    : r < 0.875 ? vec3(0.25, 0.16, 0.38) : vec3(0.08, 0.32, 0.3);
+}
 void main(){
   if (vW.y < uClipY) discard;
   vec3 n = normalize(vN);
   vec3 v = normalize(cameraPosition - vW);
-  float kind = vA.x, seed = vA.w;
-  vec3 base = vC, spec = vec3(0.0), emis = vec3(0.0);
+  // číslo domu je celé – po interpolácii zaokrúhliť, inak sa hash mení pixel od pixla (zrnité sklo)
+  float sd = floor(vA.w + 0.5), seed = sd * 0.001, kind = vA.x;
+  vec3 base = vC, emis = vec3(0.0);
   float shin = 0.0, F = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
   vec3 rd = reflect(-v, n);
   vec3 sky = mix(uFog, uZen * 1.6 + uFog * 0.25, smoothstep(-0.05, 0.6, rd.y));
   float lum = dot(uSkyAmb, vec3(0.333));
-  float nightK = smoothstep(0.24, 0.09, lum);          // súmrak, noc, tmavá búrka → svetlá v oknách
   float glassK = 0.0; vec3 glass = vec3(0.0);
+  float occl = 1.0;
   if (kind < 0.5) {
-    float h = vW.y - vA.y, eh = vA.z - vA.y, u = vU.x, L = vU.y;
+    float h = vW.y - vA.y, u = vU.x, dz = vU.z;
+    float eh = floor((vA.z - vA.y) * 16.0 + 0.5) / 16.0, L = floor(vU.y * 16.0 + 0.5) / 16.0;
+    float w4 = floor(vU.w + 0.5), gab = mod(w4, 2.0), st = floor(w4 * 0.5);   // celé číslo aj po interpolácii
+    float wood = step(0.5, st) * step(st, 1.5), blk = step(1.5, st);
     float fw = max(fwidth(u), fwidth(h));
-    float far = smoothstep(0.18, 0.5, fw);             // 0 = zblízka (detail), 1 = ďaleko (priemer)
-    // omietka: škvrny a zatečenie, špina pri zemi, sokel, tieň pod presahom strechy
-    base *= mix(1.0, 0.88 + 0.16 * vn(vec2(u * 0.6, h * 0.25) + seed * 91.0), 1.0 - far);
-    base *= mix(0.8, 1.0, smoothstep(0.4, 1.6, h));
-    base = mix(base, vec3(0.13, 0.12, 0.11), (1.0 - smoothstep(0.38, 0.45, h)) * (1.0 - far * 0.5));
-    base *= mix(0.72, 1.0, smoothstep(0.0, 0.9, eh - h));
-    // okná: podlažia po 2,85 m, okno 1,2 × 1,35 m s parapetom v 0,9 m, rozostup 3,2 m, vycentrované na stene
+    float far = smoothstep(0.14, 0.45, fw), near = 1.0 - far;
+    // povrch steny
+    if (wood > 0.5) {
+      float lg = fract(h / 0.24);
+      base *= mix(1.0, (0.72 + 0.32 * smoothstep(0.0, 0.2, lg) * smoothstep(1.0, 0.8, lg)) * (0.85 + 0.3 * vn(vec2(u * 2.0, floor(h / 0.24) * 3.1))), near);
+    } else {
+      base *= mix(1.0, 0.9 + 0.14 * vn(vec2(u * 0.7, h * 0.3) + seed * 91.0) - 0.06 * vn(vec2(u * 3.0, h * 0.25)), near);
+    }
+    occl *= mix(0.78, 1.0, smoothstep(0.0, 0.5, min(u, L - u)));
+    occl *= mix(0.75, 1.0, smoothstep(0.3, 1.5, h));
+    if (gab < 0.5) occl *= mix(0.68, 1.0, smoothstep(0.0, 0.9, eh - h));
+    base = mix(base, vec3(0.06, 0.055, 0.05) * (0.8 + 0.4 * hh(vec2(seed * 50.0, 1.0))), (1.0 - smoothstep(0.42, 0.46, h)) * (1.0 - wood));
+    // mriežka okien
     const float H = 2.85, S = 3.2;
     float nf = floor((eh - 0.4) / H + 0.25);
     float nw = floor((L - 0.8) / S);
+    float off = (L - nw * S) * 0.5;
+    float cu = (u - off) / S, ci = floor(cu), lx = (fract(cu) - 0.5) * S;
     float fy = (h - 0.3) / H, fi = floor(fy), ly = fract(fy) * H;
-    float cu = (u - (L - nw * S) * 0.5) / S, ci = floor(cu), lx = (fract(cu) - 0.5) * S;
-    float band = step(0.0, fi) * step(fi, nf - 1.0) * step(1.0, nw) * step(0.0, ci) * step(ci, nw - 1.0) * step(h, eh - 0.3);
-    float cell = hh(vec2(ci, fi) + seed * 173.0 + floor(L * 7.0));
-    float has = band * step(0.12, cell);
-    float ex = abs(lx), ey = abs(ly - 1.55);
-    float win = has * step(ex, 0.6) * step(ey, 0.68);
-    float pane = has * step(ex, 0.53) * step(ey, 0.61) * step(0.035, abs(lx)) * step(0.035, abs(ly - 1.62));
+    float band = step(0.0, ci) * step(ci, nw - 1.0) * step(1.0, nw) * step(0.0, fi) * step(fi, nf - 1.0) * step(h, eh - 0.3) * (1.0 - gab);
+    float cy = 1.55, wx = mix(0.6, 0.72, blk), wy = 0.68;
+    // balkónové dvere (rovnaký vzorec ako balkóny v buildings.ts)
+    float bal = blk * step(12.0, L) * step(1.0, fi) * step(fi, nf - 1.0) * step(3.0, mod(sd, 10.0))
+      * step(abs(mod(ci, 2.0) - mod(floor(sd / 10.0), 2.0)), 0.1);
+    if (bal > 0.5) { cy = 1.25; wy = 1.0; }
+    // štít: podkrovné okno (jedno alebo dve)
+    if (gab > 0.5) {
+      float gh = h - eh, two = step(8.5, L);
+      lx = two > 0.5 ? abs(u - L * 0.5) - 1.3 : u - L * 0.5;
+      float half_ = L * 0.5 * (1.0 - 1.85 / max(dz, 0.1));   // polovica šírky štítu vo výške vrchu okna
+      band = step(2.6, dz) * step(two > 0.5 ? 1.9 : 0.6, half_) * step(0.2, gh);
+      ly = gh; cy = 1.1; wx = 0.45; wy = 0.55; ci = two > 0.5 ? step(L * 0.5, u) : 0.0; fi = 9.0;
+    }
+    vec2 cid = vec2(ci + 37.0 * floor(L * 2.0 + 0.5) + 11.0 * gab, fi) + seed * 173.0;
+    float cell = hh(cid);
+    // dvere
+    float door = 0.0;
+    if (dz >= 0.0 && gab < 0.5) {
+      float dw = mix(0.55, 0.85, blk), ddx = abs(u - dz);
+      door = step(ddx, dw) * step(0.4, h) * step(h, 2.5);
+      if (fi < 0.5 && ddx < dw + 1.2) band = 0.0;
+      // rám a stieška nad dverami
+      base = mix(base, base * 0.55, step(ddx, dw + 0.45) * step(2.5, h) * step(h, 2.75) * near);
+    }
+    float has = band * step(mix(0.1, 0.03, blk), cell);
+    float ex = abs(lx), ey = abs(ly - cy);
+    float win = has * step(ex, wx) * step(ey, wy);
+    float pane = has * step(ex, wx - 0.07) * step(ey, wy - 0.07);
+    float mull = (1.0 - bal) * (1.0 - gab) * step(abs(lx), 0.035) * step(1.2, wx * 2.0);
+    pane *= 1.0 - mull * near;
     float frame = win - pane;
-    // v diaľke priemer: ~16 % plochy fasády je sklo
-    float cov = band * 0.16;
+    // parapet a tieň pod ním
+    float sill = has * step(ex, wx + 0.07) * step(cy - wy - 0.07, ly) * step(ly, cy - wy) * (1.0 - bal);
+    float sillSh = has * step(ex, wx + 0.07) * step(cy - wy - 0.2, ly) * step(ly, cy - wy - 0.07) * (1.0 - bal);
+    // farebné parapetné panely paneláka
+    float pt = floor(hh(vec2(seed * 19.0, 0.3)) * 3.0);
+    float acc = blk * band * (pt < 0.5 ? step(ly, 0.82) : pt < 1.5 ? step(mod(ci, 3.0), 0.1) * (1.0 - win) : 0.0);
+    base = mix(base, mix(accent(hh(vec2(seed * 23.0, 0.7))), vec3(0.62, 0.6, 0.55), 0.3), acc * mix(1.0, 0.6, far));
+    base = mix(base, vec3(0.62, 0.6, 0.56), sill * near);
+    occl *= 1.0 - 0.3 * sillSh * near;
+    // rám: biely, pri časti domov hnedý
+    vec3 frC = hh(vec2(seed * 31.0, 2.0)) < 0.25 && blk < 0.5 ? vec3(0.07, 0.035, 0.015) : vec3(0.75, 0.74, 0.72);
+    float cov = (gab > 0.5 ? 0.0 : band) * 0.17;
     float gk = mix(pane, cov, far), fk = mix(frame, cov * 0.25, far);
-    base = mix(base, vec3(0.85), fk);
-    // sklo: tmavý interiér + odraz oblohy podľa uhla (Fresnel) + odlesk slnka
-    float lit = mix(step(cell, 0.5) * step(0.12, cell), 0.38, far) * nightK;
-    vec3 inside = vec3(0.012, 0.013, 0.016) * (1.0 + 4.0 * hh(vec2(ci, fi) + 5.3));
-    glass = inside + sky * (0.12 + 0.85 * F) + uSun * F * pow(max(dot(rd, uL), 0.0), 400.0) * 40.0;
-    glass += vec3(1.0, 0.6, 0.28) * 1.4 * lit * (0.7 + 0.6 * hh(vec2(ci, fi) + 9.1));
+    base = mix(base, frC, fk);
+    // dvere: drevo / sklo pri paneláku
+    vec3 doorC = blk > 0.5 ? vec3(0.03, 0.035, 0.04) : mix(vec3(0.09, 0.045, 0.02), vec3(0.2, 0.1, 0.04), hh(vec2(seed * 41.0, 5.0)));
+    base = mix(base, doorC, door * mix(1.0, 0.5, far));
+    // sklo: tmavý interiér + odraz oblohy (Fresnel) + odlesk slnka; tieň nadpražia (okno je zapustené)
+    float rec = mix(0.45, 1.0, smoothstep(0.0, 0.2, cy + wy - 0.07 - ly));
+    vec3 inside = vec3(0.012, 0.013, 0.016) * (1.0 + 3.0 * hh(cid + 5.3)) * (0.8 + 0.4 * cos(lx * 14.0));
+    glass = (inside + sky * (0.1 + 0.85 * F)) * rec + uSun * F * pow(max(dot(rd, uL), 0.0), 400.0) * 40.0;
+    // žalúzie stiahnuté zhora po rôznu výšku
+    float bl = step(hh(cid + 2.2), 0.3) * (0.15 + 0.7 * hh(cid + 3.3));
+    float blind = step(cy + wy - ly, bl * 2.0 * wy) * near;
+    vec3 blindC = vec3(0.55, 0.52, 0.46) * (0.92 + 0.08 * cos(ly * 125.0) * (1.0 - smoothstep(0.01, 0.03, fwidth(ly)))) * (uSun * max(dot(n, uL), 0.0) * 0.6 + uSkyAmb);
+    glass = mix(glass, blindC, blind);
+    // svetlá: dom sa zapne pri svojej tme, okná sa zapínajú/vypínajú po jednom
+    // tma podľa jasu oblohy v logaritme (deň ~3, západ ~0,5, noc ~0,08): 0 pred západom → 1 v noci
+    float dk = clamp((log(0.8) - log(max(lum, 1e-3))) / (log(0.8) - log(0.1)), 0.0, 1.0);
+    float bAct = step(0.1 + 0.85 * hh(vec2(seed * 311.0, 1.7)), dk) * step(0.1, hh(vec2(seed * 57.0, 3.1)));
+    float hr = mod(uHour, 24.0);
+    float p = hr < 5.0 ? 0.12 : hr < 8.0 ? 0.4 : hr < 16.0 ? 0.35 : hr < 21.5 ? 0.6 : mix(0.6, 0.2, clamp((hr - 21.5) / 2.5, 0.0, 1.0));
+    float ph = hh(cid + 4.4), steady = step(0.55, hh(cid + 6.6));
+    float ep = floor((hr * 2.0 + uWindT.w / 90.0) * mix(1.0, 0.2, steady) + ph);
+    float on = bAct * step(hh(cid + ep * 1.37 + 8.8), p);
+    float on_ = mix(on, bAct * p, far);
+    float tint = hh(cid + 9.1);
+    vec3 lc = tint < 0.62 ? vec3(1.0, 0.6, 0.28) : tint < 0.9 ? vec3(1.0, 0.82, 0.6) : vec3(0.45, 0.6, 1.0) * (0.75 + 0.25 * sin(uWindT.w * 6.0 + ph * 40.0));
+    float curtain = 0.75 + 0.25 * cos(lx * 9.0);
+    glass += lc * 1.5 * on_ * mix(curtain, 0.32, blind) * (0.75 + 0.5 * hh(cid + 7.7));
+    // aj dvere paneláka svietia (vchod)
+    emis += vec3(1.0, 0.75, 0.45) * 0.8 * door * blk * dk;
     glassK = gk;
   } else if (kind < 2.5) {
     // šikmá strecha: súradnice po spáde (s) a naprieč (t)
@@ -199,37 +369,40 @@ void main(){
     vec2 dd = n.xz / nxz;
     float s = vW.y / nxz, t = dot(vW.xz, vec2(-dd.y, dd.x));
     float age = vn(vW.xz * 0.15 + seed * 40.0);
+    float ey = vW.y - vA.z;
+    occl *= mix(0.72, 1.0, smoothstep(-0.45, 0.05, ey));  // žľab a okraj pri odkvape
     if (kind < 1.5) {
       // škridla: rady po 0,33 m s tienistou hranou, škridly 0,24 m posunuté v každom rade
       float rr = s / 0.33, row = floor(rr);
       float tt = t / 0.24 + 0.5 * mod(row, 2.0);
-      float fw = fwidth(rr);
-      float d = 1.0 - smoothstep(0.35, 0.9, fw);
-      float edge = mix(1.0, 0.68 + 0.32 * smoothstep(0.0, 0.22, fract(rr)), d);
+      float d = 1.0 - smoothstep(0.35, 0.9, fwidth(rr));
+      float edge = mix(1.0, 0.66 + 0.34 * smoothstep(0.0, 0.22, fract(rr)), d);
       float tone = mix(1.0, 0.86 + 0.28 * hh(vec2(row, floor(tt)) + seed * 31.0), d);
-      base *= edge * tone * (0.85 + 0.25 * age);
+      base *= edge * tone * (0.8 + 0.3 * age);
       shin = 0.08;
     } else {
       // plech: drážky každých 0,5 m po spáde, lesk
-      float tt = t / 0.5, fw = fwidth(tt);
-      float d = 1.0 - smoothstep(0.3, 0.8, fw);
-      float sm = 1.0 - smoothstep(0.0, 0.07, abs(fract(tt) - 0.5) - 0.0);
+      float tt = t / 0.5;
+      float d = 1.0 - smoothstep(0.3, 0.8, fwidth(tt));
+      float sm = 1.0 - smoothstep(0.0, 0.07, abs(fract(tt) - 0.5));
       base *= mix(1.0, 0.8 + 0.4 * sm, d) * (0.9 + 0.15 * age);
       shin = 0.5;
     }
-  } else {
+  } else if (kind < 3.5) {
     // plochá strecha: lepenka / štrk, škvrny od vody
-    float fw = fwidth(vW.x);
-    base *= mix(1.0, 0.85 + 0.25 * vn(vW.xz * 1.7) * vn(vW.xz * 0.21 + 3.0), 1.0 - smoothstep(0.3, 1.0, fw));
+    base *= mix(1.0, 0.85 + 0.25 * vn(vW.xz * 1.7) * vn(vW.xz * 0.21 + 3.0), 1.0 - smoothstep(0.3, 1.0, fwidth(vW.x)));
+  } else {
+    // balkóny, komíny, atika
+    base *= 0.9 + 0.15 * vn(vW.xz * 2.0 + vW.y);
   }
   float dif = max(dot(n, uL), 0.0);
   vec3 amb = mix(uGroundAmb, uSkyAmb, n.y * 0.5 + 0.5);
-  vec3 col = base * (uSun * dif + amb);
+  vec3 col = base * (uSun * dif + amb * 0.9) * occl;
   if (shin > 0.0) {
     float sp = pow(max(dot(rd, uL), 0.0), mix(12.0, 60.0, shin));
     col += uSun * sp * shin * (0.2 + F) * dif * 1.5 + sky * F * shin * 0.6;
   }
-  col = mix(col, glass, glassK);
+  col = mix(col, glass, glassK) + emis;
   col = applyFog(col, vW);
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -254,11 +427,9 @@ export async function buildBuildings(scene: THREE.Scene): Promise<BuildingChunk[
     const key = Math.floor(x / CHUNK) + '_' + Math.floor(z / CHUNK);
     let mb = groups.get(key);
     if (!mb) groups.set(key, (mb = new BB()));
-    const wall = WALLS[(hash(n, 7) * WALLS.length) | 0];
-    const roof = roofCol(d.c);
-    const seed = hash(n, 13);
-    if (d.b) addRect(mb, d, wall, roof, seed);
-    else addPoly(mb, d, wall, roof, seed);
+    const seed = Math.floor(hash(n, 13) * 1000); // celé číslo 0..999 – v shaderi presne rovnaké v každom pixeli
+    if (d.b) addRect(mb, d, seed);
+    else addPoly(mb, d, seed);
   }
   const out: BuildingChunk[] = [];
   for (const [key, mb] of groups) {
