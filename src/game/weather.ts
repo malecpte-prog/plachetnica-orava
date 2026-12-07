@@ -176,7 +176,8 @@ function light(): void {
   const dayK = 1 - 0.9 * night;
   LIGHT.fog.lerp(t3.copy(GREY).multiplyScalar(dayK), cl * 0.55 + fg * 0.4).multiplyScalar(1 - 0.5 * st);
   blend('zen', WX.zen).lerp(t3.copy(GREY).multiplyScalar(0.6 * dayK), cl * 0.6).multiplyScalar(1 - 0.6 * st);
-  LIGHT.fogDensity = 1 / lerp(lerp(14000, 4500, st), 350, fg);
+  // zamračené: vlhký vzduch, vzdialené objekty strácajú kontrast skôr ako za jasného dňa
+  LIGHT.fogDensity = 1 / lerp(lerp(lerp(14000, 8000, cl), 4500, st), 350, fg);
   shared.uFogD.value = LIGHT.fogDensity;
   // opar pri hladine: ráno (okolo 6:30) výrazný, cez deň slabý, večer mierny; v hmle je hmla všade rovnaká
   const morn = Math.exp(-(((h - 6.4) / 1.5) ** 2));
