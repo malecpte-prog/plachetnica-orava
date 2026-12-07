@@ -13,12 +13,14 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #menu{position:fixed;left:50%;bottom:max(10px,4vh);transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:min(96vw,900px);z-index:6}
 .btn.mb{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 12px;min-width:150px;max-width:210px;text-align:left;background:rgba(6,16,22,.85);font-size:14px}
 .btn.mb span{font-weight:500;font-size:11px;color:#a9bac2}
-.btn.mb.boat{align-items:stretch;min-width:160px}
-.btn.mb.boat .sil{display:block;width:100%;height:46px;margin:1px 0}
-.sil .hl{fill:#dbe6ec}.sil .sl{fill:rgba(255,255,255,.5)}.sil .ln{fill:none;stroke:#dbe6ec;stroke-width:1.6;stroke-linecap:round}.sil .wl{stroke:rgba(110,180,225,.55);stroke-width:1}
-.feat{display:flex;gap:7px;margin-top:3px;font-style:normal}
-.fi{width:16px;height:16px;fill:#ffd36b;flex:none}.fi .st{fill:none;stroke:#ffd36b;stroke-width:1.5;stroke-linecap:round}.fi .cut{fill:none;stroke:#0b1a24;stroke-width:1.3}
-.btn.mb.off .sil,.btn.mb.off .fi{opacity:.55}
+.btn.mb.boat{align-items:stretch;min-width:170px;max-width:230px;flex:1 1 170px}
+.btn.mb.boat .side{display:block;width:100%;aspect-ratio:2/1;object-fit:contain;margin:0 0 4px;pointer-events:none}
+.btn.mb.boat b{font-size:16px;letter-spacing:.01em}
+.feat{display:flex;gap:6px;margin-top:4px;font-style:normal}
+.fi{width:20px;height:20px;flex:none;background:rgba(255,255,255,.07);border-radius:5px;padding:1px}
+.fi .h{fill:#ffd36b}.fi .s{fill:none;stroke:#ffd36b;stroke-width:1.6;stroke-linecap:round}.fi .d{fill:rgba(220,232,238,.38)}.fi .dl{fill:none;stroke:rgba(220,232,238,.55);stroke-width:1.2}.fi .k{fill:#0b1a24}
+.btn.mb.off .side{opacity:.45;filter:grayscale(.6)}
+@media (max-height:760px) and (min-height:451px){.btn.mb.boat .side{height:66px;aspect-ratio:auto}.btn.mb.boat b{font-size:15px}}.btn.mb.off .fi{opacity:.55}
 .lg{display:inline-flex;align-items:center;gap:5px;margin:2px 12px 2px 0;white-space:nowrap}.lg .fi{width:18px;height:18px}
 .btn.mb:not(.off){border-color:#ffd23f}
 .btn.mb.off{opacity:.55}
@@ -29,7 +31,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .btn.mb.tourm{border-color:#9fd8ff;background:rgba(8,28,44,.9)}
 #menu .ver{flex-basis:100%;text-align:center;padding:8px 0;font:500 11px system-ui,sans-serif;color:rgba(255,255,255,.55)}
 .btn.mb.exit{border-color:#ff8a78;min-width:0;justify-content:center}
-@media (max-height:450px){#menu{gap:5px}.btn.mode{min-height:30px;padding:5px 12px}.btn.mb{min-width:0;max-width:none;flex:1 1 0;padding:6px 8px;font-size:12px}.btn.mb span{display:none}.btn.mb.boat .sil{height:26px}.fi{width:13px;height:13px}.feat{gap:5px;margin-top:1px}#msg.box{top:16%}}
+@media (max-height:450px){#menu{gap:5px}.btn.mode{min-height:30px;padding:5px 12px}.btn.mb{min-width:0;max-width:none;flex:1 1 0;padding:6px 8px;font-size:12px}.btn.mb span{display:none}.btn.mb.boat{min-width:0;max-width:none;flex:1 1 0}.btn.mb.boat .side{height:44px;aspect-ratio:auto}.fi{width:15px;height:15px}.feat{gap:4px;margin-top:2px}#msg.box{top:16%}}
 .btn.hot{border-color:#ffd23f;color:#ffe48a}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #menu .carinfo{flex-basis:100%;display:flex;align-items:center;justify-content:center;gap:10px;font:600 13px system-ui,sans-serif;color:#ffe48a;text-shadow:0 1px 2px #000}
@@ -87,7 +89,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #guide h3{color:#ffe48a;font-size:20px;margin:10px 0 6px}
 #guide h4{color:#9fd8ff;font-size:14px;margin:14px 0 4px;text-transform:uppercase;letter-spacing:.05em}
 #guide p{margin:6px 0;max-width:900px}
-#guide .gboat{display:flex;gap:12px;align-items:center;margin:6px 0;max-width:900px}#guide .gboat .sil{width:120px;height:56px;flex:none}#guide .gboat .feat{display:flex}
+#guide .gboat{display:flex;gap:12px;align-items:center;margin:6px 0;max-width:900px}#guide .gboat .side{width:160px;height:80px;object-fit:contain;flex:none}#guide .gboat .feat{display:flex}
 #guide b{color:#fff}
 #guide .gsvg{display:block;width:100%;max-width:760px;margin:8px auto;background:rgba(255,255,255,.03);border-radius:10px}
 #guide .glist{margin:6px 0;padding-left:22px;max-width:900px}
