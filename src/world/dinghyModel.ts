@@ -104,9 +104,17 @@ export function buildDinghyRudder() {
   m.grid(rows, C.foil, (p) => [p[0], 0, 0]);
   m.fan(rows[2], C.foil, [0, -1, 0]);
   m.tube([[0, 0.42, 0.08], [0, 0.44, -0.4], [0, 0.46, -1.05]], [0.022, 0.02, 0.016], 6, C.wood, true); // páka
-  m.tube([[0, 0.46, -1.05], [0, 0.5, -1.6]], 0.01, 5, C.black, true); // predĺženie páky
   return m.geometry();
 }
+
+/** predĺženie páky (jednotková tyčka pozdĺž z, kreslí sa od konca páky k ruke kormidelníka) */
+export function buildDinghyExt() {
+  const m = new SmoothBuilder();
+  m.tube([[0, 0, -0.5], [0, 0, 0.5]], 1, 5, C.black, true);
+  return m.geometry();
+}
+/** koniec páky v súradniciach kormidla a voľný koniec predĺženia (keď nikto nedrží) */
+export const D_TILLER_END = [0, 0.46, -1.05], D_EXT_FREE = [0, 0.5, -1.6];
 
 export function buildDinghyBoom() {
   const m = new SmoothBuilder();

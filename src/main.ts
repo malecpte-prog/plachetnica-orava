@@ -24,6 +24,8 @@ import { buildBoatView, buildBuoys, type BoatView } from './world/boat';
 import { WL, depthAt, groundH, loadData, maskAt } from './world/data';
 import { buildLandmarks } from './world/landmarks';
 import { buildPiers } from './world/piers';
+import { VIEW, loadPeople, peopleDbg, updatePeople } from './world/people';
+import { pierPeople } from './world/crew';
 import { buildBridge } from './world/bridgeModel';
 import { fuelTied } from './game/fuel';
 import { buildSky } from './world/sky';
@@ -71,7 +73,7 @@ async function main() {
   const scene = new THREE.Scene();
   // poradie stavby je dôležité: náhodné rozmiestnenie krížov/oblakov ide z jedného generátora
   const ground = new Ground(scene, renderer, MOBILE);
-  const [houses, trees] = await Promise.all([buildBuildings(scene), Trees.load(scene, MOBILE)]);
+  const [houses, trees] = await Promise.all([buildBuildings(scene), Trees.load(scene, MOBILE), loadPeople()]);
   buildLandmarks(scene);
   const sky = buildSky(scene);
   const foamMap = buildFoamMap(renderer);
@@ -109,6 +111,7 @@ async function main() {
   tow.frustumCulled = false;
   scene.add(tow);
   buildPiers(scene);
+  const pierFolk = pierPeople(scene);
   buildBridge(scene);
   setOnTied(tourTied);
   setOnTied(careerTied);
@@ -212,7 +215,10 @@ async function main() {
     }
   }
   function render() {
+    VIEW.cam.set(cam[0], cam[1], cam[2]);
     for (const v of views) v.update();
+    pierFolk();
+    updatePeople(frameDt);
     rivals();
     buoys();
     const boat = activeView(), bp = boat.boatPos();
@@ -278,7 +284,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH, polarSpeed };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH, polarSpeed, people: peopleDbg };
 
   openSetup(first);
   let last = performance.now(), pA = 0, pN = 0, wasP = false;

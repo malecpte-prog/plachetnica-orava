@@ -9,11 +9,17 @@ import { waveH } from '../game/waves';
 import { SHADOW_LAYER } from '../render/shadow';
 import { boatMaterial, sailMaterial } from './boatMaterials';
 import { YACHT_SPEC, buildBoomGeometry, buildHullGeometry, buildRopeGeometry, buildRudderGeometry, hullMap, rigMap, type YachtSpec } from './boatModel';
-import { DZ_STERN, D_MAST_Z, buildDinghyBoom, buildDinghyHull, buildDinghyRudder, buildSailor } from './dinghyModel';
+import { DZ_STERN, D_MAST_Z, buildDinghyBoom, buildDinghyHull, buildDinghyRudder, buildSailor, buildDinghyExt, D_TILLER_END, D_EXT_FREE } from './dinghyModel';
 import { RZ_STERN, buildOutboard, buildRunaboutHull } from './runaboutModel';
 import { buildShipHull, sheerS } from './shipModel';
 import { CZ_BOW, CZ_STERN, MAST, OARLOCK, YARDS, buildCarrackHull, buildLateen, buildOar, buildRowboatHull, buildSquareSail } from './eggModels';
 import { WL } from './data';
+import { dinghySailor, runaboutDriver, shipCrew, yachtCrew } from './crew';
+import type { Avatar } from './people';
+
+const DINGHY_CREW: Avatar[] = ['Sports_Male_04', 'Male_Adult_16', 'Female_Adult_17', 'Male_Adult_06', 'Female_Party_02', 'Male_Adult_09'];
+const YACHT_CREW: Avatar[] = ['Male_Adult_01', 'Female_Adult_17', 'Male_Adult_06', 'Male_Adult_16', 'Female_Adult_01', 'Male_Adult_09', 'Sports_Male_04', 'Female_Party_02'];
+let dinghyN = 0, yachtN = 0;
 
 /*
  * Loď v scéne: pevný model (trup, kabína, lanovie), pohyblivé ráhno a kormidlo, šoty
@@ -176,6 +182,9 @@ export function buildYacht(scene: THREE.Object3D, b0: Boat): BoatView {
 
   scene.add(hull, rudder, boom, ...ropes, main.mesh, jib.mesh, spi.mesh);
   const anchor = anchorRope(scene, Hm([0, 0.95, -4.05]), Hm([0, 0.9, 3.85]));
+  const n0 = yachtN++ * 3, crew = yachtCrew(scene, b0.type, Hm, YACHT_CREW.map((_, i) => YACHT_CREW[(n0 + i) % YACHT_CREW.length]));
+  // koniec kormidlovej páky v súradniciach kormidla (rovnaká mierka ako buildRudderGeometry)
+  const tillerEnd = [0, 1.08 * S.sy, -1.3 * Math.min(S.sz, 1.3)];
 
   let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0);
   let lastT = G.simT, mLuff = 0, hLuff = 0, spiTh = NaN;
@@ -258,7 +267,7 @@ export function buildYacht(scene: THREE.Object3D, b0: Boat): BoatView {
       setMatrix(rudder, add(bp, mv3(BR, Hm([0, 0, 4.16]))), mulR(BR, rot3(b0.rud, 0, 0)));
       buildSails();
       for (const s of [main, jib, spi]) setMatrix(s.mesh, bp, BR);
-
+      crew?.(b0, bp, BR, add(add(bp, mv3(BR, Hm([0, 0, 4.16]))), mv3(mulR(BR, rot3(b0.rud, 0, 0)), tillerEnd)));
       anchor(b0, bp, BR);
     },
   };
@@ -297,6 +306,7 @@ export function buildRunabout(scene: THREE.Object3D, b0: Boat): BoatView {
   motor.layers.enable(SHADOW_LAYER);
   scene.add(hull, motor);
   const anchor = anchorRope(scene, [0, 0.95, -2.75], [0, 0.95, 2.45]);
+  const driver = runaboutDriver(scene, 'Male_Adult_06');
   let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0);
   return {
     boat: b0,
@@ -307,6 +317,7 @@ export function buildRunabout(scene: THREE.Object3D, b0: Boat): BoatView {
       setMatrix(hull, bp, BR);
       // motor sa pri spätnom chode nenakláňa, pri kĺzaní mierne vyklopený
       setMatrix(motor, add(bp, mv3(BR, [0, 0.02, RZ_STERN + 0.04])), mulR(BR, mulR(rot3(b0.rud, 0, 0), rot3(0, -0.04 - b0.lift * 0.3, 0))));
+      driver?.(b0, bp, BR);
       anchor(b0, bp, BR);
     },
   };
@@ -391,6 +402,7 @@ export function buildShip(scene: THREE.Object3D, b0: Boat): BoatView {
   hull.layers.enable(SHADOW_LAYER);
   scene.add(hull);
   const anchor = anchorRope(scene, [0, sheerS(0.04) + 0.3, -12.4], [0, sheerS(1) + 0.3, 12.5]);
+  const crew = shipCrew(scene);
   let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0);
   return {
     boat: b0,
@@ -399,6 +411,7 @@ export function buildShip(scene: THREE.Object3D, b0: Boat): BoatView {
     update() {
       [bp, BR] = placeBoat(b0);
       setMatrix(hull, bp, BR);
+      crew?.(b0, bp, BR);
       anchor(b0, bp, BR);
     },
   };
@@ -411,19 +424,21 @@ export function buildBoatView(scene: THREE.Object3D, b: Boat): BoatView {
   return b.type === 'runabout' ? buildRunabout(scene, b) : b.type === 'dinghy' ? buildDinghy(scene, b) : buildYacht(scene, b);
 }
 
-let dGeo: { hull: THREE.BufferGeometry; rudder: THREE.BufferGeometry; boom: THREE.BufferGeometry; sailor: { legs: THREE.BufferGeometry; body: THREE.BufferGeometry }[] } | null = null;
+let dGeo: { hull: THREE.BufferGeometry; rudder: THREE.BufferGeometry; ext: THREE.BufferGeometry; boom: THREE.BufferGeometry; sailor: { legs: THREE.BufferGeometry; body: THREE.BufferGeometry }[] } | null = null;
 
 /** okruhová jednoplachetnica: jedna plachta, kormidelník vysedáva na návetrnej strane */
 export function buildDinghy(scene: THREE.Object3D, b0: Boat): BoatView {
-  dGeo ??= { hull: buildDinghyHull(), rudder: buildDinghyRudder(), boom: buildDinghyBoom(), sailor: [buildSailor(-1), buildSailor(1)] };
+  dGeo ??= { hull: buildDinghyHull(), rudder: buildDinghyRudder(), ext: buildDinghyExt(), boom: buildDinghyBoom(), sailor: [buildSailor(-1), buildSailor(1)] };
   const mat = boatMat();
   const sh = (m: THREE.Mesh) => { m.layers.enable(SHADOW_LAYER); return m; };
   const hull = sh(manualMesh(dGeo.hull, mat)), rudder = sh(manualMesh(dGeo.rudder, mat)), boom = sh(manualMesh(dGeo.boom, mat));
   const sailors = dGeo.sailor.map((g) => sh(manualMesh(g.body, mat))), legs = dGeo.sailor.map((g) => sh(manualMesh(g.legs, mat)));
-  const sheet = sh(manualMesh(ropeGeoShared(), mat));
+  const sheet = sh(manualMesh(ropeGeoShared(), mat)), tail = sh(manualMesh(ropeGeoShared(), mat)), ext = sh(manualMesh(dGeo.ext, mat));
   const main = new SailMesh(14, 20, sailMaterial(0, 5.4, 2.75));
-  scene.add(hull, rudder, boom, ...sailors, ...legs, sheet, main.mesh);
+  scene.add(hull, rudder, boom, ...sailors, ...legs, sheet, tail, ext, main.mesh);
   const anchor = anchorRope(scene, [0, 0.45, -2.05], [0, 0.4, 2.0]);
+  const crew = dinghySailor(scene, DINGHY_CREW[dinghyN++ % DINGHY_CREW.length]);
+  if (crew) for (const m of [...sailors, ...legs]) m.visible = false;
   let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0), lastT = G.simT, mLuff = 0;
   return {
     boat: b0,
@@ -436,12 +451,21 @@ export function buildDinghy(scene: THREE.Object3D, b0: Boat): BoatView {
       setMatrix(rudder, add(bp, mv3(BR, [0, 0, DZ_STERN + 0.02])), mulR(BR, rot3(b0.rud, 0, 0)));
       setMatrix(boom, add(bp, mv3(BR, [0, 0.95, D_MAST_Z])), mulR(BR, rot3(b0.boomA, 0, 0)));
       // kormidelník: pri obrate prelieza cez loď, vysedávanie = náklon von
-      const sd = b0.side, sg = sd >= 0 ? 1 : 0, lean = (b0.capsized ? 0.2 : 0.12 + 0.92 * b0.head) * Math.abs(sd);
-      sailors[1 - sg].visible = legs[1 - sg].visible = false;
-      const hip = [sd * 0.6, 0.42, 0.75];
-      sailors[sg].visible = legs[sg].visible = true;
-      setMatrix(legs[sg], add(bp, mv3(BR, hip)), BR);
-      setMatrix(sailors[sg], add(bp, mv3(BR, hip)), mulR(BR, rot3(0, 0, -lean * (sd >= 0 ? 1 : -1))));
+      const rudR = mulR(BR, rot3(b0.rud, 0, 0)), rudP = add(bp, mv3(BR, [0, 0, DZ_STERN + 0.02]));
+      const tEnd = add(rudP, mv3(rudR, D_TILLER_END));
+      const hands = crew ? crew(b0, bp, BR, tEnd) : null;
+      const rod = (m: THREE.Mesh, a: number[], c: number[], r: number) => { const d = sub(c, a); setMatrix(m, mulS(add(a, c), 0.5), dirR(norm(d)), r, r, len(d)); };
+      rod(ext, tEnd, hands ? hands.aft : add(rudP, mv3(rudR, D_EXT_FREE)), 0.01);
+      tail.visible = !!hands;
+      if (hands) rod(tail, add(bp, mv3(BR, [0, 0.42, 1.85])), hands.fwd, 0.006);
+      if (!crew) {
+        const sd = b0.side, sg = sd >= 0 ? 1 : 0, lean = (b0.capsized ? 0.2 : 0.12 + 0.92 * b0.head) * Math.abs(sd);
+        sailors[1 - sg].visible = legs[1 - sg].visible = false;
+        const hip = [sd * 0.6, 0.42, 0.75];
+        sailors[sg].visible = legs[sg].visible = true;
+        setMatrix(legs[sg], add(bp, mv3(BR, hip)), BR);
+        setMatrix(sailors[sg], add(bp, mv3(BR, hip)), mulR(BR, rot3(0, 0, -lean * (sd >= 0 ? 1 : -1))));
+      }
       // plachta
       const t = G.simT, dt = clamp(t - lastT, 0, 0.1);
       lastT = t;

@@ -12,9 +12,9 @@ import { hx } from '../core/math';
 export const SZ_BOW = -13, SZ_STERN = 13;
 const LEN = SZ_STERN - SZ_BOW, HB = 2.6;
 const zOf = (u: number) => SZ_BOW + u * LEN;
-const uOf = (z: number) => (z - SZ_BOW) / LEN;
+export const uOf = (z: number) => (z - SZ_BOW) / LEN;
 /** polšírka trupu: ostrejšia prova, zaoblená užšia korma */
-const halfB = (u: number) =>
+export const halfB = (u: number) =>
   u < 0.32 ? HB * Math.pow(Math.max(0, 1 - (1 - u / 0.32) ** 2), 0.62)
   : u > 0.86 ? HB * (1 - 0.32 * ((u - 0.86) / 0.14) ** 2)
   : HB;

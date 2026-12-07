@@ -319,6 +319,14 @@ ${legend([
 <tr><td>Pauza · návod</td><td>„☰ Menu“ → Návod</td><td>Esc</td></tr>
 </table>`,
   },
+  {
+    id: 'autori', name: 'O hre', html: () => `
+<p>Ľudia v hre (kormidelníci, posádky, kapitán a cestujúci MP Orava, ľudia na mólach) sú postavy z knižnice
+<b>Microsoft Rocketbox</b> (licencia MIT, © 2020 Microsoft), pózy a pohyby z jej animácií. Ruky na kormidle, šote
+a volante a nohy pod popruhom dolaďuje hra podľa toho, čo loď práve robí – kormidelník jednoplachetnice sa pri
+vysedávaní skutočne vykláňa a ruka drží predĺženie páky.</p>
+<p>Terén, budovy a stromy: výškové modely DMR 5.0 / DMP 1.0 a ortofoto (ÚGKK SR, ZBGIS). Zvuky: Freesound (CC0).</p>`,
+  },
 ];
 
 let root: HTMLDivElement | null = null, onClose: (() => void) | null = null;
