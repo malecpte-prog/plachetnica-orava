@@ -1,7 +1,7 @@
 name: Build APK, EXE a Linux
 
 # Spúšťa sa pri každom pushnutí do main, pri pull requeste, ručne (Actions → Run workflow)
-# a pri značke v*. Pri každom nahratí do main (aj pri značke) sa vytvorí GitHub Release v<verzia> s APK, EXE a Linux (AppImage, deb) –
+# a pri značke v*. Pri každom nahratí do main (aj pri značke) sa vytvorí GitHub Release v<verzia> s APK, EXE a Linux (AppImage, deb, rpm) –
 # z neho si hra stiahne aktualizáciu (src/platform/update.ts).
 on:
   push:
@@ -107,7 +107,7 @@ jobs:
           if-no-files-found: error
 
   linux:
-    name: Linux AppImage a deb
+    name: Linux AppImage, deb a rpm
     needs: version
     # staršie Ubuntu = AppImage beží aj na starších distribúciách (glibc 2.35)
     runs-on: ubuntu-22.04
@@ -126,15 +126,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf file
       - run: npm ci
-      - name: Tauri build (web + Rust + AppImage + deb)
+      - name: Tauri build (web + Rust + AppImage + deb + rpm)
         env:
           APP_VERSION: ${{ needs.version.outputs.name }}
-        run: npx tauri build --bundles appimage deb --config "{\"version\":\"${{ needs.version.outputs.name }}\"}"
+        run: npx tauri build --bundles appimage deb rpm --config "{\"version\":\"${{ needs.version.outputs.name }}\"}"
       - name: Zbalenie výstupov
         run: |
           mkdir -p out
           cp src-tauri/target/release/bundle/appimage/*.AppImage "out/Plachetnica-Orava-${{ needs.version.outputs.name }}-linux.AppImage"
           cp src-tauri/target/release/bundle/deb/*.deb "out/Plachetnica-Orava-${{ needs.version.outputs.name }}-linux.deb"
+          cp src-tauri/target/release/bundle/rpm/*.rpm "out/Plachetnica-Orava-${{ needs.version.outputs.name }}-linux.rpm"
           ls -la out
       - uses: actions/upload-artifact@v5
         with:

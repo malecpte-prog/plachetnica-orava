@@ -81,6 +81,7 @@ Ekonomika (peniaze) je **len v kariére**.
 - Počasie a denná doba, nastavenia kvality, ukladanie rekordov.
 
 ## Hotovo
+- (0.1.55) **Linux – Fedora:** AppImage na Fedore 45 s grafikou NVIDIA kreslil len menu (čierna 3D scéna, pád grafiky WebKitu). Pribudol balík `…-linux.rpm` pre Fedoru, ktorý používa systémový WebKitGTK; pri NVIDIA hra navyše vypína explicitnú synchronizáciu.
 - (0.1.54) **Budovy** (krok 1 ďalšej fázy grafiky): steny majú okná po podlažiach (rám, sklo s odrazom oblohy a odleskom slnka), sokel, špinu pri zemi a tieň pod strechou. Strechy: červenohnedé sú škridlové (rady škridiel), ostatné plechové s drážkami a leskom, ploché s nerovnosťami. Menšie domy, ktoré laser zameral ako ploché, majú šikmú strechu. Za súmraku a v noci sa v časti okien svieti (odráža sa aj na vode). V diaľke sa okná plynulo zlejú do farby fasády – nič nebliká.
 - (0.1.53) **Linux** (požiadavka používateľa): hra sa zostavuje aj pre Linux – `…-linux.AppImage` (spustí sa na väčšine distribúcií, sama sa aktualizuje) a `…-linux.deb` (Ubuntu/Debian, aktualizácia ručne). Tlačidlo Ukončiť hru funguje, pri grafike NVIDIA hra sama zapne náhradné kreslenie okna.
 - (0.1.52) **Pruhy na oblohe** (chyba nahlásená používateľom): oblaky sa ukladali do rovných šikmých pruhov (najviac pri zamračenom počasí). Príčinou bol generátor šumu oblakov, ktorého hodnoty sa pravidelne opakovali v jednom smere – nahradený generátorom bez opakovania, oblaky sú prirodzene nepravidelné.
