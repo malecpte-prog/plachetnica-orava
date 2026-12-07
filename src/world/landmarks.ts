@@ -4,7 +4,7 @@ import { flatMaterial } from '../core/materials';
 import { hx, srnd } from '../core/math';
 import { DAM, LM, WL, groundH } from './data';
 
-/** priehradný múr s elektrárňou, kostol na Slanickom ostrove, socha Bernoláka, kostol v Námestove */
+/** priehradný múr s elektrárňou, lapidárium na Slanickom ostrove, socha Bernoláka (kostoly sú v buildings.ts) */
 export function buildLandmarks(scene: THREE.Scene): void {
   const m = new MeshBuilder();
   // --- priehradný múr ---
@@ -38,20 +38,9 @@ export function buildLandmarks(scene: THREE.Scene): void {
     m.flat(420, 3826 + dz, 462, 4000 + dz, toe + 0.4, hx('#2f5566'));
     m.flat(470, 3790 + dz, 560, 3804 + dz, toe + 0.3, hx('#36505a'));
   }
-  // --- Slanický ostrov: kostol s dvoma vežami ---
+  // --- Slanický ostrov: lapidárium (kostol je v buildings.ts – rovnaký materiál ako budovy) ---
   {
-    const [cx, cz] = LM.church, g = groundH(cx, cz), W_ = hx('#efe9dc'), R_ = hx('#4a4e55'), T_ = hx('#3a3f46');
-    m.box(cx + 4, g + 5, cz, 22, 12, 10, W_);
-    m.gable(cx + 4, g + 11, cz, 22.6, 10.6, 4.5, R_, 'x');
-    for (const s of [-1, 1]) {
-      m.box(cx - 9, g + 11, cz + s * 3, 4.6, 24, 4.6, W_);
-      m.pyr(cx - 9, g + 23, cz + s * 3, 3.4, 6, 4, T_, R_, Math.PI / 4);
-      m.box(cx - 9, g + 30, cz + s * 3, 0.25, 2.2, 0.25, hx('#d8c070'));
-      m.box(cx - 9, g + 30.4, cz + s * 3, 1, 0.2, 0.2, hx('#d8c070'));
-    }
-    m.box(cx - 11.4, g + 5, cz, 0.3, 5, 2.4, hx('#5a4632'));
-    m.box(cx + 8, g + 3.5, cz + 7.5, 8, 7, 5, W_);
-    m.gable(cx + 8, g + 7, cz + 7.5, 8.6, 5.6, 2.5, R_, 'x');
+    const [cx, cz] = LM.church;
     // lapidárium – náhrobné kríže
     for (let i = 0; i < 16; i++) {
       const a = srnd(0, 6.28), r = srnd(14, 26), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, gg = groundH(x, z);
@@ -66,18 +55,6 @@ export function buildLandmarks(scene: THREE.Scene): void {
     m.pyr(x, g + 2.4, z, 1.3, 4.4, 8, hx('#3f3a30'), hx('#4a4438'));
     m.box(x, g + 6.2, z, 0.9, 1, 0.9, hx('#4a4438'));
     m.box(x, g + 6.85, z, 0.7, 0.5, 0.75, hx('#3f3a30'));
-  }
-  // --- Námestovo: kostol sv. Šimona a Júdu ---
-  {
-    const [cx, cz] = LM.nam, g = groundH(cx, cz), W_ = hx('#f0e6cf'), R_ = hx('#5a3a2c');
-    m.box(cx + 6, g + 6, cz, 28, 12, 12, W_);
-    m.gable(cx + 6, g + 12, cz, 28.6, 12.6, 5, R_, 'x');
-    m.box(cx - 10, g + 14, cz, 7, 28, 7, W_);
-    m.box(cx - 10, g + 29, cz, 7.6, 2, 7.6, hx('#e2d6bc'));
-    m.pyr(cx - 10, g + 30, cz, 4.4, 4, 8, hx('#2f5a4e'), hx('#386456'), 0);
-    m.cyl(cx - 10, g + 34, cz, 1.6, 2.2, 8, hx('#2f5a4e'));
-    m.pyr(cx - 10, g + 36.2, cz, 1.8, 4.5, 8, hx('#2f5a4e'), hx('#386456'), 0);
-    m.box(cx - 10, g + 42, cz, 0.3, 2.6, 0.3, hx('#d8c070'));
   }
   scene.add(new THREE.Mesh(m.geometry(), flatMaterial()));
 }
