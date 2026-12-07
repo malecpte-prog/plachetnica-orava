@@ -325,7 +325,9 @@ ${legend([
 <b>Microsoft Rocketbox</b> (licencia MIT, © 2020 Microsoft), pózy a pohyby z jej animácií. Ruky na kormidle, šote
 a volante a nohy pod popruhom dolaďuje hra podľa toho, čo loď práve robí – kormidelník jednoplachetnice sa pri
 vysedávaní skutočne vykláňa a ruka drží predĺženie páky.</p>
-<p>Terén, budovy a stromy: výškové modely DMR 5.0 / DMP 1.0 a ortofoto (ÚGKK SR, ZBGIS). Zvuky: Freesound (CC0).</p>`,
+<p>Stromy zblízka sú snímky skutočných 3D stromov z knižnice <b>Poly Haven</b> (CC0) – jedle, borovice a listnáč
+„odfotené“ z ôsmich strán; hra podľa uhla pohľadu ukáže tú správnu a nasvieti ju podľa slnka.</p>
+<p>Terén, budovy a polohy stromov: výškové modely DMR 5.0 / DMP 1.0 a ortofoto (ÚGKK SR, ZBGIS). Zvuky: Freesound (CC0).</p>`,
   },
 ];
 
