@@ -5,6 +5,7 @@ import { W } from '../game/waves';
 import { WATER_LAYER, type Pipeline } from '../render/pipeline';
 import { SHADOW_GLSL, shadowU } from '../render/shadow';
 import { GX0, GX1, GZ0, GZ1, MS, MX, MZ, WL } from '../world/data';
+import { DAM_LAKE_EDGE } from '../world/damShape';
 import { maskTexture } from '../world/ground';
 import { GUST_GLSL, SHELTER_BOUNDS, gustFrame, shelterTexture } from '../game/wind';
 import { FOAM_SIZE, type FoamMap } from '../world/foamMap';
@@ -49,7 +50,7 @@ const FS = COMMON + /* glsl */ `
 #include <packing>
 varying vec2 vX0; varying vec3 vW; varying float vH; varying float vF0;
 uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb;
-uniform sampler2D uMask; uniform vec4 uMB;
+uniform sampler2D uMask; uniform vec4 uMB; uniform vec2 uDamE[8];
 uniform sampler2D uRefl; uniform float uReflOn; uniform vec2 uRes;
 uniform sampler2D uSceneColor; uniform sampler2D uSceneDepth; uniform float uCamNear; uniform float uCamFar;
 uniform sampler2D uDetail; uniform sampler2D uFoam; uniform vec2 uFoamC;
@@ -69,6 +70,13 @@ void main(){
   vec4 m = texture2D(uMask, muv);
   if (m.r < 0.12 || muv.x < 0.0 || muv.y < 0.0 || muv.x > 1.0 || muv.y > 1.0) discard;
   if (uNear < 0.5 && max(abs(vW.x - uCen.x), abs(vW.z - uCen.z)) < uR * 0.97) discard;
+  // hrádza: maska vody (10 m) presahuje cez korunu – za návodným lícom voda nie je
+  if (vW.x > uDamE[0].x && vW.x < uDamE[7].x && vW.z > 3760.0 && vW.z < 3850.0) {
+    for (int i = 0; i < 7; i++) {
+      vec2 a = uDamE[i], b = uDamE[i + 1];
+      if (vW.x >= a.x && vW.x <= b.x && vW.z > mix(a.y, b.y, (vW.x - a.x) / (b.x - a.x))) discard;
+    }
+  }
 
   vec3 toCam = cameraPosition - vW;
   float dist = length(toCam);
@@ -219,6 +227,7 @@ export function buildOcean(scene: THREE.Scene, fft: OceanFFT, foam: FoamMap, pip
     uCen: { value: new THREE.Vector3() },
     uR: { value: WR },
     uMask: { value: mask },
+    uDamE: { value: DAM_LAKE_EDGE.map((p) => new THREE.Vector2(p[0], p[1])) },
     uMB: { value: new THREE.Vector4(GX0 - MS * 0.5, GZ0 - MS * 0.5, MX * MS, MZ * MS) },
     uRefl: { value: pipe.reflRT.texture },
     uReflOn: { value: 1 },

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { hash } from '../core/math';
 import { GX0, GZ0, MS, MX, MZ, groundH } from './data';
+import { damFree } from './damShape';
 import treesUrl from '../assets/terrain/trees.bin?url';
 import { canopyMaterial, impostorGeometry, impostorMaterial, loadImpostors, variantIdx } from './treeImpostor';
 import { CANOPY, FOREST } from './treeForest';
@@ -48,6 +49,7 @@ export class Trees {
       const x = dv.getInt16(k * 6, true) / 2, z = dv.getInt16(k * 6 + 2, true) / 2, h = dv.getUint8(k * 6 + 4) / 4;
       let kind = dv.getUint8(k * 6 + 5) & 1;
       if (!kind && hash(k, 23) < 0.3) kind = 2;
+      if (damFree(x, z)) continue;
       const key = Math.floor(x / CHUNK) + '_' + Math.floor(z / CHUNK);
       let g = groups.get(key);
       if (!g) groups.set(key, (g = []));

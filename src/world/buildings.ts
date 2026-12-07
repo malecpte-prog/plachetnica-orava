@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { FOG_GLSL, shared } from '../core/materials';
 import { cross, dot, hash, hx, mulS, norm, sub } from '../core/math';
 import { LM, groundH } from './data';
+import { INTAKE } from './dam';
 import buildingsUrl from '../assets/terrain/buildings.json?url';
 
 /*
@@ -26,7 +27,7 @@ const CHUNK = 800;
 /** druh plochy pre shader (aA.x) */
 const WALL = 0, TILE = 1, METAL = 2, FLAT = 3, PLAIN = 4;
 /** štýl steny (aU.w = štýl·2 + štít) */
-const HOUSE = 0, LOG = 1, BLOCKS = 2, CHURCH = 3;
+const HOUSE = 0, LOG = 1, BLOCKS = 2, CHURCH = 3, IND = 4;
 /** mriežka okien – rovnaká v shaderi (H, S) */
 const FH = 2.85, WS = 3.2;
 
@@ -128,13 +129,15 @@ function balconies(mb: BB, a: number[], b: number[], ctr: number[], g: number, e
   }
 }
 
-function addRect(mb: BB, d: Rec, seed: number) {
+/** force = pevný štýl, farba steny a výška terénu (budovy pri hrádzi) */
+function addRect(mb: BB, d: Rec, seed: number, force?: { style: number; wall: number[]; g?: number }) {
   const [cx, cz, L, Wd, a] = d.b!;
   const ux = Math.cos(a), uz = Math.sin(a), vx = -uz, vz = ux;
   const P = (s: number, t: number, y: number) => [cx + ux * s + vx * t, y, cz + uz * s + vz * t];
   const l = L / 2, w = Wd / 2;
   let g = Infinity;
   for (const [s, t] of [[-l, -w], [l, -w], [l, w], [-l, w], [0, 0]]) g = Math.min(g, groundH(cx + ux * s + vx * t, cz + uz * s + vz * t));
+  if (force?.g !== undefined) g = force.g;
   const bot = g - 1;
   let eD = d.e, rh = d.r - d.e;
   // malé domy, ktoré laser zachytil ako ploché (rovná strecha < 1 m), dostanú šikmú strechu – na Orave je ich väčšina;
@@ -146,8 +149,8 @@ function addRect(mb: BB, d: Rec, seed: number) {
   }
   const e = Math.max(eD, g + 2.6);
   const tall = e - g >= 8.5 && area >= 150;
-  const style = tall ? BLOCKS : area < 140 && e - g < 6.5 && hash(seed, 3) < 0.12 ? LOG : HOUSE;
-  const wall = style === BLOCKS ? pick(BLOCK, hash(seed, 1)) : style === LOG ? pick(WOOD, hash(seed, 1)) : pick(PLASTER, hash(seed, 1));
+  const style = force ? force.style : tall ? BLOCKS : area < 140 && e - g < 6.5 && hash(seed, 3) < 0.12 ? LOG : HOUSE;
+  const wall = force ? force.wall : style === BLOCKS ? pick(BLOCK, hash(seed, 1)) : style === LOG ? pick(WOOD, hash(seed, 1)) : pick(PLASTER, hash(seed, 1));
   const roof = roofCol(d.c);
   const ctr = [cx, (bot + e) / 2, cz];
   const A = [WALL, g, e, seed];
@@ -257,6 +260,15 @@ function churchRoof(mb: BB, cx: number, cz: number, L: number, W: number, g: num
   mb.tri(P(-l, -w, e), P(-l, w, e), P(-l, 0, top), wall, ctr, A, [0, W, W / 2], gU);
   mb.tri(P(l, -w, e), P(l, w, e), P(l, 0, top), wall, ctr, A, [0, W, W / 2], gU);
 }
+/** budovy pri hrádzi: elektráreň (žltá hala s radmi okien a vyššia schodisková časť), vtokový objekt, domček pod hrádzou */
+function addDamBuildings(get: (x: number, z: number) => BB) {
+  const yel = hx('#d9c06a');
+  const mb = get(540, 3845);
+  addRect(mb, { b: [536.5, 3843, 39, 28, 0], e: 597, r: 597, c: [150, 152, 150] }, 520, { style: IND, wall: yel });
+  addRect(mb, { b: [561.5, 3845.5, 17, 44, 0], e: 601, r: 601, c: [78, 82, 86] }, 521, { style: IND, wall: yel });
+  addRect(mb, { b: [INTAKE.x, INTAKE.z, INTAKE.L, INTAKE.W, INTAKE.a], e: INTAKE.g + 6.5, r: INTAKE.g + 10.5, c: [92, 95, 100] }, 522, { style: HOUSE, wall: hx('#e4ddcc'), g: INTAKE.g });
+  addRect(get(410, 3818), { b: [410.5, 3818, 9, 7, 0.25], e: groundH(410.5, 3818) + 3.2, r: groundH(410.5, 3818) + 6.2, c: [120, 70, 55] }, 523);
+}
 /** kostoly: Námestovo (sv. Šimona a Júdu, veža s cibuľovitou strechou) a Slanický ostrov (dve veže) */
 function addChurches(get: (x: number, z: number) => BB) {
   const gold = hx('#b89a48');
@@ -344,7 +356,7 @@ void main(){
     float h = vW.y - vA.y, u = vU.x, dz = vU.z;
     float eh = floor((vA.z - vA.y) * 16.0 + 0.5) / 16.0, L = floor(vU.y * 16.0 + 0.5) / 16.0;
     float w4 = floor(vU.w + 0.5), gab = mod(w4, 2.0), st = floor(w4 * 0.5);   // celé číslo aj po interpolácii
-    float wood = step(0.5, st) * step(st, 1.5), blk = step(1.5, st) * step(st, 2.5), ch = step(2.5, st);
+    float wood = step(0.5, st) * step(st, 1.5), blk = step(1.5, st) * step(st, 2.5), ch = step(2.5, st) * step(st, 3.5), ind = step(3.5, st);
     float fw = max(fwidth(u), fwidth(h));
     float far = smoothstep(0.14, 0.45, fw), near = 1.0 - far;
     // povrch steny
@@ -363,14 +375,15 @@ void main(){
     if (gab < 0.5) occl *= mix(0.68, 1.0, smoothstep(0.0, 0.9, eh - h));
     base = mix(base, vec3(0.06, 0.055, 0.05) * (0.8 + 0.4 * hh(vec2(seed * 50.0, 1.0))), (1.0 - smoothstep(0.42, 0.46, h)) * (1.0 - wood));
     // mriežka okien
-    const float H = 2.85, S = 3.2;
+    // priemyselná hala: vyššie podlažia, husté rady užších okien
+    float H = mix(2.85, 3.6, ind), S = mix(3.2, 2.2, ind);
     float nf = floor((eh - 0.4) / H + 0.25);
     float nw = floor((L - 0.8) / S);
     float off = (L - nw * S) * 0.5;
     float cu = (u - off) / S, ci = floor(cu), lx = (fract(cu) - 0.5) * S;
     float fy = (h - 0.3) / H, fi = floor(fy), ly = fract(fy) * H;
     float band = step(0.0, ci) * step(ci, nw - 1.0) * step(1.0, nw) * step(0.0, fi) * step(fi, nf - 1.0) * step(h, eh - 0.3) * (1.0 - gab);
-    float cy = 1.55, wx = mix(0.6, 0.72, blk), wy = 0.68;
+    float cy = mix(1.55, 1.9, ind), wx = mix(mix(0.6, 0.72, blk), 0.62, ind), wy = mix(0.68, 1.15, ind);
     // balkónové dvere (rovnaký vzorec ako balkóny v buildings.ts)
     float bal = blk * step(12.0, L) * step(1.0, fi) * step(fi, nf - 1.0) * step(3.0, mod(sd, 10.0))
       * step(abs(mod(ci, 2.0) - mod(floor(sd / 10.0), 2.0)), 0.1);
@@ -411,7 +424,7 @@ void main(){
       base = mix(base, base * 0.55, step(ddx, dw + 0.45) * step(2.5, h) * step(h, 2.75) * near * (1.0 - ch));
       base = mix(base, base * 1.25, ch * step(ddx, dw + 0.4) * step(h, dh + 0.4) * (1.0 - door) * near);
     }
-    float has = ch > 0.5 ? band : band * step(mix(0.1, 0.03, blk), cell);
+    float has = ch + ind > 0.5 ? band : band * step(mix(0.1, 0.03, blk), cell);
     float ex = abs(lx), ey = abs(ly - cy);
     float ya = ly - (cy + wy - wx);          // nad stredom oblúka (len kostol)
     float win = has * step(ex, wx) * step(ey, wy) * (1.0 - ch * step(0.0, ya) * step(wx, length(vec2(ex, ya))));
@@ -553,6 +566,7 @@ export async function buildBuildings(scene: THREE.Scene): Promise<BuildingChunk[
     else addPoly(mb, d, seed);
   }
   addChurches(get);
+  addDamBuildings(get);
   const out: BuildingChunk[] = [];
   for (const [key, mb] of groups) {
     const [i, j] = key.split('_').map(Number);
