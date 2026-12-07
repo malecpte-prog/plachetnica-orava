@@ -1,21 +1,24 @@
 # Plachetnica: Orava
 
-Simulátor plachetnice na reálnej mape Oravskej priehrady – pre **Windows** a **Android**.
+Simulátor plachetnice na reálnej mape Oravskej priehrady – pre **Windows**, **Linux** a **Android**.
 
-Technológia: **Three.js + TypeScript (Vite)**, Android cez **Capacitor**, Windows cez **Tauri**.
-APK a EXE sa zostavujú automaticky cez **GitHub Actions**.
+Technológia: **Three.js + TypeScript (Vite)**, Android cez **Capacitor**, Windows a Linux cez **Tauri**.
+APK, EXE, AppImage a deb sa zostavujú automaticky cez **GitHub Actions**.
 
 ## Stiahnutie testovacej verzie
 
-1. Na GitHube otvor záložku **Actions** → posledný zelený beh **Build APK a EXE**.
+1. Na GitHube otvor záložku **Actions** → posledný zelený beh **Build APK, EXE a Linux**.
 2. Dole v časti **Artifacts** stiahni:
    - `Plachetnica-Orava-Android-…` → v ZIP-e je `.apk` (Android),
-   - `Plachetnica-Orava-Windows-…` → v ZIP-e je `…-instalator.exe` a `…-portable.exe` (Windows).
+   - `Plachetnica-Orava-Windows-…` → v ZIP-e je `…-instalator.exe` a `…-portable.exe` (Windows),
+   - `Plachetnica-Orava-Linux-…` → v ZIP-e je `…-linux.AppImage` a `…-linux.deb` (Linux).
 3. Oficiálne verzie (značka `v0.2.0` a pod.) sa objavia v časti **Releases** – tam sa súbory sťahujú priamo, bez ZIP-u.
 
 **Android:** APK skopíruj do telefónu a otvor. Telefón sa spýta na povolenie „inštalovať z neznámych zdrojov“ – povoľ to pre aplikáciu, z ktorej APK otváraš (Súbory, Chrome…). Nové verzie sa inštalujú cez starú, odinštalovať netreba. Ak systémový inštalátor zamrzne a napíše „Aplikácia nebola nainštalovaná“ (stalo sa na Lenovo Tab M9), nainštaluj APK aplikáciou **SAI – Split APKs Installer** z Obchodu Play. Ďalšie verzie potom stiahne a nainštaluje sama hra (Menu → ⬇ Aktualizovať).
 
 **Windows:** `…-instalator.exe` hru nainštaluje (do Štartu aj na plochu). `…-portable.exe` sa spustí priamo bez inštalácie (potrebuje Microsoft Edge WebView2, ktorý je vo Windows 10/11 bežne prítomný). Windows SmartScreen môže upozorniť na „neznámeho vydavateľa“ – klikni na *Ďalšie informácie → Spustiť aj tak* (aplikácia zatiaľ nie je digitálne podpísaná).
+
+**Linux:** `…-linux.AppImage` stačí povoliť spustenie (vo vlastnostiach súboru „Spustiť ako program“ alebo `chmod +x`) a spustiť – beží na väčšine distribúcií (Ubuntu 22.04 a novšie, Fedora, Mint…), vie sa sama aktualizovať. Na Ubuntu/Debiane sa dá namiesto toho nainštalovať `…-linux.deb` (dvojklik alebo `sudo apt install ./…-linux.deb`); tú verziu treba aktualizovať ručne novým .deb. Ak by okno ostalo prázdne, spusti hru s premennou `WEBKIT_DISABLE_DMABUF_RENDERER=1` (pri ovládači NVIDIA to hra robí sama).
 
 ## Ovládanie
 
@@ -81,10 +84,11 @@ Hlavné menu alebo pauza → **📖 Návod**: obrázkový popis prístrojov, pla
 
 ## Aktualizácie
 
-Pri každom nahratí zmien do `main` vytvorí GitHub Actions novú verziu v [Releases](https://github.com/malecpte-prog/plachetnica-orava/releases) (APK, inštalátor a prenosné EXE).
-Aplikácia (Android aj Windows) pri štarte pozrie, či je v Releases novšia verzia, a v menu ponúkne **„⬇ Aktualizovať“**:
+Pri každom nahratí zmien do `main` vytvorí GitHub Actions novú verziu v [Releases](https://github.com/malecpte-prog/plachetnica-orava/releases) (APK, inštalátor a prenosné EXE, Linux AppImage a deb).
+Aplikácia (Android, Windows aj Linux AppImage) pri štarte pozrie, či je v Releases novšia verzia, a v menu ponúkne **„⬇ Aktualizovať“**:
 - **Android** stiahne APK a otvorí inštalátor – inštaláciu treba potvrdiť (pri prvom použití aj povoliť „Inštalovať neznáme aplikácie“ pre hru),
-- **Windows** stiahne inštalátor, hru zavrie a inštalátor spustí.
+- **Windows** stiahne inštalátor, hru zavrie a inštalátor spustí,
+- **Linux (AppImage)** stiahne nový AppImage, nahradí ním starý súbor a hru spustí znova (verzia z .deb sa aktualizuje ručne).
 
 Verzia hry je napísaná dole v menu.
 
@@ -110,7 +114,7 @@ src/
   assets/terrain/      výšky DMR 5.0, ortofoto, maska vody, krajinná pokrývka
 tools/terrain/         skripty na prípravu mapových dát (Python)
 android/               Android projekt (Capacitor)
-src-tauri/             Windows aplikácia (Tauri)
+src-tauri/             Windows a Linux aplikácia (Tauri)
 .github/workflows/     automatické buildy APK a EXE
 assets-src/icon.svg    zdroj ikony aplikácie
 ```

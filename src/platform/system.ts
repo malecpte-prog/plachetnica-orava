@@ -1,7 +1,7 @@
 /*
  * Systémové veci podľa platformy: zákaz uspávania obrazovky počas hry a ukončenie aplikácie.
  * Android (Capacitor): MainActivity drží obrazovku zapnutú, ukončenie cez doplnok OravaApp (OravaAppPlugin.java).
- * Windows (Tauri): príkaz „ukoncit“ (src-tauri/src/lib.rs). Prehliadač: Screen Wake Lock API.
+ * Windows a Linux (Tauri): príkaz „ukoncit“ (src-tauri/src/lib.rs). Prehliadač: Screen Wake Lock API.
  */
 
 import { Capacitor, registerPlugin } from '@capacitor/core';
@@ -11,7 +11,7 @@ const OravaApp = registerPlugin<{ exit(): Promise<void> }>('OravaApp');
 type WakeLock = { release(): Promise<void>; released?: boolean };
 let lock: WakeLock | null = null;
 
-/** obrazovka sa počas hry neuspí (prehliadač a Windows; Android to rieši natívne) */
+/** obrazovka sa počas hry neuspí (prehliadač, Windows a Linux; Android to rieši natívne) */
 export async function keepAwake(): Promise<void> {
   const nav = navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<WakeLock> } };
   if (!nav.wakeLock || (lock && !lock.released)) return;
