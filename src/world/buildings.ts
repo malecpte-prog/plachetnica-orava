@@ -339,6 +339,22 @@ vec3 accent(float r){
     : r < 0.5 ? vec3(0.11, 0.23, 0.38) : r < 0.625 ? vec3(0.46, 0.1, 0.14) : r < 0.75 ? vec3(0.69, 0.51, 0.1)
     : r < 0.875 ? vec3(0.25, 0.16, 0.38) : vec3(0.08, 0.32, 0.3);
 }
+// reliéf (bump) – výškové funkcie v metroch; normála sa nakloní podľa ich sklonu (bez textúr)
+float tileH(float s, float t){
+  float rr = s / 0.33, f = fract(rr), tt = t / 0.24 + 0.5 * mod(floor(rr), 2.0);
+  float c = abs(fract(tt) - 0.5) * 2.0;
+  return 0.03 * (1.0 - f) * smoothstep(0.0, 0.1, f) + 0.014 * (1.0 - c * c);   // hrana radu + oblá škridla
+}
+float metalH(float t){ float x = (fract(t / 0.5) - 0.5) / 0.035; return 0.03 * exp(-x * x); }
+float wallH(float u, float y, float sd, float wood, float blk, float off, float S, float H){
+  if (wood > 0.5) return 0.055 * sqrt(max(sin(3.1416 * fract(y / 0.24)), 0.0));          // guľatina zrubu
+  float h = 0.007 * vn(vec2(u, y) * 2.3 + sd * 7.0) + 0.003 * vn(vec2(u, y) * 8.0);      // nerovná omietka
+  if (blk > 0.5) {                                                                        // škáry medzi panelmi
+    float jy = abs(fract((y - 0.3) / H + 0.5) - 0.5) * H, ju = abs(fract((u - off) / S + 0.5) - 0.5) * S;
+    h -= 0.02 * (1.0 - smoothstep(0.0, 0.04, min(jy, ju)));
+  }
+  return h;
+}
 void main(){
   if (vW.y < uClipY) discard;
   vec3 n = normalize(vN);
@@ -494,6 +510,16 @@ void main(){
       base = mix(base, base * 0.6, step(rc, dc) * step(dc, rc + 0.15));
     }
     glassK = gk;
+    // reliéf steny: omietka, guľatina zrubu, škáry panelov; v diaľke vypnutý (tam by iba blikal)
+    // smer u v priestore obrazovky (derivácie musia byť mimo podmienky)
+    vec3 T = normalize(vec3(-n.z, 0.0, n.x));
+    float su = dot(T, dFdx(vW)) * dFdx(u) + dot(T, dFdy(vW)) * dFdy(u);
+    if (near > 0.01) {
+      float e = 0.02;
+      float h0 = wallH(u, h, sd, wood, blk, off, S, H);
+      float gu = (wallH(u + e, h, sd, wood, blk, off, S, H) - h0) / e, gy = (wallH(u, h + e, sd, wood, blk, off, S, H) - h0) / e;
+      n = normalize(n - (gu * (su < 0.0 ? -1.0 : 1.0) * T + gy * vec3(0.0, 1.0, 0.0)) * near * (1.0 - win) * (1.0 - door));
+    }
   } else if (kind < 2.5) {
     // šikmá strecha: súradnice po spáde (s) a naprieč (t)
     float nxz = max(length(n.xz), 0.05);
@@ -511,6 +537,13 @@ void main(){
       float tone = mix(1.0, 0.86 + 0.28 * hh(vec2(row, floor(tt)) + seed * 31.0), d);
       base *= edge * tone * (0.8 + 0.3 * age);
       shin = 0.08;
+      // reliéf škridly: svetlo zachytáva hrany radov a oblé škridly (pri nízkom slnku výrazné)
+      if (d > 0.01) {
+        vec3 Ur = normalize(vec3(0.0, 1.0, 0.0) - n * n.y + vec3(0.0, 1e-4, 0.0)), Tr = vec3(-dd.y, 0.0, dd.x);
+        float e = 0.012, h0 = tileH(s, t);
+        float gs = (tileH(s + e, t) - h0) / e, gt = (tileH(s, t + e) - h0) / e;
+        n = normalize(n - (gs * Ur + gt * Tr) * d);
+      }
     } else {
       // plech: drážky každých 0,5 m po spáde, lesk
       float tt = t / 0.5;
@@ -518,6 +551,11 @@ void main(){
       float sm = 1.0 - smoothstep(0.0, 0.07, abs(fract(tt) - 0.5));
       base *= mix(1.0, 0.8 + 0.4 * sm, d) * (0.9 + 0.15 * age);
       shin = 0.5;
+      if (d > 0.01) {
+        vec3 Tr = vec3(-dd.y, 0.0, dd.x);
+        float e = 0.01;
+        n = normalize(n - (metalH(t + e) - metalH(t)) / e * Tr * d);
+      }
     }
   } else if (kind < 3.5) {
     // plochá strecha: lepenka / štrk, škvrny od vody
