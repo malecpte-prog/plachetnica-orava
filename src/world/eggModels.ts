@@ -246,11 +246,17 @@ export function buildRowboatHull() {
   return m.geometry();
 }
 /** veslo: čap v počiatku, rukoväť dovnútra (−x), list vonku (+x) */
-export function buildOar() {
+export function buildOar(hands = true) {
   const m = new SmoothBuilder();
   m.tube([[-0.75, 0, 0], [2.0, 0, 0]], [0.03, 0.025], 6, C.mast, true);
   m.box(2.25, 0, 0, 0.55, 0.02, 0.16, C.mast);
-  // ruky na rukoväti
-  m.tube([[-0.78, 0, 0], [-0.66, 0, 0]], 0.05, 6, C.skin, true);
+  // ruky na rukoväti (keď v člne nesedí postava veslára)
+  if (hands) m.tube([[-0.78, 0, 0], [-0.66, 0, 0]], 0.05, 6, C.skin, true);
+  return m.geometry();
+}
+/** sedačka veslára (lavička naprieč člnom): stred z, vrch vo výške y, šírka w */
+export function buildThwart(z: number, y: number, w: number) {
+  const m = new SmoothBuilder();
+  m.box(0, y - 0.025, z, w, 0.05, 0.24, C.deck);
   return m.geometry();
 }

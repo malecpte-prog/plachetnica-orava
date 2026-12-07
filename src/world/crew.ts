@@ -127,6 +127,32 @@ export function runaboutDriver(scene: THREE.Object3D, avatar: Avatar, seat?: { h
   };
 }
 
+/**
+ * veslica: veslár sedí na lavičke chrbtom k prove (pozerá ku korme), ruky na rukovätiach vesiel.
+ * hip = panva (súradnice lode), floor = výška podlahy; handles = rukoväte [ľavobok, pravobok] vo svete.
+ * Pri zábere (rukoväte pri hrudi) sa zakláňa, pri nasadení (rukoväte ďaleko) predkláňa.
+ */
+export function rowerCrew(scene: THREE.Object3D, avatar: Avatar, hipB: number[], floor: number): ((b: Boat, bp: V3, BR: M3, handles: [THREE.Vector3, THREE.Vector3]) => boolean) | null {
+  if (!peopleReady()) return null;
+  const p = new Person(avatar, true).pose('sit', 0.8);
+  scene.add(p.root);
+  return (b, bp, BR, handles) => {
+    p.root.visible = !b.hidden && nearCam(bp);
+    if (!p.root.visible) return false;
+    const c = sit(p, bp, BR, hipB, [0, 0, 1], 0.5, floor, 0.16);
+    // náklon trupu podľa vzdialenosti rukovätí od panvy (vodorovne v smere pohľadu)
+    const mid = handles[0].clone().add(handles[1]).multiplyScalar(0.5);
+    const d = mid.clone().sub(c.H).dot(c.fW);
+    const lean = Math.max(-0.35, Math.min(0.5, (d - 0.42) * 1.6));
+    p.turn('Spine', c.xW, lean, ['L Thigh', 'R Thigh']);
+    // pravá ruka (pri pohľade ku korme je vľavo v lodi) drží ľavobočné veslo, ľavá pravobočné
+    for (const [hd, t, k] of [['R', handles[0], -1], ['L', handles[1], 1]] as const) {
+      p.reach(`${hd} arm`, t, p.world(hd + ' UpperArm').addScaledVector(c.up, -0.4).addScaledVector(c.xW, 0.5 * k).addScaledVector(c.fW, -0.2));
+    }
+    return true;
+  };
+}
+
 /** MP Orava: kapitán stojí za kormidlom v kormidlovni, na výhliadkovej plavbe cestujúci na hornej palube */
 export function shipCrew(scene: THREE.Object3D): ((b: Boat, bp: V3, BR: M3) => void) | null {
   if (!peopleReady()) return null;
