@@ -22,7 +22,7 @@ varying vec3 vDir;
 uniform vec3 uL; uniform vec3 uSun; uniform vec3 uFog; uniform float uT;
 uniform vec3 uZen; uniform vec3 uSkyAmb; uniform float uCover; uniform float uDark;
 ${FOGC_GLSL}
-float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float h21(vec2 p){ vec3 p3 = fract(vec3(mod(p.xyx, 289.0)) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float noise(vec2 p){
   vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), u.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), u.x), u.y);
