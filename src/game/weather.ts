@@ -94,6 +94,7 @@ export function weatherUpdate(dt: number): void {
       say('Nový deň – ' + (WX.cur === 'fog' ? 'ráno je hmlisté.' : 'svitá.'), 3);
     }
   } else WX.hour = ts;
+  shared.uHour.value = WX.hour;
   // premenlivé počasie
   if (ws !== 'auto') { WX.cur = ws; WX.next = null; }
   else {

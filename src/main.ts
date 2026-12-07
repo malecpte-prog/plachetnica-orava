@@ -209,7 +209,8 @@ async function main() {
   }
 
   /** ladenie: vzdialenosť kamery (window.orava.dbg.dist) */
-  const dbg: { dist?: number; level?: (l: number) => void; sim?: (s: number) => void } = {};
+  /** ladenie: dbg.cam = { p: poloha kamery, t: bod, kam sa pozerá } – voľná kamera pre zábery */
+  const dbg: { dist?: number; level?: (l: number) => void; sim?: (s: number) => void; cam?: { p: V3; t: V3 } } = {};
   let frameDt = 0;
   // 3D modely súperov: stavajú sa pri prvej regate, mimo regaty sú skryté
   const rivalViews = new Map<Boat, { g: THREE.Group; v: BoatView }>();
@@ -255,6 +256,7 @@ async function main() {
       cam = p;
       Rc = lookR(p, tgt);
     }
+    if (dbg.cam) { cam = dbg.cam.p; Rc = lookR(cam, dbg.cam.t); }
     // kamera: rotácia Rc + poloha cam
     camera.matrix.set(Rc[0], Rc[1], Rc[2], cam[0], Rc[3], Rc[4], Rc[5], cam[1], Rc[6], Rc[7], Rc[8], cam[2], 0, 0, 0, 1);
     camera.matrixWorldNeedsUpdate = true;
