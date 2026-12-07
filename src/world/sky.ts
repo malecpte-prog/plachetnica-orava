@@ -42,7 +42,13 @@ void main(){
   vec3 fc = fogColor(uFog, uSun, dot(d, uL));
   vec3 col = mix(fc, zen + uSun * 0.06 * pow(mu, 6.0), pow(h, 0.45));
   col += uSun * 0.25 * pow(mu, 64.0);
-  col += uSun * 40.0 * smoothstep(0.99985, 0.99995, mu);
+  // pri obzore: žiara súmraku v smere slnka (teplý pás nízko nad obzorom, širší než okolie slnka)
+  float low = 1.0 - smoothstep(0.03, 0.35, uL.y);
+  vec2 dz = normalize(d.xz + 1e-4), lz = normalize(uL.xz + 1e-4);
+  float az = max(dot(dz, lz), 0.0);
+  col += uSun * low * (0.22 * pow(az, 4.0) + 0.03) * exp(-h * 7.0);
+  // kotúč: nízko pri obzore ho svetlo prechádza hrubou vrstvou vzduchu → slabší, oranžový (nie biely)
+  col += uSun * mix(40.0, 0.9, low) * smoothstep(0.99985, 0.99995, mu);
   // oblaky
   if (d.y > 0.0) {
     vec2 p = d.xz / (d.y + 0.06) * 1.4 + vec2(uT * 0.004, uT * 0.0015);

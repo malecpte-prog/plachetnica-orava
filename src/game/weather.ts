@@ -141,7 +141,7 @@ export function weatherUpdate(dt: number): void {
 
 const C = (r: number, g: number, b: number) => new THREE.Vector3(r, g, b);
 const DAY = { sun: C(3.1, 2.9, 2.6), amb: C(0.42, 0.55, 0.78), gnd: C(0.12, 0.13, 0.1), fog: C(0.52, 0.62, 0.78), zen: C(0.075, 0.22, 0.78) };
-const DUSK = { sun: C(2.6, 1.25, 0.45), amb: C(0.3, 0.3, 0.42), gnd: C(0.1, 0.08, 0.06), fog: C(0.62, 0.45, 0.38), zen: C(0.06, 0.1, 0.32) };
+const DUSK = { sun: C(2.6, 1.25, 0.45), amb: C(0.3, 0.3, 0.42), gnd: C(0.1, 0.08, 0.06), fog: C(0.7, 0.47, 0.32), zen: C(0.05, 0.11, 0.36) };
 const NIGHT = { sun: C(0.05, 0.06, 0.1), amb: C(0.05, 0.07, 0.13), gnd: C(0.02, 0.02, 0.02), fog: C(0.06, 0.08, 0.13), zen: C(0.01, 0.015, 0.05) };
 const GREY = C(0.55, 0.58, 0.62);
 const t3 = new THREE.Vector3();
@@ -158,7 +158,8 @@ function light(): void {
   SUN.set(Math.sin(az) * ce, Math.max(Math.sin(el), 0.03), -Math.cos(az) * ce).normalize();
   const se = Math.sin(el);
   // deň → súmrak → noc
-  const dusk = 1 - clamp((se - 0.02) / 0.3, 0, 1), night = clamp((0.02 - se) / 0.12, 0, 1);
+  // teplé svetlo pribúda už od ~35° nad obzorom (ráno a podvečer), naplno pri západe
+  const dusk = Math.pow(1 - clamp((se - 0.02) / 0.55, 0, 1), 1.6), night = clamp((0.02 - se) / 0.12, 0, 1);
   const m = WX.mix, st = m.storm, cl = m.cloud, fg = m.fog;
   const blend = (key: 'sun' | 'amb' | 'gnd' | 'fog' | 'zen', out: THREE.Vector3) => {
     mix3(out, DAY[key], DUSK[key], dusk);

@@ -30,7 +30,7 @@ Legenda: ✅ hotové · 🟡 čiastočné / základné · ❌ chýba
 | ACESFilmicToneMapping | ✅ hotové | expozícia 0.55, výstup sRGB, scéna sa počíta v HDR (HalfFloat) |
 | Vyhladzovanie hrán | ✅ hotové | PC: MSAA 4×. Mobil: zjednodušené FXAA. |
 | Hmla (náhrada FogExp2) | 🟡 základná | Vlastná exponenciálna hmla `applyFog` v `core/materials.ts`, hustotu mení počasie. Hmla je však **všade rovnako farebná** (smer k slnku sa nevyužíva) a nie je hustejšia v údoliach pri hladine. |
-| Obloha | ✅ hotové | Vlastný shader s oblakmi, zamračením a búrkou (`world/sky.ts`); mení sa počas dňa. |
+| Obloha | ✅ hotové | Vlastný shader s oblakmi, zamračením a búrkou (`world/sky.ts`); mení sa počas dňa. 0.1.50: žiara súmraku, oranžový kotúč pri obzore, postupné teplé svetlo ráno a podvečer. |
 | HDRI / PMREM (odrazy prostredia) | ❌ chýba | Lode odrážajú len dve farby (oblohu a zem) v `boatMaterials.ts`, nie skutočnú oblohu s oblakmi a slnkom. |
 | Bloom | ❌ chýba | Odlesk slnka na vode a na chróme nežiari. |
 | Tiene | 🟡 čiastočné | Tieň má iba hráčova loď (`render/shadow.ts`). Terén, stromy a budovy nevrhajú tiene. |
