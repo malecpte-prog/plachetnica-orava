@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FOG_GLSL, FOG_U, shared } from '../core/materials';
+import { AMB_GLSL, ENV_GLSL, FOG_GLSL, FOG_U, shared } from '../core/materials';
 import { cross, hash, hx, norm, sub } from '../core/math';
 import { groundH } from './data';
 import { DAM, DAM_PTS, faceD, type DamPt } from './damShape';
@@ -326,6 +326,8 @@ varying vec3 vC; varying vec3 vW; varying vec3 vN; varying vec4 vK;
 uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAmb; uniform vec3 uZen; uniform float uClipY;
 uniform vec4 uWindT; uniform vec4 uJet; uniform float uRoad;
 ${FOG_GLSL}
+${AMB_GLSL}
+${ENV_GLSL}
 ${NOISE_GLSL}
 ${DARK_GLSL}
 /** reliéf betónu [m]: dilatačné škáry po 15 m, pracovné škáry debnenia po 1,5 m (odsadenie), nerovnosti */
@@ -350,7 +352,7 @@ void main(){
   vec3 base = vC, emis = vec3(0.0);
   float shin = 0.0, F = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
   vec3 rd = reflect(-v, n);
-  vec3 sky = mix(uFog, uZen * 1.6 + uFog * 0.25, smoothstep(-0.05, 0.6, rd.y));
+  vec3 sky = envAt(rd, 0.0);
   float dk = darkness();
   float occl = 1.0;
   vec3 water = vec3(0.0); float wk = 0.0;
@@ -421,7 +423,7 @@ void main(){
     n = normalize(vec3((r1 - 0.5) * 0.12 + (r2 - 0.5) * 0.06, 1.0, (r2 - 0.5) * 0.12));
     F = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
     rd = reflect(-v, n);
-    sky = mix(uFog, uZen * 1.6 + uFog * 0.25, smoothstep(-0.05, 0.6, rd.y));
+    sky = envAt(rd, 0.0);
     float foam = 0.0;
     for (int i = 0; i < 2; i++) {
       vec2 c = i == 0 ? uJet.xy : uJet.zw;
@@ -443,7 +445,7 @@ void main(){
     shin = 0.0;
   }
   float dif = max(dot(n, uL), 0.0);
-  vec3 amb = mix(uGroundAmb, uSkyAmb, n.y * 0.5 + 0.5);
+  vec3 amb = ambient(n);
   vec3 col = base * (uSun * dif + amb * 0.9) * occl;
   if (shin > 0.0) col += uSun * pow(max(dot(rd, uL), 0.0), mix(12.0, 80.0, shin)) * shin * (0.2 + F) * dif * 1.5 + sky * F * shin * 0.5;
   col += water * wk;

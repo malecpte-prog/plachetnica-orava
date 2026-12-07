@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FOG_GLSL, FOG_U, shared } from '../core/materials';
+import { ENV_GLSL, FOG_GLSL, FOG_U, shared } from '../core/materials';
 import { G } from '../game/state';
 import { W } from '../game/waves';
 import { WATER_LAYER, type Pipeline } from '../render/pipeline';
@@ -49,7 +49,7 @@ void main(){
 const FS = COMMON + /* glsl */ `
 #include <packing>
 varying vec2 vX0; varying vec3 vW; varying float vH; varying float vF0;
-uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb;
+uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAmb; uniform vec3 uZen; uniform float uCover;
 uniform sampler2D uMask; uniform vec4 uMB; uniform vec2 uDamE[8];
 uniform sampler2D uRefl; uniform float uReflOn; uniform vec2 uRes;
 uniform sampler2D uSceneColor; uniform sampler2D uSceneDepth; uniform float uCamNear; uniform float uCamFar;
@@ -57,6 +57,7 @@ uniform sampler2D uDetail; uniform sampler2D uFoam; uniform vec2 uFoamC;
 uniform float uDbg; uniform float uT; uniform vec2 uWd; uniform float uWind;
 ${GUST_GLSL}
 ${FOG_GLSL}
+${ENV_GLSL}
 ${SHADOW_GLSL}
 
 const vec3 DEEP = vec3(0.0035, 0.022, 0.028);     // farba hlbokej vody (lineárne)
@@ -122,7 +123,7 @@ void main(){
     vec2 ruv = clamp(suv + ns * (0.08 / (1.0 + dist * 0.02)), vec2(0.001), vec2(0.999));
     refl = texture2D(uRefl, ruv).rgb;
   } else {
-    refl = mix(uFog, uSkyAmb * 0.8, clamp(r.y * 2.0, 0.0, 1.0));
+    refl = envAt(r, 0.04);   // bez odrazovej textúry (slabé zariadenia): spoločná obloha
   }
   if (uDbg == 5.0) { gl_FragColor = vec4(texture2D(uRefl, suv).rgb, 1.0);
   #include <tonemapping_fragment>
@@ -219,7 +220,7 @@ export function buildOcean(scene: THREE.Scene, fft: OceanFFT, foam: FoamMap, pip
 
   const u = {
     ...shadowU,
-    uL: shared.uL, uSun: shared.uSun, uSkyAmb: shared.uSkyAmb, ...FOG_U,
+    uL: shared.uL, uSun: shared.uSun, uSkyAmb: shared.uSkyAmb, uGroundAmb: shared.uGroundAmb, uZen: shared.uZen, uCover: shared.uCover, ...FOG_U,
     uDisp0: { value: fft.disp(0) }, uDisp1: { value: fft.disp(1) }, uDisp2: { value: fft.disp(2) },
     uDeriv0: { value: fft.deriv(0) }, uDeriv1: { value: fft.deriv(1) }, uDeriv2: { value: fft.deriv(2) },
     uLs: { value: new THREE.Vector3(...fft.cascades.map((c) => c.L)) },

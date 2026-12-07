@@ -12,8 +12,8 @@ import { champ, seriesName } from '../game/champ';
  */
 export type Mode = 'career' | 'free' | 'regatta' | 'champ';
 
-const QN: Record<string, string> = { sharp: 'Ostrosť', balanced: 'Vyvážená', smooth: 'Plynulosť' };
-const QI: Record<string, string> = { sharp: 'plné rozlíšenie, môže sa sekať', balanced: 'ostré, šetrí odraz a dohľad', smooth: 'pri sekaní zníži rozlíšenie' };
+const QN: Record<string, string> = { sharp: 'Ostrosť', balanced: 'Vyvážená', smooth: 'Plynulosť', low: 'Slabé zariadenie' };
+const QI: Record<string, string> = { sharp: 'plné rozlíšenie, môže sa sekať', balanced: 'ostré, šetrí odraz a dohľad', smooth: 'pri sekaní zníži rozlíšenie', low: 'nízke rozlíšenie, bez odrazov a žiary, redší les' };
 
 /** tlačidlo kvality obrazu (hlavné menu aj pauza) */
 export function qualityButton(): HTMLButtonElement {
@@ -24,7 +24,7 @@ export function qualityButton(): HTMLButtonElement {
   show();
   qb.addEventListener('click', (e) => {
     e.stopPropagation();
-    G.quality = G.quality === 'balanced' ? 'sharp' : G.quality === 'sharp' ? 'smooth' : 'balanced';
+    G.quality = G.quality === 'balanced' ? 'sharp' : G.quality === 'sharp' ? 'smooth' : G.quality === 'smooth' ? 'low' : 'balanced';
     try { localStorage.setItem('orava.quality', G.quality); } catch { /* bez úložiska */ }
     show();
   });

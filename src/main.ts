@@ -24,7 +24,7 @@ import { UI, layout } from './ui/layout';
 import { msgUpdate, say } from './ui/messages';
 import { mainMenuLoading, pickFirstMode } from './ui/mainMenu';
 import { buildBoatView, buildBuoys, type BoatView } from './world/boat';
-import { WL, depthAt, groundH, loadData, maskAt } from './world/data';
+import { LM, WL, depthAt, groundH, loadData, maskAt } from './world/data';
 import { buildLandmarks } from './world/landmarks';
 import { buildPiers } from './world/piers';
 import { Shore } from './world/shore';
@@ -40,6 +40,8 @@ import { Ground } from './world/ground';
 import { buildFoamMap } from './world/foamMap';
 import { eggSink, eggUpdate } from './game/egg';
 import { WX, weatherUpdate } from './game/weather';
+import { BENCH, benchStats, benchText, type BenchResult, type BenchSeg } from './game/bench';
+import { APP_VERSION } from './platform/update';
 import { buildRain } from './world/rain';
 import { CAR, careerLoad, careerTied, careerUpdate, job, radio, towLine } from './game/career';
 import { nav, setManual } from './game/nav';
@@ -210,7 +212,7 @@ async function main() {
 
   /** ladenie: vzdialenosť kamery (window.orava.dbg.dist) */
   /** ladenie: dbg.cam = { p: poloha kamery, t: bod, kam sa pozerá } – voľná kamera pre zábery */
-  const dbg: { dist?: number; level?: (l: number) => void; sim?: (s: number) => void; cam?: { p: V3; t: V3 } } = {};
+  const dbg: { dist?: number; level?: (l: number) => void; sim?: (s: number) => void; cam?: { p: V3; t: V3 }; bench?: () => void } = {};
   let frameDt = 0;
   // 3D modely súperov: stavajú sa pri prvej regate, mimo regaty sú skryté
   const rivalViews = new Map<Boat, { g: THREE.Group; v: BoatView }>();
@@ -280,7 +282,7 @@ async function main() {
     const big = B.type === 'orava' ? 2 : B.type === 'tp52' ? 1 : 0;
     shadow.setRadius([16, 27, 32][big]);
     shadow.render(renderer, scene, [bp[0], bp[1] + [4, 8, 6][big], bp[2]]);
-    pipe.reflect = G.reflect;
+    pipe.reflect = G.reflect && LEVELS[qLvl].refl > 0;
     const tl = towLine();
     tow.visible = !!tl;
     if (tl) {
@@ -318,9 +320,12 @@ async function main() {
     { pr: 1, refl: 0.4, qK: 0.7, split: 1.3 },
     { pr: 0.85, refl: 0.33, qK: 0.6, split: 1.15 },
     { pr: 0.7, refl: 0.28, qK: 0.5, split: 1.05 },
+    // slabý tablet: nízke rozlíšenie, bez odrazovej textúry (voda odráža len oblohu), bez žiary, redší les
+    { pr: 0.6, refl: 0, qK: 0.4, split: 1 },
   ];
   const prOf = (pr: number) => {
     if (G.quality === 'sharp') return Math.min(dpr, 2);
+    if (G.quality === 'low') return Math.min(dpr, pr);
     const p = Math.min(dpr, MOBILE ? Math.min(pr, 1.5) : pr);
     return G.quality === 'balanced' ? Math.max(p, Math.min(dpr, 1)) : p;
   };
@@ -330,29 +335,91 @@ async function main() {
     const L = BASE[l];
     G.qK = L.qK;
     ground.split = MOBILE ? Math.min(1.25, L.split) : L.split;
-    pipe.setQuality({ pixelRatio: prOf(L.pr), reflScale: L.refl, msaa: q.msaa, bloom: l <= 2 });
+    pipe.setQuality({ pixelRatio: prOf(L.pr), reflScale: Math.max(L.refl, 0.1), msaa: q.msaa, bloom: l <= 2 });
     resize();
   };
   const LEVELS = BASE;
-  setLevel(MOBILE && G.quality !== 'sharp' ? 1 : 0);
+  const startLvl = () => (G.quality === 'low' ? BASE.length - 1 : MOBILE && G.quality !== 'sharp' ? 1 : 0);
+  // najnižšiu úroveň (bez odrazov) zapne automatika len na mobile a pri „Plynulosť“; „Slabé zariadenie“ ňou začína
+  const maxAuto = () => LEVELS.length - (MOBILE || G.quality === 'smooth' || G.quality === 'low' ? 1 : 2);
+  setLevel(startLvl());
   dbg.level = (l: number) => setLevel(l);
   /** ladenie: preskoč čas simulácie (bez kreslenia) */
   dbg.sim = (s: number) => { for (let i = 0; i < s * 30; i++) update(1 / 30); };
+  // --- test výkonu (bench.ts): pevná trasa kamery, jasné poludnie, meranie času snímky ---
+  type Seg = { name: string; at: (t: number) => { p: V3; t: V3 } };
+  let bench: { segs: Seg[]; i: number; t: number; ft: number[]; out: BenchSeg[]; save: { set: typeof WX.set; cur: typeof WX.cur; timeSet: number; hour: number; cloud: number } } | null = null;
+  const SEG_T = 7, WARM = 1.5;
+  const waterNear = (x: number, z: number, r0: number): [number, number] => {
+    for (let r = r0; r < 2500; r += 40)
+      for (let k = 0; k < 48; k++) {
+        const a = (k / 48) * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+        if (maskAt(px, pz) > 0.9 && depthAt(px, pz) > 2) return [px, pz];
+      }
+    return [x, z];
+  };
+  BENCH.start = () => {
+    if (bench) return;
+    const [nx, nz] = LM.namTown, [ox, oz] = waterNear(nx, nz, 300);
+    const [cx, cz] = LM.church, [wx, wz] = waterNear(cx, cz, 450);
+    const y = WL + 3;
+    const segs: Seg[] = [
+      // otvorená voda: kamera sa otočí dookola (jazero, ostrov, brehy s lesom)
+      { name: 'Otvorená voda', at: (t) => { const a = t * Math.PI * 2; return { p: [wx, y, wz], t: [wx + Math.cos(a) * 100, y - 2, wz + Math.sin(a) * 100] }; } },
+      // Námestovo: pohľad z vody na mesto, pomalý posun pozdĺž brehu
+      { name: 'Námestovo', at: (t) => { const dx = nx - ox, dz = nz - oz, L = Math.hypot(dx, dz) || 1, s = (t - 0.5) * 160; return { p: [ox - (dz / L) * s, y + 4, oz + (dx / L) * s], t: [nx, groundH(nx, nz) + 15, nz] }; } },
+      // hrádza z jazera: priblíženie ku korune
+      { name: 'Hrádza', at: (t) => ({ p: [500 + t * 10, y + 2, 3700 + t * 50], t: [512, 600, 3805] }) },
+      // pod hrádzou: líce, priepady s vodou, elektráreň
+      { name: 'Pod hrádzou', at: (t) => ({ p: [470 + t * 80, 598, 3905], t: [520, 592, 3815] }) },
+    ];
+    bench = { segs, i: 0, t: 0, ft: [], out: [], save: { set: WX.set, cur: WX.cur, timeSet: WX.timeSet, hour: WX.hour, cloud: WX.mix.cloud } };
+    WX.set = 'clear'; WX.cur = 'clear'; WX.mix.cloud = 0; WX.mix.fog = 0; WX.mix.storm = 0; WX.timeSet = 12; WX.hour = 12;
+    BENCH.running = true;
+    say('Test výkonu beží (~' + segs.length * SEG_T + ' s)…', 3);
+  };
+  dbg.bench = () => BENCH.start?.();
+  const benchStep = (rdt: number) => {
+    const b = bench!;
+    b.t += Math.min(rdt, 2);   // skutočný čas (aj na pomalom zariadení trvá test ~30 s)
+    if (b.t > WARM && rdt < 2) b.ft.push(rdt * 1000);
+    if (b.t >= SEG_T) {
+      b.out.push(benchStats(b.segs[b.i].name, b.ft));
+      b.i++; b.t = 0; b.ft = [];
+    }
+    if (b.i >= b.segs.length) {
+      const s = b.save;
+      WX.set = s.set; WX.cur = s.cur; WX.timeSet = s.timeSet; WX.hour = s.hour; WX.mix.cloud = s.cloud;
+      dbg.cam = undefined;
+      const r: BenchResult = { ver: APP_VERSION, level: qLvl, w: renderer.domElement.width, h: renderer.domElement.height, segs: b.out, avg: b.out.reduce((a, q) => a + q.avg, 0) / b.out.length, date: new Date().toISOString() };
+      let prev: BenchResult | null = null;
+      try { prev = JSON.parse(localStorage.getItem('orava.bench') ?? 'null'); localStorage.setItem('orava.bench', JSON.stringify(r)); } catch { /* bez úložiska */ }
+      const txt = benchText(r, prev);
+      console.log(txt);
+      say(txt, 25, true);
+      (dbg as { lastBench?: BenchResult }).lastBench = r;
+      bench = null;
+      BENCH.running = false;
+      return;
+    }
+    dbg.cam = b.segs[b.i].at(b.t / SEG_T);
+  };
   renderer.setAnimationLoop((now: number) => {
     const rdt = (now - last) / 1000, dt = Math.min(0.05, rdt);
     last = now;
+    if (bench) { benchStep(rdt); pA = pN = 0; }
     // automatické zníženie kvality: priemer 2 s snímkov nad 21 ms (menej ako ~48 snímkov/s)
-    if (rdt < 0.25) {
+    if (rdt < 0.25 && !bench) {
       pA += rdt;
       pN++;
       if (pN >= 120) {
-        if (pA / pN > 0.021 && qLvl < LEVELS.length - 1 && G.st > 3) setLevel(qLvl + 1);
+        if (pA / pN > 0.021 && qLvl < maxAuto() && G.st > 3) setLevel(qLvl + 1);
         pA = 0;
         pN = 0;
       }
     }
     // zmena kvality v menu: začni znova od najvyššej úrovne
-    if (G.quality !== qMode) { qMode = G.quality; setLevel(MOBILE && qMode !== 'sharp' ? 1 : 0); pA = pN = 0; }
+    if (G.quality !== qMode) { qMode = G.quality; setLevel(startLvl()); pA = pN = 0; }
     const portrait = UI.H > UI.W * 1.05;
     if (portrait) {
       if (!wasP) { wasP = true; say('Otoč telefón na šírku', 0); }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FOG_GLSL, shared } from '../core/materials';
+import { AMB_GLSL, ENV_GLSL, FOG_GLSL, SHADE_GLSL, shared } from '../core/materials';
 import { SHADOW_GLSL, shadowU } from '../render/shadow';
 
 /*
@@ -22,41 +22,12 @@ void main(){
 
 export const LIGHT_GLSL = /* glsl */ `
 uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAmb; uniform float uClipY;
-uniform vec3 uZen; uniform float uCover;
+uniform vec3 uZen;
 ${FOG_GLSL}
-// odraz prostredia: obloha ako na oblohe (opar pri obzore podľa slnka, zenit, priemerne oblaky), pod obzorom tmavá zem
-// a hladina; drsný povrch dostane rozmazanú verziu (len svetlo oblohy a zeme)
-vec3 envAt(vec3 r, float rough){
-  float hz = 0.03 + rough * 0.35;
-  vec3 sky = mix(fogColor(uFog, uFogS, dot(r, uL)), uZen, pow(max(r.y, 0.0), 0.45));
-  sky = mix(sky, uSkyAmb * 1.7, 0.25 + 0.45 * uCover);
-  vec3 low = mix(uGroundAmb * 1.4, uFog * 0.55, exp(r.y * 6.0));
-  vec3 sharp = mix(low, sky, smoothstep(-hz, hz, r.y));
-  vec3 blur = mix(uGroundAmb * 1.4, uSkyAmb * 2.0, smoothstep(-0.25, 0.35, r.y));
-  return mix(sharp, blur, smoothstep(0.15, 0.7, rough));
-}
+${AMB_GLSL}
+${ENV_GLSL}
 ${SHADOW_GLSL}
-// osvetlenie: Lambert + GGX odlesk + odraz oblohy (Fresnel)
-vec3 shade(vec3 alb, float rough, float metal, vec3 n, vec3 v, float sh){
-  rough = clamp(rough, 0.05, 1.0);
-  float ndl = max(dot(n, uL), 0.0), ndv = max(dot(n, v), 0.001);
-  vec3 h = normalize(uL + v);
-  float nh = max(dot(n, h), 0.0), a = rough * rough, a2 = a * a;
-  float D = a2 / (3.14159 * pow(nh * nh * (a2 - 1.0) + 1.0, 2.0));
-  vec3 F0 = mix(vec3(0.04), alb, metal);
-  vec3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(h, v), 0.0), 5.0);
-  float k = (rough + 1.0) * (rough + 1.0) / 8.0;
-  float vis = 1.0 / ((ndl * (1.0 - k) + k) * (ndv * (1.0 - k) + k));
-  vec3 spec = min(D * vis * 0.25, 80.0) * F;
-  vec3 diff = alb * (1.0 - metal);
-  vec3 amb = mix(uGroundAmb, uSkyAmb, n.y * 0.5 + 0.5);
-  vec3 col = (diff + spec) * uSun * ndl * sh + diff * amb;
-  vec3 r = reflect(-v, n);
-  vec3 env = envAt(r, rough);
-  vec3 Fe = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - ndv, 5.0);
-  col += env * Fe * (1.0 - rough * 0.75) * (0.6 + 0.4 * sh);
-  return col;
-}`;
+${SHADE_GLSL}`;
 
 const BOAT_FS = /* glsl */ `
 varying vec3 vC; varying vec3 vW; varying vec3 vN; varying vec3 vP; varying vec3 vPbr;

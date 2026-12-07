@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FOG_GLSL, shared } from '../core/materials';
+import { AMB_GLSL, FOG_GLSL, shared } from '../core/materials';
 import { hash } from '../core/math';
 import { WL, groundH, maskAt } from './data';
 import { PIERS } from '../game/harbors';
@@ -182,6 +182,7 @@ uniform sampler2D map; uniform float uHasMap; uniform vec3 uTint; uniform float 
 uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAmb;
 varying vec2 vUv; varying vec3 vW; varying vec3 vN; varying float vRnd; varying float vH;
 ${FOG_GLSL}
+${AMB_GLSL}
 void main(){
   if (vW.y < uClipY) discard;
   vec4 t = uHasMap > 0.5 ? texture2D(map, vUv) : vec4(1.0);
@@ -196,7 +197,7 @@ void main(){
     col = alb * (uSun * uL.y * ndl * 0.85 * ao + mix(uGroundAmb, uSkyAmb, 0.4 + 0.6 * vH) * ao);
   } else {
     float ndl = max(dot(n, uL), 0.0);
-    col = alb * (uSun * ndl + mix(uGroundAmb, uSkyAmb, n.y * 0.5 + 0.5));
+    col = alb * (uSun * ndl + ambient(n));
     col *= 0.75 + 0.25 * smoothstep(${(WL - 0.1).toFixed(2)}, ${(WL + 0.3).toFixed(2)}, vW.y); // mokrá spodná časť
   }
   gl_FragColor = vec4(applyFog(col, vW), 1.0);
@@ -235,7 +236,7 @@ export class Shore {
 
   /** každý snímok: pri zmene dlaždíc okolo kamery sa poskladajú inštancie */
   update(cam: number[], qK: number): void {
-    const R = (this.mobile ? 120 : 210) * Math.max(0.6, qK);
+    const R = (this.mobile ? 120 : 210) * Math.max(0.45, qK);
     this.far.value = R;
     const i0 = Math.floor((cam[0] - R) / CH), i1 = Math.floor((cam[0] + R) / CH), j0 = Math.floor((cam[2] - R) / CH), j1 = Math.floor((cam[2] + R) / CH);
     // vysoko nad terénom (vysoký pohľad) sú drobnosti zbytočné

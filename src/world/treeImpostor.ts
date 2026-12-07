@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FOG_GLSL, FOG_U, shared } from '../core/materials';
+import { AMB_GLSL, FOG_GLSL, FOG_U, shared } from '../core/materials';
 import { GX0, GZ0, MS, MX, MZ } from './data';
 import { FOREST } from './treeForest';
 import colUrl from '../assets/models/trees/trees_col.webp?url';
@@ -78,6 +78,7 @@ uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAm
 varying vec2 vUv0; varying vec2 vUv1; varying float vF; varying vec3 vW; varying vec3 vTint; varying mat3 vRot;
 varying vec2 vAo;
 ${FOG_GLSL}
+${AMB_GLSL}
 void main(){
   if (vW.y < uClipY) discard;
   vec4 c0 = texture2D(uCol, vUv0), c1 = texture2D(uCol, vUv1);
@@ -94,7 +95,7 @@ void main(){
   // ihličie prepúšťa svetlo: protisvetlo jemne presvieti okraje
   vec3 vd = normalize(cameraPosition - vW);
   float tr = pow(max(dot(-vd, uL), 0.0), 4.0) * 0.35;
-  vec3 amb = mix(uGroundAmb, uSkyAmb, n.y * 0.5 + 0.5);
+  vec3 amb = ambient(n);
   // zatienenie: spodok koruny a vnútro (normála od slnka aj od oblohy) tmavšie; v hustom lese susedné stromy
   // zakrývajú oblohu aj slnko pri spodku korún, osamelý strom je presvetlený
   float y = vAo.x, fd = clamp(vAo.y, 0.0, 1.0);
@@ -119,7 +120,7 @@ export function impostorMaterial(dist: { value: THREE.Vector4 }): THREE.ShaderMa
     uniforms: {
       uCol: { value: tex![0] }, uNrm: { value: tex![1] },
       uScale: { value: VARIANTS.map((v) => v.scale / v.H) },
-      uL: shared.uL, uSun: shared.uSun, uSkyAmb: shared.uSkyAmb, uGroundAmb: shared.uGroundAmb, ...FOG_U, uClipY: shared.uClipY,
+      uL: shared.uL, uSun: shared.uSun, uSkyAmb: shared.uSkyAmb, uGroundAmb: shared.uGroundAmb, uCover: shared.uCover, ...FOG_U, uClipY: shared.uClipY,
       uD: dist, uWindT: shared.uWindT, uGust: shared.uGust,
       uForest: FOREST.tex, uMB: { value: new THREE.Vector4(GX0 - MS * 0.5, GZ0 - MS * 0.5, MX * MS, MZ * MS) },
     },

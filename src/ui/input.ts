@@ -20,6 +20,7 @@ import { acceptRadio, radio, CAR, KAPITAN, LIC_NAME, PRICE, canUse, cancelJob, c
 import { HARBORS, harborOf } from '../game/harbors';
 import { eggRestore } from '../game/egg';
 import { TIMES, WX, WXSET_NAME, setTime, setWx, type WxSet } from '../game/weather';
+import { BENCH } from '../game/bench';
 import { exitButton, hideMainMenu, qualityButton, showMainMenu } from './mainMenu';
 import { closeGuide, guideOpen, openGuide } from './guide';
 import { LAY_NAME, cycleLay, navOpt } from '../game/nav';
@@ -378,6 +379,7 @@ function devMenu(m: HTMLElement, brk: () => void) {
   const go = (msg: string) => { resumeGame(); say(msg, 4); };
   m.appendChild(mbtn('⛵ Na Santa Máriu', 'karaka pri severovýchodnom cípe (v tomto režime sa nepotopí)', () => { if (devBoard('santamaria')) go('Si na Santa Márii.\n' + (HELP.santamaria ?? '').split('\n').slice(1).join('\n')); }, 'quality'));
   m.appendChild(mbtn('🚣 Na veslicu', 'člnový čln Santa Maríe, objaví sa vedľa teba', () => { if (devBoard('veslica')) go('Si na veslici.\n' + (HELP.veslica ?? '').split('\n').slice(1).join('\n')); }, 'quality'));
+  m.appendChild(mbtn('⏱ Test výkonu', 'kamera prejde vodu, Námestovo a hrádzu (~30 s) a zmeria plynulosť', () => { resumeGame(); BENCH.start?.(); }, 'quality'));
   m.appendChild(mbtn('🗺 Ťuknutie do mapy: ' + (DEV.tp ? 'presun lode' : 'cieľ'), DEV.tp ? 'ťukni do veľkej mapy a loď sa tam presunie' : 'zapni a ťukni do veľkej mapy', () => { DEV.tp = !DEV.tp; renderMenu(); }, 'quality'));
   for (const [n, [x, z]] of devPlaces())
     m.appendChild(mbtn('→ ' + n, Math.round(x) + ', ' + Math.round(z), () => { if (teleport(B, x, z)) go('Presun: ' + n); else say('Tam nie je voda.', 2); }, 'quality'));

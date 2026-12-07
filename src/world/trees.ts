@@ -106,12 +106,12 @@ export class Trees {
   }
 
   update(cam: number[], qK: number): void {
-    const k = Math.max(0.6, qK);
+    const k = Math.max(0.6, qK), thin = qK < 0.5 ? 0.55 : 1;   // najnižšia kvalita: redší les
     this.dist.value.set(this.near * k, this.mid * k, this.far * k, 0);
     FOREST.near.value = this.near * k;
     for (const ch of this.chunks) {
       ch.d = Math.max(0, Math.hypot(ch.cx - cam[0], ch.cz - cam[2]) - CHUNK * 0.71);
-      ch.f = Math.min(1, this.dens(ch.d) * 1.06);
+      ch.f = Math.min(1, this.dens(ch.d) * 1.06) * thin;
     }
     this.apply(false);
   }

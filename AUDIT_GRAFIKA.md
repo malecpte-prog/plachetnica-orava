@@ -31,7 +31,9 @@ Legenda: ✅ hotové · 🟡 čiastočné / základné · ❌ chýba
 | Vyhladzovanie hrán | ✅ hotové | PC: MSAA 4×. Mobil: zjednodušené FXAA. |
 | Hmla (náhrada FogExp2) | 🟡 základná | Vlastná exponenciálna hmla `applyFog` v `core/materials.ts`, hustotu mení počasie. Hmla je však **všade rovnako farebná** (smer k slnku sa nevyužíva) a nie je hustejšia v údoliach pri hladine. |
 | Obloha | ✅ hotové | Vlastný shader s oblakmi, zamračením a búrkou (`world/sky.ts`); mení sa počas dňa. 0.1.50: žiara súmraku, oranžový kotúč pri obzore, postupné teplé svetlo ráno a podvečer. |
-| HDRI / PMREM (odrazy prostredia) | ❌ chýba | Lode odrážajú len dve farby (oblohu a zem) v `boatMaterials.ts`, nie skutočnú oblohu s oblakmi a slnkom. |
+| HDRI / PMREM (odrazy prostredia) | 🟡 | 0.1.60: spoločný odraz oblohy `envAt` (opar podľa slnka, zenit, zamračenie) pre lode, okná, plech, mokrý breh, vodu v koryte a vodu bez odrazovej textúry. Bez oblakov a slnka v odraze (nie PMREM). |
+| Jednotné svetlo | ✅ | 0.1.60: všetky materiály používajú `ambient(n)` / `envAt` / `shade` z `core/materials.ts` – rovnaké svetlo oblohy (smerové, s odrazom od zeme), mení sa s časom a počasím. |
+| Meranie výkonu | ✅ | 0.1.60: Test výkonu vo vývojárskom menu (pevná trasa, ms na snímku, porovnanie s minulým meraním); úroveň kvality pre slabý tablet. |
 | Bloom | ❌ chýba | Odlesk slnka na vode a na chróme nežiari. |
 | Tiene | 🟡 čiastočné | Tieň má iba hráčova loď (`render/shadow.ts`). Terén, stromy a budovy nevrhajú tiene. |
 
