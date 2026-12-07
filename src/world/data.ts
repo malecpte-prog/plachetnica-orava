@@ -2,6 +2,7 @@ import meta from '../assets/terrain/orava.json';
 import heightUrl from '../assets/terrain/height.png';
 import maskUrl from '../assets/terrain/mask.png';
 import dmrUrl from '../assets/terrain/dmr5.bin?url';
+import { DAM, DAM_PTS, damLocal, faceY } from './damShape';
 
 /*
  * Mapové dáta Oravskej priehrady.
@@ -42,6 +43,24 @@ async function loadDmr(): Promise<void> {
     for (let i = 1; i < HNX; i++) a[o + i] = (a[o + i] + a[o + i - 1]) & 0xffff;
   }
   HQ = a;
+  carveDam();
+}
+
+/** DMR pod vzdušným lícom hrádze obsahuje časti objektov (priepady, rozvodňa) – terén znížiť pod model (dam.ts) */
+function carveDam(): void {
+  const i0 = Math.floor((340 - GX0) / HS), i1 = Math.ceil((640 - GX0) / HS), j0 = Math.floor((3755 - GZ0) / HS), j1 = Math.ceil((3840 - GZ0) / HS);
+  const xa = DAM_PTS[0].x + 12, xb = DAM.faceEnd;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const x = GX0 + i * HS, z = GZ0 + j * HS;
+    if (x < xa || x > xb) continue;
+    const L = damLocal(x, z);
+    if (!L || L.n < L.p.nL - 1) continue;
+    let lim = L.n < L.p.nD ? 595 : faceY(L.n - L.p.nD) - 1.2;
+    if (x > DAM.plat[0] - 2 && x < DAM.plat[1] + 2 && z < DAM.platZ + 1) lim = Math.min(lim, DAM.platY - 1);
+    if (lim < DAM.toe - 0.5) continue;
+    const k = j * HNX + i, h = hq(HQ[k]);
+    if (h > lim) HQ[k] = Math.round((lim - HB) * HK);
+  }
 }
 
 /** zemepisné súradnice → [x, z] v metroch */
@@ -112,7 +131,6 @@ export const LM = {
 };
 /** priehradný múr: koruna 605 m n. m., dĺžka 291,5 m. Poloha podľa DMR 5.0 (v ňom samotný múr chýba,
  *  vidno len koniec hladiny pri z ≈ 3786 a terén pod hrádzou ≈ 581 m). */
-export const DAM = { x0: 362, x1: 652, z: 3786, crest: 605, toe: 580 };
 export const PLACES: [string, [number, number]][] = [
   ['Námestovo', LM.namTown],
   ['Slanický ostrov', LM.church],

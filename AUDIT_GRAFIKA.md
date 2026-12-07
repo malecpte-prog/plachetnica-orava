@@ -55,6 +55,7 @@ Legenda: ✅ hotové · 🟡 čiastočné / základné · ❌ chýba
 | Cesty, pobrežie | 🟡 / ✅ | Cesty sú len na ortofote. Pobrežie (0.1.46): štrk / okruhliaky / bahno podľa sklonu a šumu, mokrý pás s odleskom, zaliatie vlnkami, plynulý prechod voda–breh. |
 | Stromy | ✅ / 🟡 | `InstancedMesh` ✅, 385 tisíc skutočných polôh, 3 druhy, LOD v shaderi. 0.1.49: pohyb vo vetre podľa nárazov, tiene na zemi podľa slnka, zatienenie korún. |
 | Budovy | ✅ / 🟡 | Skutočné pôdorysy a výšky, farba strechy z ortofota. 0.1.56: farebné omietky, drevenice, paneláky s balkónmi a farebnými panelmi, okná s rámom/parapetom/žalúziami, dvere, komíny, škridla/plech; svetlá v oknách po jednom podľa tmy a hodiny. 0.1.57: kostoly s oknami s oblúkom, hodinami a zvonicou (v noci nasvietené), realistické albedo omietok (~0,5), hustejší opar pri oblačnosti. Chýbajú textúry (tehla, kameň) a vnútro okien. |
+| Hrádza | ✅ | 0.1.58: model podľa fotiek a ortofota – konkávne líce so šmuhami, cesta, zábradlie, lampy (postupne sa rozsvecujú, svetlo na ceste), priepady s tečúcou vodou a prúdom do vývaru, hmla, elektráreň, rozvodňa, žeriav, koryto pod hrádzou. |
 | Móla, lode, most | 🟡 PBR bez textúr | Vlastný PBR shader (drsnosť a kov z farieb vrcholov). Chýbajú textúry (drevo mól, betón) a odrazy prostredia. |
 
 ### 5. Výkon a nastavenia pre PC vs. Android
