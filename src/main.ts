@@ -1,7 +1,7 @@
 import { DEV, devBoard, devPlaces, teleport } from './game/dev';
 import * as THREE from 'three';
 import { LIGHT, shared } from './core/materials';
-import { add, clamp, lerp, lookR, mv3, wrapA, rot3, type M3, type V3 } from './core/math';
+import { add, clamp, lookR, mv3, wrapA, rot3, type M3, type V3 } from './core/math';
 import { fleetCollide, idlePhysics, physics, setOnTied, polarSpeed } from './game/physics';
 import { tour, tourTied, tourUpdate } from './game/tour';
 import { moorNow } from './game/harbors';
@@ -130,7 +130,7 @@ async function main() {
   const camera = new THREE.PerspectiveCamera(60, 1, 0.4, 32000);
   camera.matrixAutoUpdate = false;
   const VP = new THREE.Matrix4();
-  let cam: V3 = [0, 0, 0], camS: V3 | null = null;
+  let cam: V3 = [0, 0, 0], camS: { x: number; z: number; y: number; h: number } | null = null;
 
   const project = (p: number[]): [number, number] | null => {
     const e = VP.elements, [x, y, z] = p;
@@ -238,12 +238,17 @@ async function main() {
       cam = add(bp, mv3(BR, B.def.eye));
       Rc = rot3(-B.hdg + G.camYaw, -0.05 + (B.pitch + B.trim) * 0.8, -(B.heel + B.rollW) * 0.8);
     } else {
-      const dist = dbg.dist ?? (G.camMode === 2 ? 70 : B.def.camDist) * G.camZoom[G.camMode], pt = G.camPitch, ya = B.hdg + G.camYaw;
-      const tgt = add(bp, [0, G.camMode === 2 ? 0 : B.def.camDist * 0.13, 0]);
-      let p: V3 = [tgt[0] - Math.sin(ya) * Math.cos(pt) * dist, tgt[1] + Math.sin(pt) * dist, tgt[2] + Math.cos(ya) * Math.cos(pt) * dist];
-      if (!camS || Math.hypot(camS[0] - p[0], camS[2] - p[2]) > 300) camS = p; // po presune lode kamera skočí
-      else camS = [lerp(camS[0], p[0], 0.12), lerp(camS[1], p[1], 0.12), lerp(camS[2], p[2], 0.12)];
-      p = camS;
+      // kamera za loďou: vodorovne ide presne s loďou (bez oneskorenia, ktoré pri rýchlej jazde trhalo obraz),
+      // výška a smer sa vyhladzujú – krajina stojí, loď sa v zábere mierne hojdá a stáča
+      const dist = dbg.dist ?? (G.camMode === 2 ? 70 : B.def.camDist) * G.camZoom[G.camMode], pt = G.camPitch;
+      const kd = (tau: number) => 1 - Math.exp(-frameDt / tau);
+      if (!camS || Math.hypot(camS.x - bp[0], camS.z - bp[2]) > 300) camS = { x: bp[0], z: bp[2], y: bp[1], h: B.hdg }; // po presune lode kamera skočí
+      camS.x = bp[0]; camS.z = bp[2];
+      camS.y += (bp[1] - camS.y) * kd(1.5);
+      camS.h += wrapA(B.hdg - camS.h) * kd(0.45);
+      const ya = camS.h + G.camYaw;
+      const tgt: V3 = [bp[0], camS.y + (G.camMode === 2 ? 0 : B.def.camDist * 0.13), bp[2]];
+      const p: V3 = [tgt[0] - Math.sin(ya) * Math.cos(pt) * dist, tgt[1] + Math.sin(pt) * dist, tgt[2] + Math.cos(ya) * Math.cos(pt) * dist];
       p[1] = Math.max(p[1], WL + 1.2, groundH(p[0], p[2]) + 2);
       cam = p;
       Rc = lookR(p, tgt);
@@ -294,7 +299,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH, polarSpeed, people: peopleDbg, choose: chooseBoat, dev: { DEV, teleport, devBoard, devPlaces } };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH, polarSpeed, people: peopleDbg, choose: chooseBoat, dev: { DEV, teleport, devBoard, devPlaces }, scene };
 
   openSetup(first);
   let last = performance.now(), pA = 0, pN = 0, wasP = false;
