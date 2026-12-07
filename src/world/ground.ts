@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { FOG_GLSL, shared } from '../core/materials';
 import { GX0, GZ0, HNX, HNZ, HQ, HS, MS, MX, MZ, WL, maskImage } from './data';
 import orthoUrl from '../assets/terrain/orto.webp';
+import grassUrl from '../assets/terrain/detail_grass.webp';
+import floorUrl from '../assets/terrain/floor_needles.webp';
+import { FOREST } from './trees';
 
 /*
  * Terén z DMR 5.0 (5 m mriežka) potiahnutý ortofotom ZBGIS.
@@ -50,6 +53,7 @@ uniform vec4 uOB;      // x0, z0, šírka, výška celého územia
 uniform vec4 uDB;      // podrobná dlaždica: x0, z0, veľkosť, zapnutá
 uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAmb; uniform float uClipY;
 uniform float uWL; uniform float uDF;
+uniform sampler2D uForest; uniform float uFNear; uniform sampler2D uGrass; uniform sampler2D uFloor;
 varying vec3 vW;
 ${FOG_GLSL}
 float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -67,10 +71,30 @@ void main(){
     vec3 dc = texture2D(uDet, du).rgb;
     col = mix(dc, col, smoothstep(uDF * 0.6, uDF, dist));
   }
-  // zblízka je 1 m ortofoto rozmazané – jemná zrnitosť (tráva, kamene) v mierke pod 1 m
-  if (dist < 300.0) {
-    float g = vnoise(vW.xz * 2.3) * 0.5 + vnoise(vW.xz * 0.9 + 17.0) * 0.35 + vnoise(vW.xz * 6.0) * 0.15;
-    col *= 1.0 + (g - 0.5) * 0.28 * (1.0 - dist / 300.0);
+  // zblízka je 1 m ortofoto rozmazané – textúra trávy (jas, farbu necháva ortofotu), dve mierky proti opakovaniu
+  if (dist < 450.0) {
+    float fade = 1.0 - smoothstep(180.0, 450.0, dist);
+    float gd = texture2D(uGrass, vW.xz / 3.1).r * texture2D(uGrass, vW.xz / 13.7 + 0.37).r * 4.0;
+    col *= mix(1.0, gd, 0.5 * fade);
+  }
+  // lesná pôda: kde sa kreslia všetky stromy, ortofoto by pod nimi ukazovalo koruny zhora →
+  // ihličie a lístie v tieni korún (ďalej, kde sa les riedi, ostáva ortofoto – dopĺňa riedke stromy)
+  float fo = texture2D(uForest, (vW.xz - uMB.xy) / uMB.zw).r * (1.0 - smoothstep(uFNear * 0.5, uFNear * 0.85, dist));
+  if (fo > 0.01) {
+    float v = texture2D(uGrass, vW.xz / 23.0 + 0.71).r * 2.0;
+    // dve mierky (druhá pootočená) proti viditeľnému opakovaniu dlaždice
+    vec2 q = vec2(vW.x * 0.8 - vW.z * 0.6, vW.x * 0.6 + vW.z * 0.8);
+    vec3 fl = mix(texture2D(uFloor, vW.xz / 2.6).rgb, texture2D(uFloor, q / 6.1 + 0.29).rgb, 0.5) * mix(0.75, 1.25, v * 0.5);
+    vec3 fc = mix(fl * 0.4, col * 0.55, 0.3);
+    col = mix(col, fc, fo);
+  }
+  // breh: vlhký pás nad hladinou (tmavší, menej sýty) a kamienky pri vode
+  float wet = smoothstep(uWL + 1.4, uWL + 0.15, vW.y) * smoothstep(uWL - 1.0, uWL + 0.05, vW.y);
+  if (wet > 0.0) {
+    float lum = dot(col, vec3(0.3, 0.59, 0.11));
+    float st = vnoise(vW.xz * 3.7) * 0.6 + vnoise(vW.xz * 11.0) * 0.4;
+    vec3 wc = mix(vec3(lum), col, 0.55) * (0.62 + 0.3 * st);
+    col = mix(col, wc, wet * (1.0 - smoothstep(300.0, 800.0, dist) * 0.5));
   }
   // dno pod hladinou: ortofoto tam ukazuje vodu, nahradíme ho bahnom/kamienkami
   float wm = texture2D(uMask, (vW.xz - uMB.xy) / uMB.zw).r;
@@ -87,6 +111,15 @@ void main(){
   lit = applyFog(lit, dist, normalize(vW - cameraPosition));
   gl_FragColor = vec4(lit, 1.0);
 }`;
+
+/** opakovaná textúra detailu (tráva / lesná pôda) */
+function rep(url: string, srgb: boolean): THREE.Texture {
+  const t = new THREE.TextureLoader().load(url);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
 
 let maskTex: THREE.Texture | null = null;
 /** maska vody ako textúra (spoločná pre terén a vodu) */
@@ -210,6 +243,7 @@ export class Ground {
         uOB: { value: new THREE.Vector4(GX0, GZ0, W, Hh) },
         uDB: { value: new THREE.Vector4(0, 0, 1, 0) },
         uStep: { value: 40 },
+        uForest: FOREST.tex, uFNear: FOREST.near, uGrass: { value: rep(grassUrl, false) }, uFloor: { value: rep(floorUrl, true) },
       },
     });
     // --- spoločná mriežka (jednotkový štvorec) so sukňou ---
