@@ -4,6 +4,7 @@ import { GX0, GZ0, HNX, HNZ, HQ, HS, MS, MX, MZ, WL, maskImage } from './data';
 import orthoUrl from '../assets/terrain/orto.webp';
 import grassUrl from '../assets/terrain/detail_grass.webp';
 import floorUrl from '../assets/terrain/floor_needles.webp';
+import shoreUrl from '../assets/terrain/shore_detail.webp';
 import { FOREST } from './trees';
 
 /*
@@ -54,7 +55,12 @@ uniform vec4 uDB;      // podrobná dlaždica: x0, z0, veľkosť, zapnutá
 uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAmb; uniform float uClipY;
 uniform float uWL; uniform float uDF;
 uniform sampler2D uForest; uniform float uFNear; uniform sampler2D uGrass; uniform sampler2D uFloor;
+uniform sampler2D uShore; uniform sampler2D uNearW; uniform float uShoreD; uniform vec4 uWindT;
 varying vec3 vW;
+// breh (lineárne farby materiálov; detail z shore_detail.webp: R štrk, G okruhliaky, B bahno)
+const vec3 SH_GRAVEL = vec3(0.125, 0.112, 0.094);
+const vec3 SH_PEBBLE = vec3(0.118, 0.098, 0.074);
+const vec3 SH_MUD = vec3(0.058, 0.048, 0.036);
 ${FOG_GLSL}
 float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p){
@@ -88,26 +94,59 @@ void main(){
     vec3 fc = mix(fl * 0.4, col * 0.55, 0.3);
     col = mix(col, fc, fo);
   }
-  // breh: vlhký pás nad hladinou (tmavší, menej sýty) a kamienky pri vode
-  float wet = smoothstep(uWL + 1.4, uWL + 0.15, vW.y) * smoothstep(uWL - 1.0, uWL + 0.05, vW.y);
-  if (wet > 0.0) {
-    float lum = dot(col, vec3(0.3, 0.59, 0.11));
-    float st = vnoise(vW.xz * 3.7) * 0.6 + vnoise(vW.xz * 11.0) * 0.4;
-    vec3 wc = mix(vec3(lum), col, 0.55) * (0.62 + 0.3 * st);
-    col = mix(col, wc, wet * (1.0 - smoothstep(300.0, 800.0, dist) * 0.5));
-  }
-  // dno pod hladinou: ortofoto tam ukazuje vodu, nahradíme ho bahnom/kamienkami
-  float wm = texture2D(uMask, (vW.xz - uMB.xy) / uMB.zw).r;
-  float uw = smoothstep(uWL + 0.4, uWL - 2.5, vW.y) * smoothstep(0.15, 0.6, wm);
-  col = mix(col, vec3(0.16, 0.135, 0.095), uw);
   vec2 nn = texture2D(uNrm, uv).rg * 2.0 - 1.0;
   vec3 n = normalize(vec3(nn.x, sqrt(max(0.0, 1.0 - dot(nn, nn))), nn.y));
-  // ortofoto už obsahuje svetlo a tiene z dňa snímkovania, reliéf preto tieňujeme len jemne
   float d = max(dot(n, uL), 0.0);
+  // --- breh: pásmo štrku a okruhliakov 0 až ~2 m nad hladinou (len pri jazere), tmavý mokrý pás pri vode,
+  //     pod hladinou bahno s kamienkami; hranice rozbíja šum, aby nekopírovali 5 m mriežku terénu ---
+  vec2 mUV = (vW.xz - uMB.xy) / uMB.zw;
+  float wm = texture2D(uMask, mUV).r;
+  float hA = vW.y - uWL, wetness = 0.0;
+  if (hA < 2.4) {
+    float nearW = smoothstep(0.02, 0.18, texture2D(uNearW, mUV).r);
+    float n1 = vnoise(vW.xz * 0.19), n2 = vnoise(vW.xz * 0.83 + 3.1), n3 = vnoise(vW.xz * 3.1 + 7.7);
+    float top = 0.75 + 1.1 * n1 + 0.3 * n2;                       // horná hranica pásma 0,75–2,1 m
+    float sh = nearW * smoothstep(top, top - 0.5 - 0.3 * n3, hA);
+    float steep = 1.0 - smoothstep(0.8, 0.97, n.y);
+    float peb = smoothstep(0.42, 0.68, n2 * 0.65 + n3 * 0.35 + steep * 0.35);
+    // príboj: tenký pás, ktorý vlny pravidelne zmáčajú (posúva sa s časom)
+    float swash = 0.07 + 0.06 * sin(uWindT.w * 0.8 + n1 * 9.0 + n2 * 3.0);
+    float wet = max(smoothstep(0.42 + 0.25 * n2, 0.04, hA), smoothstep(swash + 0.03, swash - 0.02, hA));
+    vec3 dryC, wetC;
+    if (dist < uShoreD) {
+      vec3 t1 = texture2D(uShore, vW.xz / 1.6).rgb;
+      vec3 t2 = texture2D(uShore, vec2(vW.x * 0.8 - vW.z * 0.6, vW.x * 0.6 + vW.z * 0.8) / 4.7 + 0.37).rgb;
+      vec3 t = mix(vec3(1.0), (t1 * 0.65 + t2 * 0.35) * 2.0, 1.0 - smoothstep(uShoreD * 0.55, uShoreD, dist));
+      dryC = mix(SH_GRAVEL * t.r, SH_PEBBLE * t.g, peb);
+      wetC = mix(SH_MUD * t.b, SH_PEBBLE * t.g * 0.5, peb * 0.6);
+    } else {
+      dryC = mix(SH_GRAVEL, SH_PEBBLE, peb);
+      wetC = SH_MUD;
+    }
+    vec3 sc = mix(dryC, wetC, wet) * (0.78 + 0.44 * n1) * (0.9 + 0.2 * n3);
+    // trochu farby ortofota (tráva, tiene) ostane v hornej časti pásma
+    sc = mix(sc, sc * (col / max(dot(col, vec3(0.33)), 0.02)) * 0.33 + sc * 0.67, 0.25 * (1.0 - wet));
+    col = mix(col, sc, sh);
+    wetness = sh * wet;
+    // pod hladinou: bahno s kamienkami (ortofoto tam ukazuje vodu)
+    float uw = smoothstep(uWL + 0.3, uWL - 1.5, vW.y) * smoothstep(0.15, 0.6, wm);
+    col = mix(col, wetC * mix(0.8, 1.0, n2), uw);
+  } else {
+    float uw = smoothstep(uWL + 0.4, uWL - 2.5, vW.y) * smoothstep(0.15, 0.6, wm);
+    col = mix(col, SH_MUD, uw);
+  }
+  // ortofoto už obsahuje svetlo a tiene z dňa snímkovania, reliéf preto tieňujeme len jemne
   float flat_ = uL.y;
   float rel = mix(1.0, (d * 0.85 + 0.15) / (flat_ * 0.85 + 0.15), 0.65);
   vec3 amb = mix(uGroundAmb, uSkyAmb, n.y * 0.5 + 0.5);
   vec3 lit = col * (uSun * flat_ * rel + amb * 0.9);
+  // mokrý breh sa leskne: odlesk slnka na mokrých kamienkoch a tenkej vrstve vody
+  if (wetness > 0.01) {
+    vec3 V = normalize(cameraPosition - vW), nw = normalize(n + vec3(vnoise(vW.xz * 7.0) - 0.5, 0.0, vnoise(vW.xz * 7.0 + 5.0) - 0.5) * 0.25);
+    float fr = 0.04 + 0.96 * pow(1.0 - max(dot(nw, V), 0.0), 5.0);
+    float sp = pow(max(dot(nw, normalize(uL + V)), 0.0), 90.0) * 1.4 * step(0.0, uL.y);
+    lit = lit * (1.0 - 0.15 * wetness) + (uSun * sp + uSkyAmb * fr * 0.45) * wetness;
+  }
   lit = applyFog(lit, vW);
   gl_FragColor = vec4(lit, 1.0);
 }`;
@@ -132,6 +171,46 @@ export function maskTexture(): THREE.Texture {
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return (maskTex = t);
+}
+
+/** blízkosť vody pre breh: maska vody rozmazaná o ~40 m (na súši > 0 len pri jazere) */
+function nearWaterTexture(): THREE.Texture {
+  const W = maskImage.width, H = maskImage.height, cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const cx = cv.getContext('2d', { willReadFrequently: true })!;
+  cx.drawImage(maskImage, 0, 0);
+  const src = cx.getImageData(0, 0, W, H).data;
+  let a = new Float32Array(W * H), b = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) a[i] = src[i * 4] / 255;
+  // 2× posuvný priemer (riadky a stĺpce) s polomerom 4 bunky ≈ gaussovské rozmazanie
+  const R = 4;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let y = 0; y < H; y++) {
+      let acc = 0;
+      for (let x = -R; x <= R; x++) acc += a[y * W + Math.min(W - 1, Math.max(0, x))];
+      for (let x = 0; x < W; x++) {
+        b[y * W + x] = acc / (2 * R + 1);
+        acc += a[y * W + Math.min(W - 1, x + R + 1)] - a[y * W + Math.max(0, x - R)];
+      }
+    }
+    for (let x = 0; x < W; x++) {
+      let acc = 0;
+      for (let y = -R; y <= R; y++) acc += b[Math.min(H - 1, Math.max(0, y)) * W + x];
+      for (let y = 0; y < H; y++) {
+        a[y * W + x] = acc / (2 * R + 1);
+        acc += b[Math.min(H - 1, y + R + 1) * W + x] - b[Math.max(0, y - R) * W + x];
+      }
+    }
+  }
+  const out = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) out[i] = Math.min(255, Math.round(a[i] * 255));
+  const t = new THREE.DataTexture(out, W, H, THREE.RedFormat, THREE.UnsignedByteType);
+  t.flipY = false;
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = false;
+  t.unpackAlignment = 1;
+  t.needsUpdate = true;
+  return t;
 }
 
 /** mriežka n×n buniek jednotkového štvorca + sukňa po obvode */
@@ -244,6 +323,7 @@ export class Ground {
         uDB: { value: new THREE.Vector4(0, 0, 1, 0) },
         uStep: { value: 40 },
         uForest: FOREST.tex, uFNear: FOREST.near, uGrass: { value: rep(grassUrl, false) }, uFloor: { value: rep(floorUrl, true) },
+        uShore: { value: rep(shoreUrl, false) }, uNearW: { value: nearWaterTexture() }, uShoreD: { value: mobile ? 200 : 320 }, uWindT: shared.uWindT,
       },
     });
     // --- spoločná mriežka (jednotkový štvorec) so sukňou ---

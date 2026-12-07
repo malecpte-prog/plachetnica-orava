@@ -338,7 +338,7 @@ a volante a nohy pod popruhom dolaďuje hra podľa toho, čo loď práve robí �
 vysedávaní skutočne vykláňa a ruka drží predĺženie páky.</p>
 <p>Stromy zblízka sú snímky skutočných 3D stromov z knižnice <b>Poly Haven</b> (CC0) – jedle, borovice a listnáč
 „odfotené“ z ôsmich strán; hra podľa uhla pohľadu ukáže tú správnu a nasvieti ju podľa slnka. Rovnaké stromy sú
-blízko aj ďaleko, v diaľke sa les len plynulo riedi. Lesná pôda a tráva zblízka sú textúry z Poly Haven (CC0).</p>
+blízko aj ďaleko, v diaľke sa les len plynulo riedi. Lesná pôda, tráva zblízka a štrk, okruhliaky a bahno na brehu sú textúry z Poly Haven (CC0).</p>
 <p>Pocket Cruiser, J70, TP52 a Santa María sú upravené 3D modely zo Sketchfabu (licencia CC-BY 4.0):
 „Pocket Cruiser Sailboat“ – <b>parsonsben</b>, „Velero J70“ – <b>elidiaz_4</b>, „Sailboat 1“ – <b>masterjack20</b>,
 „St Maria“ – <b>gogiart</b>, motorový čln „Boat power“ – <b>Leaf_dev</b> (zväčšený na 6,5 m podľa proporcií modelu). Veslica je fotogrametrický model tradičného

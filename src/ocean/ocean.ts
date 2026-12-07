@@ -161,14 +161,18 @@ void main(){
   float shoreBand = (1.0 - smoothstep(0.0, 0.9, thick)) * nearShore;
   float lap = 0.6 + 0.4 * sin(uT * 1.3 - thick * 6.0 + fp * 3.0);
   float shore = clamp((shoreBand * lap * 1.2 - (1.0 - fp)) * 2.5, 0.0, 1.0) * (thick < 9000.0 ? 1.0 : 0.0);
+  // pena pri brehu v škvrnách (nie súvislá biela čiara)
+  shore *= smoothstep(0.3, 0.7, texture2D(uDetail, x0 / 17.0 + vec2(0.31, 0.17) + flow * 0.3).b);
   float foam = clamp(max(max(whitecap, wake), shore), 0.0, 1.0);
   vec3 foamCol = vec3(0.82) * (uSun * (max(dot(n, uL), 0.0) * 0.8 + 0.15) * (0.3 + 0.7 * shd) + uSkyAmb * 0.9);
   if (uDbg == 1.0) foam = 0.0;
   if (uDbg == 3.0) { gl_FragColor = vec4(vec3(whitecap, wake, shore), 1.0); return; }
   if (uDbg == 4.0) { gl_FragColor = vec4(vec3(min(thick, 10.0) / 10.0), 1.0); return; }
   col = mix(col, foamCol, foam);
-  // mäkký prechod na brehu
-  col = mix(behind, col, max(smoothstep(0.0, 0.12, thick), 1.0 - nearShore));
+  // mäkký prechod na brehu: tenká vrstva vody je priesvitná (vidno mokré dno), oblohu však odráža ďalej;
+  // hranica vody tak nekopíruje trojuholníky terénu
+  float edge = max(smoothstep(0.0, 0.45, thick), 1.0 - nearShore);
+  col = mix(mix(behind * 0.9, refl, F * 0.7), col, edge);
 
   // nárazy vetra: tmavšie zvlnené škvrny; útlm a závetrie: hladšia, lesklejšia hladina
   float gD = smoothstep(0.1, 0.85, gu) * shl, gL = max(smoothstep(0.15, 0.9, -gu), smoothstep(0.85, 0.55, shl));
