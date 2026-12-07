@@ -51,7 +51,7 @@ Legenda: ✅ hotové · 🟡 čiastočné / základné · ❌ chýba
 | Prvok | Stav | Detail |
 |---|---|---|
 | Výšky terénu | ✅ hotové | Skutočný DMR 5.0, LOD štvorstrom, výšky sa čítajú priamo na GPU |
-| Farba terénu | 🟡 čiastočné | Ortofoto 5 m/px, pri vode 1 m/px, plus jemný šum. **Zblízka (do ~100 m) je rozmazané.** Nie sú tam textúry trávy, skál ani štrku podľa sklonu a výšky. |
+| Farba terénu | 🟡 / ✅ (0.1.47: korekcia farby ortofota, zdvihnuté zapečené tiene, škvrny trávy, jemný reliéf zblízka, hlina na strmých svahoch) | Ortofoto 5 m/px, pri vode 1 m/px, plus jemný šum. **Zblízka (do ~100 m) je rozmazané.** Nie sú tam textúry trávy, skál ani štrku podľa sklonu a výšky. |
 | Cesty, pobrežie | 🟡 / ✅ | Cesty sú len na ortofote. Pobrežie (0.1.46): štrk / okruhliaky / bahno podľa sklonu a šumu, mokrý pás s odleskom, zaliatie vlnkami, plynulý prechod voda–breh. |
 | Stromy | ✅ / 🟡 | `InstancedMesh` ✅, 385 tisíc skutočných polôh, 3 druhy, LOD v shaderi. **Chýba:** pohyb vo vetre, tiene a textúra ihličia. |
 | Budovy | 🟡 základné | Skutočné pôdorysy a výšky, farba strechy z ortofota. Ploché steny bez okien a bez textúr. |
