@@ -68,6 +68,56 @@ vec3 applyFog(vec3 col, vec3 wp){
   return mix(col, fogColor(uFog, uFogS, dot(dir, uFogL)), f);
 }`;
 
+/*
+ * Spoločné osvetlenie pre všetky materiály (terén, budovy, hrádza, breh, stromy, lode, ľudia).
+ * AMB_GLSL: okolité svetlo z oblohy podľa smeru normály – zhora obloha, zboku jasnejšie zo strany slnka
+ *   (opar okolo slnka, za jasna), zdola odraz od zeme osvetlenej slnkom. Mení sa s časom aj počasím,
+ *   lebo všetko je odvodené od uSkyAmb / uGroundAmb / uSun, ktoré nastavuje weather.ts.
+ *   Potrebuje deklarované uL, uSun, uSkyAmb, uGroundAmb (uCover deklaruje sám).
+ * ENV_GLSL: odraz oblohy pre lesklé plochy (okná, plech, mokrý breh, lode, voda v koryte); rough 0 = zrkadlo.
+ *   Potrebuje navyše uZen a FOG_GLSL (fogColor). Uniformy materiálu musia obsahovať uCover a uZen zo shared.
+ */
+export const AMB_GLSL = /* glsl */ `
+uniform float uCover;
+vec3 ambient(vec3 n){
+  float up = n.y * 0.5 + 0.5;
+  vec3 gnd = uGroundAmb * 0.6 + uSun * max(uL.y, 0.0) * 0.025;     // zem osvetlená slnkom (albedo ~0,15)
+  vec3 hemi = mix(gnd, uSkyAmb, up * up * (3.0 - 2.0 * up));
+  vec2 hs = uL.xz / max(length(uL.xz), 1e-3);
+  float side = dot(n.xz, hs) * (1.0 - abs(n.y));                    // -1..1 len pre zvislé plochy
+  return hemi * (1.0 + 0.22 * side * (1.0 - uCover));
+}`;
+export const ENV_GLSL = /* glsl */ `
+vec3 envAt(vec3 r, float rough){
+  float hz = 0.03 + rough * 0.35;
+  vec3 sky = mix(fogColor(uFog, uFogS, dot(r, uL)), uZen, pow(max(r.y, 0.0), 0.45));
+  sky = mix(sky, uSkyAmb * 1.7, 0.25 + 0.45 * uCover);
+  vec3 low = mix(uGroundAmb * 1.4, uFog * 0.55, exp(min(r.y, 0.0) * 6.0));
+  vec3 sharp = mix(low, sky, smoothstep(-hz, hz, r.y));
+  vec3 blur = mix(uGroundAmb * 1.4, uSkyAmb * 2.0, smoothstep(-0.25, 0.35, r.y));
+  return mix(sharp, blur, smoothstep(0.15, 0.7, rough));
+}`;
+/** jeden model povrchu: Lambert + GGX odlesk + odraz oblohy (Fresnel); sh = tieň 0..1, ao = zakrytie okolia */
+export const SHADE_GLSL = /* glsl */ `
+vec3 shadeAO(vec3 alb, float rough, float metal, vec3 n, vec3 v, float sh, float ao){
+  rough = clamp(rough, 0.05, 1.0);
+  float ndl = max(dot(n, uL), 0.0), ndv = max(dot(n, v), 0.001);
+  vec3 h = normalize(uL + v);
+  float nh = max(dot(n, h), 0.0), a = rough * rough, a2 = a * a;
+  float D = a2 / (3.14159 * pow(nh * nh * (a2 - 1.0) + 1.0, 2.0));
+  vec3 F0 = mix(vec3(0.04), alb, metal);
+  vec3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(h, v), 0.0), 5.0);
+  float k = (rough + 1.0) * (rough + 1.0) / 8.0;
+  float vis = 1.0 / ((ndl * (1.0 - k) + k) * (ndv * (1.0 - k) + k));
+  vec3 spec = min(D * vis * 0.25, 80.0) * F;
+  vec3 diff = alb * (1.0 - metal);
+  vec3 col = (diff + spec) * uSun * ndl * sh + diff * ambient(n) * ao;
+  vec3 Fe = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - ndv, 5.0);
+  col += envAt(reflect(-v, n), rough) * Fe * (1.0 - rough * 0.75) * (0.6 + 0.4 * sh) * ao;
+  return col;
+}
+vec3 shade(vec3 alb, float rough, float metal, vec3 n, vec3 v, float sh){ return shadeAO(alb, rough, metal, n, v, sh, 1.0); }`;
+
 export interface FlatOpts {
   tint?: number[];
   emis?: boolean;
@@ -92,6 +142,7 @@ varying vec3 vC; varying vec3 vW; varying vec3 vN;
 uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAmb;
 uniform float uMode; uniform float uTwo; uniform float uNoFog; uniform float uAl; uniform float uClipY;
 ${FOG_GLSL}
+${AMB_GLSL}
 void main(){
   if (vW.y < uClipY) discard;
   vec3 n = normalize(vN);
@@ -99,7 +150,7 @@ void main(){
   if (uTwo > 0.5 && dot(n, v) < 0.0) n = -n;
   float d = max(dot(n, uL), 0.0);
   if (uTwo > 0.5) d = abs(dot(n, uL)) * 0.85 + 0.1;   // plachty presvitajú
-  vec3 amb = mix(uGroundAmb, uSkyAmb, n.y * 0.5 + 0.5);
+  vec3 amb = ambient(n);
   vec3 col = uMode > 0.5 ? vC : vC * (uSun * d + amb);
   if (uNoFog < 0.5) col = applyFog(col, vW);
   gl_FragColor = vec4(col, uAl);

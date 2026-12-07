@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FOG_GLSL, shared } from '../core/materials';
+import { AMB_GLSL, ENV_GLSL, FOG_GLSL, shared } from '../core/materials';
 import { cross, dot, hash, hx, mulS, norm, sub } from '../core/math';
 import { LM, groundH } from './data';
 import { INTAKE } from './dam';
@@ -331,6 +331,8 @@ varying vec3 vC; varying vec3 vW; varying vec3 vN; varying vec4 vA; varying vec4
 uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAmb; uniform vec3 uZen; uniform float uClipY;
 uniform float uHour; uniform vec4 uWindT;
 ${FOG_GLSL}
+${AMB_GLSL}
+${ENV_GLSL}
 float hh(vec2 p){ vec3 p3 = fract(vec3(mod(p.xyx, 289.0)) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
@@ -364,7 +366,7 @@ void main(){
   vec3 base = vC, emis = vec3(0.0);
   float shin = 0.0, F = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
   vec3 rd = reflect(-v, n);
-  vec3 sky = mix(uFog, uZen * 1.6 + uFog * 0.25, smoothstep(-0.05, 0.6, rd.y));
+  vec3 sky = envAt(rd, 0.0);
   float lum = dot(uSkyAmb, vec3(0.333));
   float glassK = 0.0; vec3 glass = vec3(0.0);
   float occl = 1.0;
@@ -565,7 +567,7 @@ void main(){
     base *= 0.9 + 0.15 * vn(vW.xz * 2.0 + vW.y);
   }
   float dif = max(dot(n, uL), 0.0);
-  vec3 amb = mix(uGroundAmb, uSkyAmb, n.y * 0.5 + 0.5);
+  vec3 amb = ambient(n);
   vec3 col = base * (uSun * dif + amb * 0.9) * occl;
   if (shin > 0.0) {
     float sp = pow(max(dot(rd, uL), 0.0), mix(12.0, 60.0, shin));

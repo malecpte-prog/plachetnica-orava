@@ -346,8 +346,10 @@ blízko aj ďaleko, v diaľke sa les len plynulo riedi. Lesná pôda, tráva zbl
 ako Santa María; lavičku a veslára s rukami na rukovätiach vesiel dopĺňa hra. Plachty plachetníc kreslí hra, aby sa vydúvali a trepotali podľa vetra; ráhna, kormidlo
 a plachty Santa Maríe sa hýbu s ovládaním.</p>
 <p>Svetlo: hmla s rozptylom slnka (k slnku teplejšia, od slnka modrejšia) a ranný opar pri hladine, jemná žiara
-(odlesk slnka na vode iskrí), lode odrážajú oblohu, stromy, tráva a kríky na brehu sa kývu vo vetre. Budovy majú skutočné pôdorysy a výšky; rodinné domy farebné omietky alebo zrub, paneláky balkóny a farebné panely, strechy škridlové alebo plechové podľa farby z leteckých snímok. Hrádza je podľa skutočnej: z núdzových priepadov steká voda, večer sa na korune postupne rozsvecujú lampy a svieti elektráreň. Kostoly majú vysoké okná s oblúkom, zvonicu a hodiny, ktoré ukazujú čas v hre; v noci sú nasvietené. So západom slnka sa postupne rozsvecuje stále viac domov a okná sa zapínajú a zhasínajú jednotlivo. Na slabších
-zariadeniach sa žiara pri automatickom znížení kvality vypne.</p>
+(odlesk slnka na vode iskrí), lode odrážajú oblohu, stromy, tráva a kríky na brehu sa kývu vo vetre. Budovy majú skutočné pôdorysy a výšky; rodinné domy farebné omietky alebo zrub, paneláky balkóny a farebné panely, strechy škridlové alebo plechové podľa farby z leteckých snímok. Hrádza je podľa skutočnej: z núdzových priepadov steká voda, večer sa na korune postupne rozsvecujú lampy a svieti elektráreň. Kostoly majú vysoké okná s oblúkom, zvonicu a hodiny, ktoré ukazujú čas v hre; v noci sú nasvietené. So západom slnka sa postupne rozsvecuje stále viac domov a okná sa zapínajú a zhasínajú jednotlivo. Všetky povrchy
+osvetľuje tá istá obloha – steny k slnku sú za jasna svetlejšie, okná, plech, mokrý breh a lode odrážajú rovnakú oblohu. Na slabších
+zariadeniach sa žiara pri automatickom znížení kvality vypne; voľba kvality <b>Slabé zariadenie</b> navyše zníži rozlíšenie,
+vypne zrkadlový odraz na vode (voda odráža len oblohu) a zriedi les.</p>
 <p>Terén, budovy a polohy stromov: výškové modely DMR 5.0 / DMP 1.0 a ortofoto (ÚGKK SR, ZBGIS). Zvuky: Freesound (CC0).</p>`,
   },
 ];

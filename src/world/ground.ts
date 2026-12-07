@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FOG_GLSL, FOG_U, shared } from '../core/materials';
+import { AMB_GLSL, ENV_GLSL, FOG_GLSL, FOG_U, shared } from '../core/materials';
 import { GX0, GZ0, HNX, HNZ, HQ, HS, MS, MX, MZ, WL, maskImage } from './data';
 import orthoUrl from '../assets/terrain/orto.webp';
 import grassUrl from '../assets/terrain/detail_grass.webp';
@@ -52,7 +52,7 @@ const FS = /* glsl */ `
 uniform sampler2D uOrtho; uniform sampler2D uNrm; uniform sampler2D uDet; uniform sampler2D uMask; uniform vec4 uMB;
 uniform vec4 uOB;      // x0, z0, šírka, výška celého územia
 uniform vec4 uDB;      // podrobná dlaždica: x0, z0, veľkosť, zapnutá
-uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAmb; uniform float uClipY;
+uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAmb; uniform float uClipY; uniform vec3 uZen;
 uniform float uWL; uniform float uDF;
 uniform sampler2D uForest; uniform float uFNear; uniform sampler2D uGrass; uniform sampler2D uFloor;
 uniform sampler2D uShore; uniform sampler2D uNearW; uniform float uShoreD; uniform vec4 uWindT;
@@ -63,6 +63,8 @@ const vec3 SH_GRAVEL = vec3(0.125, 0.112, 0.094);
 const vec3 SH_PEBBLE = vec3(0.118, 0.098, 0.074);
 const vec3 SH_MUD = vec3(0.058, 0.048, 0.036);
 ${FOG_GLSL}
+${AMB_GLSL}
+${ENV_GLSL}
 float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p){
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -179,7 +181,7 @@ void main(){
   // ortofoto už obsahuje svetlo a tiene z dňa snímkovania, reliéf preto tieňujeme len jemne
   float flat_ = uL.y;
   float rel = mix(1.0, (d * 0.85 + 0.15) / (flat_ * 0.85 + 0.15), 0.65);
-  vec3 amb = mix(uGroundAmb, uSkyAmb, n.y * 0.5 + 0.5);
+  vec3 amb = ambient(n);
   // tiene stromov (mapa korún zhora okolo kamery): pod korunou menej oblohy; slnečný tieň = koruna
   // v smere k slnku vo výške 3–18 m nad bodom (koruna siaha od ~1/4 výšky stromu po vrchol)
   float tsh = 1.0, tao = 1.0;
@@ -207,7 +209,7 @@ void main(){
     vec3 V = normalize(cameraPosition - vW), nw = normalize(n + vec3(vnoise(vW.xz * 7.0) - 0.5, 0.0, vnoise(vW.xz * 7.0 + 5.0) - 0.5) * 0.15);
     float fr = 0.04 + 0.96 * pow(1.0 - max(dot(nw, V), 0.0), 5.0);
     float sp = pow(max(dot(nw, normalize(uL + V)), 0.0), 60.0) * 0.6 * step(0.0, uL.y);
-    lit = lit * (1.0 - 0.15 * wetness) + (uSun * sp + uSkyAmb * fr * 0.45) * wetness;
+    lit = lit * (1.0 - 0.15 * wetness) + (uSun * sp + envAt(reflect(-V, nw), 0.25) * fr * 0.5) * wetness;
   }
   lit = applyFog(lit, vW);
   gl_FragColor = vec4(lit, 1.0);
@@ -375,7 +377,7 @@ export class Ground {
       fragmentShader: FS,
       uniforms: {
         uL: shared.uL, uSun: shared.uSun, uSkyAmb: shared.uSkyAmb, uGroundAmb: shared.uGroundAmb,
-        ...FOG_U, uClipY: shared.uClipY,
+        ...FOG_U, uClipY: shared.uClipY, uZen: shared.uZen, uCover: shared.uCover,
         uWL: { value: WL }, uDF: { value: 1400 },
         uMask: { value: mk }, uMB: { value: new THREE.Vector4(GX0 - MS * 0.5, GZ0 - MS * 0.5, MX * MS, MZ * MS) },
         uH: { value: ht }, uNrm: { value: nt }, uOrtho: { value: ot }, uDet: { value: ot },
