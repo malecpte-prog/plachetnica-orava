@@ -326,7 +326,8 @@ ${legend([
 a volante a nohy pod popruhom dolaďuje hra podľa toho, čo loď práve robí – kormidelník jednoplachetnice sa pri
 vysedávaní skutočne vykláňa a ruka drží predĺženie páky.</p>
 <p>Stromy zblízka sú snímky skutočných 3D stromov z knižnice <b>Poly Haven</b> (CC0) – jedle, borovice a listnáč
-„odfotené“ z ôsmich strán; hra podľa uhla pohľadu ukáže tú správnu a nasvieti ju podľa slnka.</p>
+„odfotené“ z ôsmich strán; hra podľa uhla pohľadu ukáže tú správnu a nasvieti ju podľa slnka. Rovnaké stromy sú
+blízko aj ďaleko, v diaľke sa les len plynulo riedi. Lesná pôda a tráva zblízka sú textúry z Poly Haven (CC0).</p>
 <p>Kajutová plachetnica, plachetnica 8 m, TP52 a Santa María sú upravené 3D modely zo Sketchfabu (licencia CC-BY 4.0):
 „Pocket Cruiser Sailboat“ – <b>parsonsben</b>, „Velero J70“ – <b>elidiaz_4</b>, „Sailboat 1“ – <b>masterjack20</b>,
 „St Maria“ – <b>gogiart</b>. Plachty plachetníc kreslí hra, aby sa vydúvali a trepotali podľa vetra; ráhna, kormidlo

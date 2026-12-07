@@ -17,8 +17,8 @@ const NV = VARIANTS.length;
 export const variantIdx = (name: string) => VARIANTS.findIndex((v) => v.name === name);
 
 const VS = /* glsl */ `
-attribute float aV;
-uniform float uCut; uniform float uSide; uniform float uScale[${NV}];
+attribute float aV; attribute float aR;
+uniform vec4 uD; uniform float uScale[${NV}];
 varying vec2 vUv0; varying vec2 vUv1; varying float vF; varying vec3 vW; varying vec3 vTint; varying mat3 vRot;
 void main(){
   mat4 M = modelMatrix * instanceMatrix;
@@ -26,7 +26,13 @@ void main(){
   float k = length(M[1].xyz), kw = length(M[0].xyz);   // výška stromu, šírka (mierka do strán)
   vec3 toC = cameraPosition - o;
   float d = length(toC.xz);
-  if (uSide * (uCut - d) < 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  // hustota lesa podľa vzdialenosti (uD: všetky stromy do x, 40 % pri y, 12 % pri z, nič za z);
+  // strom s poradím aR sa pri prechode hranice plynulo zväčšuje / zmenšuje, vzdialené sú širšie, aby les neriedol
+  float dens = d < uD.x ? 1.0 : d < uD.y ? mix(1.0, 0.4, (d - uD.x) / (uD.y - uD.x)) : mix(0.4, 0.12, clamp((d - uD.y) / (uD.z - uD.y), 0.0, 1.0));
+  dens *= 1.0 - smoothstep(uD.z * 0.85, uD.z, d);
+  float grow = clamp((dens * 1.06 - aR) / 0.06, 0.0, 1.0);
+  if (grow <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  float widen = pow(max(dens, 0.1), -0.3) * grow;
   vec2 dw = toC.xz / max(d, 1e-3);
   // smer ku kamere v súradniciach stromu → uhol → snímka
   vec3 ax = M[0].xyz / kw, az = M[2].xyz / kw;
@@ -35,9 +41,9 @@ void main(){
   a = mod(a + ${NF}.0, ${NF}.0);
   float f0 = floor(a); vF = a - f0; float f1 = mod(f0 + 1.0, ${NF}.0);
   float sc = uScale[int(aV + 0.5)];        // výška snímky / výška modelu (šírka snímky = polovica)
-  float H = k * sc;
+  float H = k * sc * grow;
   vec3 right = vec3(dw.y, 0.0, -dw.x);
-  vec3 w = o + right * (position.x * kw * sc * 0.5) + vec3(0.0, position.y * H, 0.0);
+  vec3 w = o + right * (position.x * kw * sc * 0.5 * widen) + vec3(0.0, position.y * H, 0.0);
   float row = 1.0 - (aV + 1.0) / ${NV}.0;
   vec2 uv = vec2(position.x + 0.5, position.y);
   vUv0 = vec2((f0 + uv.x) / ${NF}.0, row + uv.y / ${NV}.0);
@@ -82,14 +88,14 @@ export async function loadImpostors(): Promise<void> {
   tex = [c, n];
 }
 
-export function impostorMaterial(cut: { value: number }, side: number): THREE.ShaderMaterial {
+export function impostorMaterial(dist: { value: THREE.Vector4 }): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     vertexShader: VS, fragmentShader: FS,
     uniforms: {
       uCol: { value: tex![0] }, uNrm: { value: tex![1] },
       uScale: { value: VARIANTS.map((v) => v.scale / v.H) },
       uL: shared.uL, uSun: shared.uSun, uSkyAmb: shared.uSkyAmb, uGroundAmb: shared.uGroundAmb, uFog: shared.uFog, uFogD: shared.uFogD, uClipY: shared.uClipY,
-      uCut: cut, uSide: { value: side },
+      uD: dist,
     },
     side: THREE.DoubleSide,
   });

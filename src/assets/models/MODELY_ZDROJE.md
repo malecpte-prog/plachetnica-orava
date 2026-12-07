@@ -11,6 +11,11 @@ výsledok `boats/*.glb` + `boats/*.json` (body oplachtenia). Licencia: https://c
 - TP52: „Sailboat 1“ (https://sketchfab.com/3d-models/sailboat-1-048ca9ab42b0453ab344a0691fbd5058) – autor masterjack20 (https://sketchfab.com/masterjack20), CC-BY 4.0 (stožiar predĺžený)
 - Santa María: „St Maria“ (https://sketchfab.com/3d-models/st-maria-66f05db42a364e5f9dfb20ef88d6f0ee) – autor gogiart (https://sketchfab.com/agt14032013), CC-BY 4.0
 
+## Textúry terénu – Poly Haven (licencia CC0)
+
+`src/assets/terrain/floor_needles.webp` z `forest_leaves_04` (lesná pôda pod blízkym lesom) a `detail_grass.webp`
+z `sparse_grass` (len jas, jemná textúra trávy zblízka), https://polyhaven.com, zmenšené na 512 px.
+
 ## Stromy – Poly Haven (licencia CC0)
 
 Zdroj: https://polyhaven.com – modely `fir_tree_01` (varianty a, b), `pine_tree_01` (a, b), `tree_small_02`
