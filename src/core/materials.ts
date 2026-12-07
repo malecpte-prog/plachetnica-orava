@@ -31,6 +31,8 @@ export const shared = {
   uCover: { value: 0.15 },
   /** vietor pre stromy: smer po vetre (x, z), rýchlosť [m/s], čas [s] */
   uWindT: { value: new THREE.Vector4(1, 0, 5, 0) },
+  /** nárazy vetra (GUST_GLSL v wind.ts): posun po vetre, fáza, smer (x, z) – voda aj stromy */
+  uGust: { value: new THREE.Vector4() },
   /** pri kreslení odrazu sa zahodí všetko pod hladinou */
   uClipY: { value: -1e9 },
 };

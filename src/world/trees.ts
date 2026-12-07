@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { hash } from '../core/math';
 import { GX0, GZ0, MS, MX, MZ, groundH } from './data';
 import treesUrl from '../assets/terrain/trees.bin?url';
-import { impostorGeometry, impostorMaterial, loadImpostors, variantIdx } from './treeImpostor';
+import { canopyMaterial, impostorGeometry, impostorMaterial, loadImpostors, variantIdx } from './treeImpostor';
+import { CANOPY, FOREST } from './treeForest';
 
 /*
  * Stromy na skutočných miestach: vrcholy korún z výšky povrchu nad terénom (DMP 1.0 − DMR 5.0),
@@ -16,27 +17,29 @@ import { impostorGeometry, impostorMaterial, loadImpostors, variantIdx } from '.
  */
 const CHUNK = 800;
 
-/** mapa lesa pre terén (ground.ts): hustota stromov v bunke 10 m, vzdialenosť plného lesa */
-export const FOREST = {
-  tex: { value: new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat) as THREE.Texture },
-  near: { value: 0 },
-};
+export { FOREST, CANOPY } from './treeForest';
 
-interface TreeChunk { cx: number; cz: number; mesh: THREE.InstancedMesh; d: number; f: number }
+interface TreeChunk { cx: number; cz: number; mesh: THREE.InstancedMesh; can: THREE.InstancedMesh; d: number; f: number }
+const CAN_RES = 512;
 
 export class Trees {
   private chunks: TreeChunk[] = [];
   /** vzdialenosti [m]: všetky stromy / 40 % / 12 % a koniec */
   near = 900; mid = 2200; far = 3600;
   private dist = { value: new THREE.Vector4(900, 2200, 3600, 0) };
+  // mapa korún okolo kamery (tiene stromov na teréne)
+  private canScene = new THREE.Scene();
+  private canCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 4000);
+  private canRT: THREE.WebGLRenderTarget | null = null;
+  private canSize = 1024;
 
   static async load(scene: THREE.Scene, mobile: boolean): Promise<Trees> {
     const t = new Trees();
-    if (mobile) { t.near = 380; t.mid = 1100; t.far = 2100; }
+    if (mobile) { t.near = 380; t.mid = 1100; t.far = 2100; t.canSize = 640; }
     const buf = await (await fetch(treesUrl)).arrayBuffer();
     const dv = new DataView(buf), n = buf.byteLength / 6;
     await loadImpostors();
-    const mat = impostorMaterial(t.dist);
+    const mat = impostorMaterial(t.dist), cmat = canopyMaterial();
     // druhy: 0 smrek → jedle a/b, 1 listnáč, 2 borovica a/b (časť ihličnanov, náhodne podľa poradia)
     const VAR = [[variantIdx('fa'), variantIdx('fb')], [variantIdx('ba')], [variantIdx('pa'), variantIdx('pb')]];
     const groups = new Map<string, number[]>();
@@ -82,7 +85,13 @@ export class Trees {
       im.boundingSphere!.radius += 50;
       im.userData.total = cnt;
       scene.add(im);
-      t.chunks.push({ cx: (ci + 0.5) * CHUNK, cz: (cj + 0.5) * CHUNK, mesh: im, d: 0, f: 0 });
+      // tá istá sada stromov (spoločné polohy) pre mapu korún
+      const can = new THREE.InstancedMesh(geo, cmat, cnt);
+      can.instanceMatrix = im.instanceMatrix;
+      can.boundingSphere = im.boundingSphere!.clone();
+      can.frustumCulled = false;
+      t.canScene.add(can);
+      t.chunks.push({ cx: (ci + 0.5) * CHUNK, cz: (cj + 0.5) * CHUNK, mesh: im, can, d: 0, f: 0 });
     }
     return t;
   }
@@ -103,6 +112,40 @@ export class Trees {
       ch.f = Math.min(1, this.dens(ch.d) * 1.06);
     }
     this.apply(false);
+  }
+
+  /**
+   * mapa korún zhora okolo kamery (CANOPY): prekreslí sa, keď sa kamera posunie o viac než 15 % veľkosti;
+   * terén z nej kreslí tiene stromov podľa slnka a zatienenie pod korunami
+   */
+  canopy(renderer: THREE.WebGLRenderer, cam: number[]): void {
+    const S = this.canSize, b = CANOPY.b.value, tx = S / CAN_RES;
+    if (b.w > 0.5 && Math.abs(b.x + S / 2 - cam[0]) < S * 0.15 && Math.abs(b.y + S / 2 - cam[2]) < S * 0.15) return;
+    if (!this.canRT) {
+      this.canRT = new THREE.WebGLRenderTarget(CAN_RES, CAN_RES, { type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false });
+      CANOPY.tex.value = this.canRT.texture;
+    }
+    const cx = Math.round(cam[0] / tx) * tx, cz = Math.round(cam[2] / tx) * tx;
+    const c = this.canCam;
+    c.left = -S / 2; c.right = S / 2; c.top = S / 2; c.bottom = -S / 2;
+    c.position.set(cx, 3000, cz);
+    c.up.set(0, 0, -1);
+    c.lookAt(cx, 0, cz);
+    c.updateProjectionMatrix();
+    c.updateMatrixWorld(true);
+    for (const ch of this.chunks) {
+      ch.can.visible = Math.abs(ch.cx - cx) < S / 2 + CHUNK * 0.6 && Math.abs(ch.cz - cz) < S / 2 + CHUNK * 0.6;
+      ch.can.count = ch.mesh.userData.total;
+    }
+    const prev = renderer.getRenderTarget(), cc = new THREE.Color(), ca = renderer.getClearAlpha();
+    renderer.getClearColor(cc);
+    renderer.setRenderTarget(this.canRT);
+    renderer.setClearColor(0x000000, 1);
+    renderer.clear();
+    renderer.render(this.canScene, c);
+    renderer.setRenderTarget(prev);
+    renderer.setClearColor(cc, ca);
+    b.set(cx - S / 2, cz - S / 2, S, 1);
   }
 
   /** refl = kreslí sa odraz na hladine: ďaleko polovica stromov */

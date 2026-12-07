@@ -233,7 +233,7 @@ export function buildOcean(scene: THREE.Scene, fft: OceanFFT, foam: FoamMap, pip
     uDbg: { value: 0 },
     uWd: { value: new THREE.Vector2(1, 0) },
     uWind: { value: 6 },
-    uGust: { value: new THREE.Vector4() },
+    uGust: shared.uGust,
     uShelter: { value: shelterTexture() },
     uSB: { value: new THREE.Vector4(...SHELTER_BOUNDS) },
   };
