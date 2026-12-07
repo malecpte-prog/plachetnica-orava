@@ -320,3 +320,22 @@ export function buildRopeGeometry() {
   m.tube([[0, 0, -0.5], [0, 0, 0.5]], 1, 5, C0.rope);
   return m.geometry();
 }
+
+/** stožiar s krížom a lanovím pre model lode bez vlastného stožiara (J70): body v súradniciach lode */
+export function buildRigGeometry(r: { foot: number[]; top: number[]; fore: number[]; back: number[]; halfB: number; deckY: number }) {
+  const m = new SmoothBuilder();
+  const { foot, top } = r, h = top[1] - foot[1];
+  const at = (t: number) => [foot[0], foot[1] + h * t, foot[2] + (top[2] - foot[2]) * t];
+  m.tube([foot, at(0.6), top], [0.075, 0.07, 0.045], 8, C0.alu, true);
+  const sp = at(0.55), sw = r.halfB * 0.62;
+  m.tube([[-sw, sp[1], sp[2] + 0.05], [sw, sp[1], sp[2] + 0.05]], 0.022, 5, C0.alu, true);
+  const w = 0.008;
+  const chain = (s: number) => [s * (r.halfB - 0.06), r.deckY, foot[2] + 0.25];
+  for (const s of [-1, 1]) {
+    m.tube([chain(s), [s * sw, sp[1], sp[2] + 0.05], at(0.97)], w, 4, C0.wire);
+    m.tube([chain(s), at(0.55)], w, 4, C0.wire);
+  }
+  m.tube([r.fore, at(0.92)], w, 4, C0.wire);
+  m.tube([r.back, top], w, 4, C0.wire);
+  return m.geometry();
+}

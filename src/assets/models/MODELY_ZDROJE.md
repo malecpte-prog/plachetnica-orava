@@ -1,5 +1,16 @@
 # Zdroje 3D modelov
 
+## Lode – Sketchfab (licencia CC-BY 4.0)
+
+Modely sú upravené: rozdelené na trup a pohyblivé časti, plachty plachetníc vyrezané (kreslí ich hra),
+zjednodušené, textúry zmenšené na 1024 px WebP. Prevod: `tools/models/boats.py` s nastavením `tools/models/boats.json`,
+výsledok `boats/*.glb` + `boats/*.json` (body oplachtenia). Licencia: https://creativecommons.org/licenses/by/4.0/
+
+- Kajutová plachetnica 6 m: „Pocket Cruiser Sailboat“ (https://sketchfab.com/3d-models/pocket-cruiser-sailboat-88d6c5c325254579a0e3b419540ac8dc) – autor parsonsben (https://sketchfab.com/parsonsben), CC-BY 4.0
+- Plachetnica 8 m: „Velero J70 Velas Negras Casco Blanco“ (https://sketchfab.com/3d-models/velero-j70-velas-negras-casco-blanco-ecd857fc834a4d80933137f6938d2349) – autor elidiaz_4 (https://sketchfab.com/elidiaz_4), CC-BY 4.0 (stožiar a lanovie kreslí hra)
+- TP52: „Sailboat 1“ (https://sketchfab.com/3d-models/sailboat-1-048ca9ab42b0453ab344a0691fbd5058) – autor masterjack20 (https://sketchfab.com/masterjack20), CC-BY 4.0 (stožiar predĺžený)
+- Santa María: „St Maria“ (https://sketchfab.com/3d-models/st-maria-66f05db42a364e5f9dfb20ef88d6f0ee) – autor gogiart (https://sketchfab.com/agt14032013), CC-BY 4.0
+
 ## Stromy – Poly Haven (licencia CC0)
 
 Zdroj: https://polyhaven.com – modely `fir_tree_01` (varianty a, b), `pine_tree_01` (a, b), `tree_small_02`
