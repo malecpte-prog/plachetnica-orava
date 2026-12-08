@@ -1,5 +1,6 @@
 import { clamp } from '../core/math';
 import { B } from '../game/state';
+import { crLayout } from './carrackUi';
 
 // Rozloženie obrazovky a stav dotykov (zdieľané medzi vstupom a prístrojmi)
 export interface Slider { k: 'main' | 'head' | 'thr' | 'gear' | 'sheet' | 'ptrim'; x: number; w: number; y0: number; y1: number; }
@@ -46,7 +47,9 @@ export function layout(): void {
   // šoty plachetnice, alebo páka plynu motorového člna
   // plachetnica s motorom: buď plachty (šoty), alebo motor (páky) – podľa toho, či sú plachty hore
   const motorMode = B.def.motor === 'aux' && !B.sailsUp;
-  UI.sliders = B.type === 'dinghy'
+  UI.sliders = B.type === 'santamaria'
+    ? [] // Santa María: vlastné posúvníky plachiet (carrackUi.ts)
+    : B.type === 'dinghy'
     ? [
         // jednoplachetnica: hlavná šota a vysedávanie
         { k: 'main', x: W - sw * 2.2, w: sw, y0: 0, y1: 0 },
@@ -75,6 +78,6 @@ export function layout(): void {
   UI.wheel.x = Math.max(wr + 14, W * 0.1);
   UI.wheel.y = H - wr - 14;
   UI.px0 = W * 0.2;
-  UI.px1 = Math.min(...UI.sliders.map((s) => s.x - s.w / 2)) - sw * 0.5 - 10;
+  UI.px1 = B.type === 'santamaria' ? crLayout() - 10 : Math.min(...UI.sliders.map((s) => s.x - s.w / 2)) - sw * 0.5 - 10;
   UI.d = Math.min(UI.panelH * 0.86, (UI.px1 - UI.px0 - 30) / 4.3);
 }

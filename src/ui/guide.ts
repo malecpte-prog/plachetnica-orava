@@ -205,6 +205,32 @@ function mapBadgesSvg(): string {
 }
 
 // ---------- kapitoly ----------
+
+/** Santa María zhora: prova hore, ráhna (natočenie [rad], + = pravé rameno dozadu), farba = stav plachty */
+function carrackTop(x: number, y: number, yards: number[], cols: string[], miz: number, wind: number, title: string, mizOn = true): string {
+  const k = 3.2, P = (px: number, pz: number) => [x + px * k, y + pz * k];
+  const hull = [[0, -12.5], [2.6, -8], [3.9, -1], [3.7, 7], [2.8, 11], [-2.8, 11], [-3.7, 7], [-3.9, -1], [-2.6, -8]].map(([a, b]) => P(a, b).join(',')).join(' ');
+  let g = `<polygon points="${hull}" fill="#6b5033" stroke="#000" stroke-width=".8"/>`;
+  [[-14.8, 4.9], [-8.7, 5.25], [1.6, 7.15], [-0.2, 3.35]].forEach(([z, L], i) => {
+    const a = yards[i], dx = Math.cos(a) * L, dz = Math.sin(a) * L, [x0, y0] = P(-dx, z - dz), [x1, y1] = P(dx, z + dz);
+    g += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${cols[i]}" stroke-width="4" stroke-linecap="round"/>`;
+  });
+  if (mizOn) { const [x0, y0] = P(0, 8.2), [x1, y1] = P(Math.sin(miz) * 6.5, 8.2 + Math.cos(miz) * 6.5); g += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${cols[4]}" stroke-width="4" stroke-linecap="round"/>`; }
+  const R = 62, [ax, ay] = pol(x, y, R, wind), [bx, by] = pol(x, y, 40, wind);
+  g += line(ax, ay, bx, by, BL, 3);
+  const h = Math.atan2(by - ay, bx - ax);
+  g += `<polygon points="${bx + Math.cos(h) * 5},${by + Math.sin(h) * 5} ${bx - Math.cos(h - 0.5) * 10},${by - Math.sin(h - 0.5) * 10} ${bx - Math.cos(h + 0.5) * 10},${by - Math.sin(h + 0.5) * 10}" fill="${BL}"/>`;
+  return g + t(x, y + 76, title, 12, WH);
+}
+function carrackSvg(): string {
+  const gr = '#5fd37a', ye = '#ffd23f', rd = '#ff5a46';
+  return svg(640, 190,
+    carrackTop(80, 80, [0, 0, 0, 0], [gr, gr, gr, gr, gr], 0, Math.PI, 'po vetre', false) +
+    carrackTop(240, 80, [0.7, 0.7, 0.7, 0.7], [gr, gr, gr, gr, gr], 0.7, -Math.PI / 2, 'zboku (vietor zľava)') +
+    carrackTop(400, 80, [1, 1, 1, 1], [gr, gr, gr, gr, gr], 0.25, -65 * D, 'najostrejšie (~65°)') +
+    carrackTop(560, 80, [1, 1, -1, -1], [rd, rd, rd, rd, ye], 0, 0, 'proti vetru: odtlačiť provu', false));
+}
+
 const CH: Chapter[] = [
   {
     id: 'lode', name: 'Lode', html: () => `
@@ -263,6 +289,55 @@ ${legend([
 <p class="gnote"><b>Most v Námestove</b> má podjazdnú výšku len asi 6–7 m: so stožiarom pod ním neprejdeš (ani jednoplachetnica), popod most sa dostaneš motorovým člnom alebo veslicou. Pozor na piliere.</p>`,
   },
   {
+    id: 'santa', name: 'Santa María', html: () => `
+<p>Karaka z roku 1492 má podľa Kolumbovho denníka (24. 10. 1492) päť plachiet: <b>cevadera</b> (pod čelenom vpredu), <b>trinquete</b> (predný stožiar),
+<b>hlavná</b> (veľká plachta s krížom), <b>gavia</b> (malá nad hlavnou) a <b>mezana</b> (latinská – trojuholníková – vzadu). Bonety (prídavné pásy plátna) hra vynecháva.
+Nič sa nedeje samo: každú plachtu vytiahneš, stiahneš a natočíš ty. Pláva sa skutočným časom – je pomalá a ťažká.</p>
+<h4>Ovládanie</h4>
+${legend([
+  '<b>Tlačidlo s ikonkou</b> vľavo od posúvníka vytiahne / stiahne plachtu (ikonka ukazuje stav: plachta dole = zvinutá pod ráhnom). Vytiahnutie trvá asi 8 s. Klávesy: 1–5 vyberú plachtu, L ju vytiahne / stiahne.',
+  '<b>Posúvník ráhnovej plachty</b> (cevadera, trinquete, hlavná, gavia) natáča ráhno brasami: stred = ráhno naprieč loďou, doprava = pravé rameno ide dozadu (ráhno sa otočí v smere hodinových ručičiek pri pohľade zhora). Posádka ťahá ráhno postupne – svetlá značka na dráhe ukazuje, kde ráhno práve je. Klávesy Q / E.',
+  '<b>Pravidlo:</b> posúvník ráhna posuň na tú stranu, <b>kam vietor fúka</b> (na záveternú stranu). Vietor zľava → doprava. Čím viac fúka spredu, tým ďalej (až na doraz – ďalej ráhno nepustia vanty).',
+  '<b>Mezana</b>: posúvník je šota – vľavo pritiahnutá, vpravo povolená. Plachta sa vetrom sama prehodí na závetrie (jej ráhno ostáva na svojej strane stožiara).',
+  '<b>Pohľad zhora</b> vedľa posúvníkov: zelené ráhno = plachta ťahá, žlté = trepoce, červené = vietor fúka do prednej strany, plachta je <b>opretá</b> o stožiar a tlačí loď dozadu. Modrá šípka je zdanlivý vietor. Ráhna sa vetrom neprehadzujú – kríž je len na prednej strane plachty.',
+])}
+${carrackSvg()}
+<h4>Kurzy</h4>
+${legend([
+  '<b>Po vetre</b> (vietor zozadu): všetky ráhna naprieč (posúvníky v strede), mezanu stiahni – pri vetre zozadu len zavadzia a stáča kormu.',
+  '<b>Zboku</b> (vietor 90°): ráhna asi do troch štvrtín na záveternú stranu, mezana do polovice. Najrýchlejší kurz – v strednom vetre 5–7 uzlov.',
+  '<b>Ostro</b> (vietor 60–70° od provy): ráhna na doraz na záveternú stranu, mezanu takmer pritiahni. Bližšie k vetru plachty trepocú. Loď sa navyše unáša bokom (asi 10–15°).',
+  '<b>Proti vetru</b> sa nedá: pláva sa cikcak ~65° na jednu a potom na druhú stranu. Ak sa dá, radšej počkaj na vietor zboku – aj Kolumbus volil trasu podľa vetra.',
+])}
+<h4>Obrat cez vietor (prova cez vietor)</h4>
+${legend([
+  'Naber rýchlosť na ostrom kurze (aspoň 2 uzly) – bez rýchlosti kormidlo nezaberá.',
+  'Pritiahni mezanu a otoč kormidlo k vetru – mezana tlačí kormu do závetria a provu k vetru.',
+  'Keď vietor príde rovno spredu, prehoď <b>hlavnú a gaviu</b> na druhú stranu a <b>mezanu stiahni</b>. <b>Cevaderu a trinquete nechaj</b> – opreté tlačia provu ďalej cez vietor.',
+  'Loď pritom stratí rýchlosť a začne cúvať – vtedy otoč kormidlo naopak (pri cúvaní pôsobí opačne).',
+  'Keď vietor príde z druhého boku asi 60° od provy, prehoď aj cevaderu a trinquete, vytiahni mezanu a kormidlo vyrovnaj. V strednom vetre trvá obrat 1–2 minúty, v slabom aj viac – preto sa častejšie otáča po vetre.',
+])}
+<h4>Prehodenie po vetre (bezpečnejší obrat)</h4>
+${legend([
+  'Mezanu stiahni alebo povoľ, kormidlo otoč <b>od vetra</b>: loď odpadá, až má vietor zozadu.',
+  'Ako vietor prechádza cez kormu, daj ráhna naprieč (stred) a potom postupne na novú záveternú stranu.',
+  'Je to dlhšia dráha, ale rýchlejšie (asi pol minúty) a loď nezastaví – ráhnové lode sa takto otáčali najčastejšie.',
+])}
+<h4>Stojíš proti vetru (alebo loď cúva)</h4>
+${legend([
+  'Mezanu stiahni. Rozhodni sa, kam má ísť prova – napr. <b>doľava</b>:',
+  '<b>Cevadera a trinquete doprava</b>, <b>hlavná a gavia doľava</b>. Opreté predné plachty odtláčajú provu doľava, zadné tlačia kormu doprava – loď sa otáča na mieste (v strednom vetre asi pol minúty, v slabom dlhšie).',
+  'Loď pritom cúva: <b>pri cúvaní pôsobí kormidlo naopak</b> – na otočenie provy doľava otoč koleso doprava.',
+  'Keď vietor príde zboku sprava (asi 70° a viac), prehoď cevaderu a trinquete tiež doľava – všetko ťahá, loď sa rozbehne. Na druhú stranu všetko zrkadlovo.',
+])}
+<h4>Zastavenie a kotva</h4>
+${legend([
+  'Stiahni plachty (alebo daj vietor do prednej strany plachiet – opreté plachty brzdia). Kotvu (K) spustíš pod 2 uzly; posádka potom stiahne všetky plachty.',
+  'K mólu sa priráža ako s inou loďou: pomaly (pod 1 kn) bokom k mólu, „Priraziť“ (H).',
+])}
+<p class="gnote">V kariére treba Santa Máriu doplaviť na <b>Slanický ostrov</b> a zakotviť alebo priraziť (do 400 m od prístavu) – potom je tvoja. Vo voľnej plavbe sa po čase potopí (vo vývojárskom režime nie).</p>`,
+  },
+  {
     id: 'preteky', name: 'Preteky', html: () => `
 <h4>Štart</h4>${startSvg()}
 <h4>Trate</h4>${courseSvg()}
@@ -302,7 +377,7 @@ ${legend([
   '<b>Kapitánsky preukaz</b> (800 €, reputácia 25): výhliadkové plavby s MP Orava z Prístavu č. 1 (150–400 € podľa ★).',
   'Bonusový prístav (★) platí o 50 % viac, v búrke všetky úlohy +50 %. Nárazy stoja peniaze (oprava).',
   'Prestupuje sa len na vlastné lode (na kotve alebo pri móle, tlačidlo „Prestúpiť“, P).',
-  '<b>Tajomstvo</b>: niekde na priehrade kotví stará karaka… Dopláv ju domov do Zátoky pri Vtáčom ostrove a zakotvi – bude tvoja aj s veslicou.',
+  '<b>Tajomstvo</b>: niekde na priehrade kotví stará karaka… Dopláv ju na Slanický ostrov (skutočným časom, bez zrýchlenia) a zakotvi alebo priraz – bude tvoja aj s veslicou.',
   'Bez úlohy si môžeš nastaviť <b>vlastný cieľ</b>: veľká mapa (N) → ťukni na vodu alebo prístav.',
 ])}`,
   },
@@ -313,6 +388,7 @@ ${legend([
 <tr><td>Kormidlo</td><td>ľavý palec (koleso / páka)</td><td>A / D, X = stred</td></tr>
 <tr><td>Šoty</td><td>pravý okraj (ŠOTY)</td><td>W / S (↑ / ↓ predná plachta)</td></tr>
 <tr><td>Plachty hore / dole</td><td>„Plachty ↑/↓“, „Hlavná“, „Kosatka“</td><td>L</td></tr>
+<tr><td>Santa María: plachta hore / dole · natočenie ráhna (šota mezany)</td><td>tlačidlo s ikonkou · vodorovný posúvník vpravo dole</td><td>1–5 výber, L · Q / E</td></tr>
 <tr><td>Kosatka ⇄ spinaker</td><td>tlačidlo</td><td>medzerník</td></tr>
 <tr><td>Trim ručne / automaticky</td><td>„Trim“</td><td>T</td></tr>
 <tr><td>Vzpriamiť jednoplachetnicu</td><td>„Vzpriamiť“</td><td>V</td></tr>
@@ -352,7 +428,7 @@ blízko aj ďaleko, v diaľke sa les len plynulo riedi. Lesná pôda, tráva zbl
 „St Maria“ – <b>gogiart</b>, motorový čln „Boat power“ – <b>Leaf_dev</b> (zväčšený na 6,5 m podľa proporcií modelu). Veslica je fotogrametrický model tradičného
 šetlandského člna „Venus“ zo <b>Scottish Maritime Museum</b> (CC0) – čln s kolíkmi na veslá, aké vozili aj karaky
 ako Santa María; lavičku a veslára s rukami na rukovätiach vesiel dopĺňa hra. Plachty plachetníc kreslí hra, aby sa vydúvali a trepotali podľa vetra; ráhna, kormidlo
-a plachty Santa Maríe sa hýbu s ovládaním.</p>
+a plachty Santa Maríe sa hýbu s ovládaním (jej plachty z ľanového plátna s červeným krížom a ráhna kreslí hra – každé ráhno sa točí okolo svojho stožiara).</p>
 <p>Svetlo: hmla s rozptylom slnka (k slnku teplejšia, od slnka modrejšia) a ranný opar pri hladine, jemná žiara
 (odlesk slnka na vode iskrí), lode odrážajú oblohu, stromy, tráva a kríky na brehu sa kývu vo vetre. Budovy majú skutočné pôdorysy a výšky; rodinné domy farebné omietky alebo zrub, paneláky balkóny a farebné panely, strechy škridlové alebo plechové podľa farby z leteckých snímok. Hrádza je podľa skutočnej: z núdzových priepadov steká voda, večer sa na korune postupne rozsvecujú lampy a svieti elektráreň. Kostoly majú vysoké okná s oblúkom, zvonicu a hodiny, ktoré ukazujú čas v hre; v noci sú nasvietené. Kostol na Slanickom ostrove má šindľovú strechu a omietku podľa textúr z Poly Haven (CC0). Budovy, hrádza a kríže lapidária vrhajú tiene podľa slnka. Rodinné domy pri jazere sú podľa typických oravských domov: drevenice s podlomenicou, chaty z dosiek, domy s dreveným štítom, vikiermi, polvalbou či stieškou nad vchodom. Cesty, chodníky a parkoviská rozpoznané z leteckej snímky majú zblízka asfalt alebo dlažbu a holá zem a piesok vlastnú štruktúru (textúry Poly Haven, CC0). So západom slnka sa postupne rozsvecuje stále viac domov a okná sa zapínajú a zhasínajú jednotlivo. Všetky povrchy
 osvetľuje tá istá obloha – steny k slnku sú za jasna svetlejšie, okná, plech, mokrý breh a lode odrážajú rovnakú oblohu. Na slabších

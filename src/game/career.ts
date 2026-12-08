@@ -25,6 +25,8 @@ export const LIC_NAME: Record<Lic, string> = { vodca: 'Preukaz vodcu plavidla', 
 export const PRICE: Partial<Record<BoatType, number>> = { cabin: 1200, runabout: 2000, yacht: 3500, tp52: 12000 };
 export const KAPITAN = { price: 800, rep: 25 };
 const SHOP = 0; // lodenica = Zátoka pri Vtáčom ostrove
+/** základňa Santa Márie = Slanický ostrov */
+const SANTA_BASE = 1;
 const KEY = 'orava.career';
 
 interface SavedPos { x: number; z: number; hdg: number; pier?: number; s?: number; side?: number }
@@ -279,7 +281,7 @@ export function cancelJob(): void {
 /** aktuálny cieľ úlohy (bója alebo prístav) */
 export function jobTarget(): { x: number; z: number; name: string; buoy: boolean } | null {
   const j = job.cur;
-  if (!j && G.mode === 'career' && B.type === 'santamaria' && !owns('santamaria')) { const h = HARBORS[SHOP]; return { x: h.x, z: h.z, name: h.name, buoy: false }; }
+  if (!j && G.mode === 'career' && B.type === 'santamaria' && !owns('santamaria')) { const h = HARBORS[SANTA_BASE]; return { x: h.x, z: h.z, name: h.name, buoy: false }; }
   if (!j) return null;
   if (j.kind === 'rescue' && j.phase !== 'tow') return { x: j.npc!.x, z: j.npc!.z, name: j.sub === 'fuel' ? 'čln bez paliva' : 'prevrátená loď', buoy: false };
   if (j.idx < j.pts.length) { const p = j.pts[j.idx]; return { x: p[0], z: p[1], name: 'bója', buoy: true }; }
@@ -317,7 +319,7 @@ export function careerUpdate(dt: number): void {
     bumpsSeen = B.bumps;
   }
   // Santa María: kto ju dovezie do domáceho prístavu a zakotví (alebo priviaže), má ju – a k nej aj veslicu
-  if (B.type === 'santamaria' && !owns('santamaria') && (B.anchored || B.moor?.tied) && Math.hypot(B.x - HARBORS[SHOP].x, B.z - HARBORS[SHOP].z) < 400) santaHome();
+  if (B.type === 'santamaria' && !owns('santamaria') && (B.anchored || B.moor?.tied) && Math.hypot(B.x - HARBORS[SANTA_BASE].x, B.z - HARBORS[SANTA_BASE].z) < 400) santaHome();
   saveT += dt;
   if (saveT > 15) { saveT = 0; careerSave(); }
   const j = job.cur;
@@ -537,10 +539,10 @@ function santaHome(): void {
   const v = fleet.find((b) => b.type === 'veslica' && !b.npc);
   if (v && !owns('veslica')) {
     CAR.owned.push('veslica');
-    Object.assign(v, { hidden: false, secret: false, sink: 0, u: 0, v: 0, r: 0, moor: null, anchored: false, x: -3280, z: -330, hdg: Math.PI / 2 });
-    if (!moorNow(v, 1, 0.15, fleet, 1)) dropAnchor(v);
+    Object.assign(v, { hidden: false, secret: false, sink: 0, u: 0, v: 0, r: 0, moor: null, anchored: false, x: -2370, z: 425, hdg: Math.PI / 2 });
+    if (!moorNow(v, 3, 0.15, fleet, 1)) dropAnchor(v);
   }
   careerSave();
   horn();
-  say('Santa María je doma – a je tvoja!\nMúzeum ti za nález vyplatilo 500 €, reputácia +10.\nPosádka ti darovala aj svoju veslicu – stojí pri plávajúcom móle v Zátoke.', 10, true);
+  say('Santa María je doma – a je tvoja!\nMúzeum ti za nález vyplatilo 500 €, reputácia +10.\nPosádka ti darovala aj svoju veslicu – stojí pri plávajúcom móle na Slanickom ostrove.', 10, true);
 }

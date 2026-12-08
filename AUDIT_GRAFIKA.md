@@ -143,3 +143,7 @@ Každý krok je jedna zmena, samostatná verzia a vydanie. Ak sa niečo pokazí,
 ---
 
 **Odporúčanie:** začať **krokom 1**. Je najmenší, najbezpečnejší a zlepší úplne všetko na obrazovke.
+
+---
+
+**Santa María (0.1.70):** plachty a ráhna z modelu nahradené vlastnými (`carrackRig.ts`, simulovaná látka, plátno s krížom len spredu, vydutie podľa vetra, opretie o sťažeň, trepotanie); veko trupu obmedzené na trup – zmizli sivé plochy (voda kreslená na veku z lanovia). HUD: panel 5 posúvnikov s ikonkami plachiet a pohľad zhora (`ui/carrackUi.ts`, 2D plátno, bez vplyvu na GPU).

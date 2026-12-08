@@ -9,6 +9,7 @@ import { windAt, type WindPt } from './wind';
 import { pierHit } from './harbors';
 import { burnFuel, trimOpt } from './fuel';
 import { AIR, bridgeHit, clearance, toBridge } from './bridge';
+import { carrack, carrackFurl } from './carrack';
 
 /** správy a zvuky len pre hráčovu loď */
 const me = (b: Boat) => b === B;
@@ -30,7 +31,7 @@ function clCd(a: number, spi: boolean): [number, number] {
   return [cl, (spi ? 0.1 : 0.05) + (spi ? 1.4 : 1.25) * Math.sin(a) ** 2];
 }
 
-function sailForce(def: SailDef, sheet: number, awa: number, aws: number, awd: number[], area: number, spi: boolean) {
+export function sailForce(def: SailDef, sheet: number, awa: number, aws: number, awd: number[], area: number, spi: boolean) {
   const bmax = def.bmin + sheet * def.brng, sg = awa >= 0 ? 1 : -1;
   const beta = -sg * Math.min(Math.abs(awa), bmax), a = Math.abs(awa) - Math.abs(beta);
   let [cl, cd] = clCd(a, spi);
@@ -45,7 +46,7 @@ function sailForce(def: SailDef, sheet: number, awa: number, aws: number, awd: n
 
 /** zdanlivý vietor v súradniciach lode: uhol, rýchlosť, jednotkový smer (vpred, bok) */
 const wp: WindPt = { dir: 0, spd: 0, gust: 0, shelter: 1 };
-function appWind(b: Boat) {
+export function appWind(b: Boat) {
   // hráčova loď berie vyhladený vietor z prístrojov, ostatné miestny vietor
   const w = b === B ? G.TW : windAt(b.x, b.z, wp);
   const th = (w.dir * Math.PI) / 180, tw = [-Math.sin(th) * w.spd, Math.cos(th) * w.spd];
@@ -73,8 +74,10 @@ function engine(b: Boat, dt: number): void {
 
 export function physics(b: Boat, dt: number): void {
   engine(b, dt);
+  if (b.type === 'santamaria' && (b.moor || b.anchored || b.sink > 0)) carrackFurl(b, dt);
   if (b.moor) mooredPhysics(b, dt);
   else if (b.anchored) anchorPhysics(b, dt);
+  else if (b.def.type === 'santamaria') carrack(b, dt);
   else if (b.def.type === 'runabout') motorboat(b, dt);
   else if (b.def.type === 'orava') ship(b, dt);
   else if (b.def.type === 'veslica') rowing(b, dt);
@@ -83,6 +86,7 @@ export function physics(b: Boat, dt: number): void {
 
 /** loď, na ktorej hráč nie je: na kotve alebo priviazaná pri móle */
 export function idlePhysics(b: Boat, dt: number): void {
+  if (b.type === 'santamaria') carrackFurl(b, dt);
   if (b.moor) mooredPhysics(b, dt);
   else anchorPhysics(b, dt);
 }
@@ -340,7 +344,7 @@ export function fleetCollide(dt: number): void {
 }
 
 /** pohyb a náraz na breh (body na prove, korme a bokoch podľa typu lode) */
-function move(b: Boat, f: number[], s: number[], dt: number): void {
+export function move(b: Boat, f: number[], s: number[], dt: number): void {
   const d = b.def;
   let nx = b.x + (f[0] * b.u + s[0] * b.v) * dt, nz = b.z + (f[1] * b.u + s[1] * b.v) * dt;
   const pts = [[0, d.bow], [0, -d.stern], [d.beam, 0], [-d.beam, 0]].map(([a, c]) => [nx + f[0] * c + s[0] * a, nz + f[1] * c + s[1] * a]);
@@ -428,7 +432,7 @@ export function floatPhysics(b: Boat, dt: number): void {
   b.thr = 0; b.knock = 0; b.aground = 0;
   waves(b, f, s, dt);
 }
-function waves(b: Boat, f: number[], s: number[], dt: number): void {
+export function waves(b: Boat, f: number[], s: number[], dt: number): void {
   const L = (b.def.bow + b.def.stern) * 0.42, Wd = b.def.beam;
   const hb = waveH(b.x + f[0] * L, b.z + f[1] * L), hs_ = waveH(b.x - f[0] * L, b.z - f[1] * L);
   const hp = waveH(b.x - s[0] * Wd, b.z - s[1] * Wd), hst = waveH(b.x + s[0] * Wd, b.z + s[1] * Wd);
