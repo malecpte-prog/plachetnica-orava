@@ -5,6 +5,7 @@ import orthoUrl from '../assets/terrain/orto.webp';
 import grassUrl from '../assets/terrain/detail_grass.webp';
 import floorUrl from '../assets/terrain/floor_needles.webp';
 import shoreUrl from '../assets/terrain/shore_detail.webp';
+import pavedUrl from '../assets/terrain/ground_detail.webp';
 import { CANOPY, FOREST } from './treeForest';
 
 /*
@@ -56,7 +57,7 @@ uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAm
 uniform float uWL; uniform float uDF;
 uniform sampler2D uForest; uniform float uFNear; uniform sampler2D uGrass; uniform sampler2D uFloor;
 uniform sampler2D uShore; uniform sampler2D uNearW; uniform float uShoreD; uniform vec4 uWindT;
-uniform sampler2D uCan; uniform vec4 uCanB;
+uniform sampler2D uCan; uniform vec4 uCanB; uniform sampler2D uPav;
 varying vec3 vW;
 // breh (lineárne farby materiálov; detail z shore_detail.webp: R štrk, G okruhliaky, B bahno)
 const vec3 SH_GRAVEL = vec3(0.125, 0.112, 0.094);
@@ -81,6 +82,44 @@ void main(){
     vec3 dc = texture2D(uDet, du).rgb;
     col = mix(dc, col, smoothstep(uDF * 0.6, uDF, dist));
   }
+  // --- druh povrchu z farby ortofota: spevnené plochy (sivé, nie zelené) a holá zem / piesok (hnedé).
+  //     Ortofoto je prejasnené – asfalt a dlažba by na slnku svietili bielo → jas spevnených plôch sa stlačí
+  //     k skutočnému albedu (asfalt ~0,1, dlažba ~0,2); zblízka materiál z textúry a ostrejšie okraje (šum) ---
+  float pav = 0.0, soilF = 0.0;
+  {
+    float mx = max(col.r, max(col.g, col.b)), mn = min(col.r, min(col.g, col.b));
+    float sat = (mx - mn) / max(mx, 1e-4), Lo = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    // (snímka má zelenkastý nádych aj na cestách: asfalt ~ sýtosť 0,16, tráva a stromy 0,4–0,6)
+    float green = clamp((col.g - max(col.r, col.b)) / max(mx, 1e-4) * 6.0, 0.0, 1.0) * smoothstep(0.2, 0.3, sat);
+    pav = (1.0 - smoothstep(0.22, 0.34, sat)) * smoothstep(0.05, 0.12, Lo);
+    // prejasnené miesta stlačiť k skutočnému albedu – inak na slnku žiaria bielo: nezelené (cesty, strechy, piesok)
+    // nad ~0,2, tráva nad ~0,13 (pokosený trávnik má albedo 0,1–0,15)
+    float kn = mix(0.2, 0.13, green), Lt = Lo > kn ? kn + (Lo - kn) * mix(0.4, 0.3, green) : Lo;
+    col *= Lt / max(Lo, 1e-4);
+    soilF = smoothstep(0.15, 0.3, (col.r - col.b) / max(mx, 1e-4)) * (1.0 - green) * (1.0 - smoothstep(-0.02, 0.03, col.g - col.r * 1.05)) * smoothstep(0.05, 0.1, Lo) * (1.0 - pav);
+    if (dist < 450.0) {
+      float sn = vnoise(vW.xz * 0.9) * 0.6 + vnoise(vW.xz * 3.7 + 2.3) * 0.4;
+      float k = 1.0 - smoothstep(150.0, 450.0, dist);
+      pav = mix(pav, smoothstep(0.24, 0.46, pav + (sn - 0.5) * 0.4), k);
+      soilF = mix(soilF, smoothstep(0.35, 0.65, soilF + (sn - 0.5) * 0.5), k);
+    }
+    if (pav > 0.01) {
+      // svetlé plochy (chodníky, námestia, parkoviská pri obchodoch) = dlažba, tmavšie = asfalt
+      float tile = smoothstep(0.48, 0.6, Lo);
+      vec3 pc = mix(vec3(0.085, 0.088, 0.092), vec3(0.15, 0.143, 0.132), tile) * mix(0.85, 1.15, clamp(Lo * 2.0, 0.0, 1.0));
+      if (dist < 450.0) {
+        float f = 1.0 - smoothstep(200.0, 450.0, dist);
+        vec3 tx = texture2D(uPav, vW.xz / 3.0).rgb, tp = texture2D(uPav, vW.xz / 2.2 + 0.31).rgb;
+        pc *= mix(1.0, mix(tx.r, tp.g, tile) * 2.0, f);
+      }
+      col = mix(col, pc, pav);
+    }
+    if (soilF > 0.01) {
+      vec3 sc = col * clamp(0.28 / max(Lo, 1e-3), 0.4, 1.0);
+      if (dist < 450.0) sc *= mix(1.0, texture2D(uPav, vW.xz / 1.4 + 0.53).b * 2.0, 1.0 - smoothstep(200.0, 450.0, dist));
+      col = mix(col, sc, soilF);
+    }
+  }
   // --- farba ortofota: letecká snímka má modrozelený nádych a modré tiene → vegetácia k žltozelenej
   //     (sivé cesty, strechy a polia sa nemenia, veg ≈ 0) ---
   float veg = clamp((col.g - col.r) / max(col.g, 1e-4) * 3.0, 0.0, 1.0);
@@ -91,7 +130,7 @@ void main(){
   if (dist < 700.0) {
     vec3 avg = texture2D(uOrtho, uv, 3.5).rgb;
     float L = dot(col, vec3(0.2126, 0.7152, 0.0722)), La = dot(avg, vec3(0.2126, 0.7152, 0.0722));
-    col *= pow(clamp(La / max(L, 1e-4), 1.0, 3.0), 0.4 * (1.0 - smoothstep(250.0, 700.0, dist)));
+    col *= pow(clamp(La / max(L, 1e-4), 1.0, 3.0), 0.4 * (1.0 - smoothstep(250.0, 700.0, dist)) * (1.0 - pav) * (1.0 - soilF));
   }
   // zblízka je 1 m ortofoto rozmazané – textúra trávy (jas, farbu necháva ortofotu), dve mierky proti opakovaniu;
   // k tomu škvrny sviežej a suchšej trávy (veľké pomalé + menšie) a výška trávy pre jemný reliéf nižšie
@@ -99,10 +138,10 @@ void main(){
   if (dist < 450.0) {
     float fade = 1.0 - smoothstep(180.0, 450.0, dist);
     float ga = texture2D(uGrass, vW.xz / 3.1).r, gb = texture2D(uGrass, vW.xz / 13.7 + 0.37).r;
-    col *= mix(1.0, ga * gb * 4.0, 0.5 * fade);
+    col *= mix(1.0, ga * gb * 4.0, 0.5 * fade * (1.0 - pav) * (1.0 - 0.6 * soilF));
     float pv = vnoise(vW.xz * 0.045) * 0.6 + vnoise(vW.xz * 0.21 + 1.7) * 0.4;
     col *= mix(vec3(1.0), mix(vec3(0.86, 1.0, 1.08), vec3(1.16, 1.05, 0.72), pv), veg * fade * 0.8);
-    gh = texture2D(uGrass, vW.xz / 3.1, 2.0).r * 0.5 + gb * 0.5;
+    gh = mix(texture2D(uGrass, vW.xz / 3.1, 2.0).r * 0.5 + gb * 0.5, 0.5, pav);
     nearF = 1.0 - smoothstep(60.0, 160.0, dist);
   }
   // lesná pôda: kde sa kreslia všetky stromy, ortofoto by pod nimi ukazovalo koruny zhora →
@@ -390,7 +429,7 @@ export class Ground {
         uDB: { value: new THREE.Vector4(0, 0, 1, 0) },
         uStep: { value: 40 },
         uForest: FOREST.tex, uFNear: FOREST.near, uGrass: { value: rep(grassUrl, false) }, uFloor: { value: rep(floorUrl, true) },
-        uShore: { value: rep(shoreUrl, false) }, uNearW: { value: nearWaterTexture() }, uShoreD: { value: mobile ? 200 : 320 }, uWindT: shared.uWindT,
+        uShore: { value: rep(shoreUrl, false) }, uPav: { value: rep(pavedUrl, false) }, uNearW: { value: nearWaterTexture() }, uShoreD: { value: mobile ? 200 : 320 }, uWindT: shared.uWindT,
         uCan: CANOPY.tex, uCanB: CANOPY.b,
       },
     });

@@ -21,6 +21,8 @@ z `sparse_grass` (len jas, jemná textúra trávy zblízka), https://polyhaven.c
 `dry_river_pebbles` (okruhliaky), `brown_mud_rocks_01` (bahno s kameňmi); balí `tools/terrain/shore_tex.py`.
 `src/assets/terrain/church_detail.webp` = `roof_slates_02` (šindeľ, kanál R) a `worn_mossy_plasterwall` (omietka, kanál G),
 len jas, 512 px; kostol na Slanickom ostrove; balí `tools/models/church_tex.py`.
+`src/assets/terrain/ground_detail.webp` = `asphalt_02` (asfalt, R), `concrete_pavers` (zámková dlažba, G) a `brown_mud_dry` (hlina, B),
+len jas, 512 px; cesty, chodníky a holá zem na teréne zblízka; balí `tools/terrain/ground_tex.py`.
 
 ## Stromy – Poly Haven (licencia CC0)
 
