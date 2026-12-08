@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { AMB_GLSL, ENV_GLSL, FOG_GLSL, shared } from '../core/materials';
+import { ENV_SHADOW_LAYER } from '../render/shadow';
+import churchDetUrl from '../assets/terrain/church_detail.webp?url';
+import { AMB_GLSL, ENV_GLSL, ENV_SHADOW_GLSL, FOG_GLSL, shared } from '../core/materials';
 import { cross, dot, hash, hx, mulS, norm, sub } from '../core/math';
 import { LM, groundH } from './data';
 import { INTAKE } from './dam';
@@ -25,7 +27,7 @@ const ACCENT = ['#c4674a', '#d9a23e', '#6f9a66', '#5d84a6', '#b4596c', '#d8be5a'
 const CHIMNEY = ['#8a4c3a', '#7a7470', '#a8a094'].map(hx);
 const CHUNK = 800;
 /** druh plochy pre shader (aA.x) */
-const WALL = 0, TILE = 1, METAL = 2, FLAT = 3, PLAIN = 4;
+const WALL = 0, TILE = 1, METAL = 2, FLAT = 3, PLAIN = 4, SHINGLE = 5; // SHINGLE = šindeľ (kostol na Slanickom ostrove)
 /** štýl steny (aU.w = štýl·2 + štít) */
 const HOUSE = 0, LOG = 1, BLOCKS = 2, CHURCH = 3, IND = 4;
 /** mriežka okien – rovnaká v shaderi (H, S) */
@@ -289,11 +291,11 @@ function addChurches(get: (x: number, z: number) => BB) {
   }
   {
     const [cx, cz] = LM.church, g = groundH(cx, cz), mb = get(cx, cz);
-    const W_ = hx('#d3cdbf'), R_ = hx('#4a4e55'), T_ = hx('#3a3f46'), S = 510;
+    const W_ = hx('#d3cdbf'), R_ = hx('#4f4840'), T_ = hx('#4a443c'), S = 510;
     churchBlock(mb, cx + 4, cz, 22, 10, g, g + 11, W_, S);
-    churchRoof(mb, cx + 4, cz, 22, 10, g, g + 11, 4.5, R_, W_, METAL, S);
+    churchRoof(mb, cx + 4, cz, 22, 10, g, g + 11, 4.5, R_, W_, SHINGLE, S);
     churchBlock(mb, cx + 8, cz + 7.5, 8, 5, g, g + 7, W_, S + 2);
-    churchRoof(mb, cx + 8, cz + 7.5, 8, 5, g, g + 7, 2.5, R_, W_, METAL, S + 2);
+    churchRoof(mb, cx + 8, cz + 7.5, 8, 5, g, g + 7, 2.5, R_, W_, SHINGLE, S + 2);
     // priečelie medzi vežami so vstupom
     churchBlock(mb, cx - 9.2, cz, 4.4, 1.4, g, g + 13, W_, S + 3, 3);
     for (const s of [-1, 1]) {
@@ -301,7 +303,7 @@ function addChurches(get: (x: number, z: number) => BB) {
       churchBlock(mb, cx - 9, tz, 4.6, 4.6, g, g + 23, W_, S + 4 + (s > 0 ? 1 : 0));
       const P = [PLAIN, g, g + 23, S];
       mb.box([cx - 9, 0, tz - 2.55], [1, 0, 0], [0, 0, 1], 2.55, 2.55, g + 23, g + 23.6, hx('#c4bdae'), P);
-      pyr(mb, cx - 9, g + 23.6, tz, 3.4, 6, 4, T_, Math.PI / 4, [METAL, g, g + 23.6, S]);
+      pyr(mb, cx - 9, g + 23.6, tz, 3.4, 6, 4, T_, Math.PI / 4, [SHINGLE, g, g + 23.6, S]);
       mb.box([cx - 9, 0, tz - 0.12], [1, 0, 0], [0, 0, 1], 0.12, 0.12, g + 29.4, g + 31.6, gold, P);
       mb.box([cx - 9, 0, tz - 0.1], [1, 0, 0], [0, 0, 1], 0.5, 0.1, g + 30.7, g + 30.9, gold, P);
     }
@@ -329,10 +331,11 @@ void main(){
 const FS = /* glsl */ `
 varying vec3 vC; varying vec3 vW; varying vec3 vN; varying vec4 vA; varying vec4 vU;
 uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAmb; uniform vec3 uZen; uniform float uClipY;
-uniform float uHour; uniform vec4 uWindT;
+uniform float uHour; uniform vec4 uWindT; uniform sampler2D uDet;
 ${FOG_GLSL}
 ${AMB_GLSL}
 ${ENV_GLSL}
+${ENV_SHADOW_GLSL}
 float hh(vec2 p){ vec3 p3 = fract(vec3(mod(p.xyx, 289.0)) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
@@ -387,6 +390,9 @@ void main(){
       base *= 0.72;
       // kostol: svetlejšie lizény na rohoch a tmavší pás rímsy pod strechou
       base *= 1.0 + ch * (0.12 * step(min(u, L - u), 0.7) - 0.25 * step(eh - 0.9, h) * step(h, eh - 0.45) * (1.0 - gab));
+      // kostol: štruktúra a škvrny skutočnej omietky (Poly Haven), dolu zatečená a tmavšia
+      float pl = texture2D(uDet, vec2(u, h) / 3.2 + seed * 7.0).g;
+      base *= mix(1.0, 0.82 + 0.36 * pl - 0.12 * smoothstep(1.6, 0.0, h), ch * near);
     }
     occl *= mix(0.78, 1.0, smoothstep(0.0, 0.5, min(u, L - u)));
     occl *= mix(0.75, 1.0, smoothstep(0.3, 1.5, h));
@@ -522,7 +528,7 @@ void main(){
       float gu = (wallH(u + e, h, sd, wood, blk, off, S, H) - h0) / e, gy = (wallH(u, h + e, sd, wood, blk, off, S, H) - h0) / e;
       n = normalize(n - (gu * (su < 0.0 ? -1.0 : 1.0) * T + gy * vec3(0.0, 1.0, 0.0)) * near * (1.0 - win) * (1.0 - door));
     }
-  } else if (kind < 2.5) {
+  } else if (kind < 2.5 || kind > 4.5) {
     // šikmá strecha: súradnice po spáde (s) a naprieč (t)
     float nxz = max(length(n.xz), 0.05);
     vec2 dd = n.xz / nxz;
@@ -530,7 +536,22 @@ void main(){
     float age = vn(vW.xz * 0.15 + seed * 40.0);
     float ey = vW.y - vA.z;
     occl *= mix(0.72, 1.0, smoothstep(-0.45, 0.05, ey));  // žľab a okraj pri odkvape
-    if (kind < 1.5) {
+    if (kind > 4.5) {
+      // šindeľ (Poly Haven roof_slates_02): textúra 2 m × 2 m po spáde, zvetraný sivohnedý, bez lesku
+      vec2 su2 = vec2(t, -s) / 3.5;
+      float d = 1.0 - smoothstep(0.04, 0.3, fwidth(su2.x));   // mipmapy zvládnu zmenšenie, v diaľke len priemer
+      float sv = texture2D(uDet, su2).r;
+      // zvetranie: tmavšie pruhy stekajúcej vody a machu po spáde, svetlejšie vybielené miesta
+      float stk = vn(vec2(t * 1.3, s * 0.12) + seed * 17.0), blot = vn(vec2(t, s) * 0.35 + 9.0);
+      base *= mix(1.0, 0.55 + 0.9 * sv, d) * (0.78 + 0.3 * age) * (0.75 + 0.45 * stk) * (0.9 + 0.2 * blot);
+      shin = 0.02;
+      if (d > 0.01) {
+        vec3 Ur = normalize(vec3(0.0, 1.0, 0.0) - n * n.y + vec3(0.0, 1e-4, 0.0)), Tr = vec3(-dd.y, 0.0, dd.x);
+        float e = 1.0 / 512.0;
+        float gs = (texture2D(uDet, su2 - vec2(0.0, e)).r - sv), gt = (texture2D(uDet, su2 + vec2(e, 0.0)).r - sv);
+        n = normalize(n - (gs * Ur + gt * Tr) * 0.35 * d);
+      }
+    } else if (kind < 1.5) {
       // škridla: rady po 0,33 m s tienistou hranou, škridly 0,24 m posunuté v každom rade
       float rr = s / 0.33, row = floor(rr);
       float tt = t / 0.24 + 0.5 * mod(row, 2.0);
@@ -566,7 +587,7 @@ void main(){
     // balkóny, komíny, atika
     base *= 0.9 + 0.15 * vn(vW.xz * 2.0 + vW.y);
   }
-  float dif = max(dot(n, uL), 0.0);
+  float dif = max(dot(n, uL), 0.0) * envShadow(vW + normalize(vN) * 0.15);
   vec3 amb = ambient(n);
   vec3 col = base * (uSun * dif + amb * 0.9) * occl;
   if (shin > 0.0) {
@@ -584,8 +605,16 @@ function buildingMaterial(): THREE.ShaderMaterial {
     fragmentShader: FS,
     vertexColors: true,
     side: THREE.DoubleSide,
-    uniforms: { ...shared },
+    uniforms: { ...shared, uDet: { value: churchDetail() } },
   });
+}
+/** detail kostola: R šindeľ, G omietka (tools/models/church_tex.py, Poly Haven CC0) */
+function churchDetail(): THREE.Texture {
+  const t = new THREE.TextureLoader().load(churchDetUrl);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.NoColorSpace;
+  t.anisotropy = 4;
+  return t;
 }
 
 export async function buildBuildings(scene: THREE.Scene): Promise<BuildingChunk[]> {
@@ -611,6 +640,7 @@ export async function buildBuildings(scene: THREE.Scene): Promise<BuildingChunk[
   for (const [key, mb] of groups) {
     const [i, j] = key.split('_').map(Number);
     const mesh = new THREE.Mesh(mb.geometry(), mat);
+    mesh.layers.enable(ENV_SHADOW_LAYER); // vrhá tieň (EnvShadow)
     scene.add(mesh);
     out.push({ mesh, cx: (i + 0.5) * CHUNK, cz: (j + 0.5) * CHUNK, r: CHUNK * 0.71 });
   }

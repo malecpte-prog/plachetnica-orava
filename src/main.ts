@@ -15,7 +15,7 @@ import { createOceanFFT } from './ocean/fft';
 import { buildOcean } from './ocean/ocean';
 import type { SeaState } from './ocean/spectrum';
 import { Pipeline, type Quality } from './render/pipeline';
-import { BoatShadow } from './render/shadow';
+import { BoatShadow, EnvShadow } from './render/shadow';
 import { audioVisibility, soundDebug, soundUpd } from './ui/audio';
 import { $ } from './ui/dom';
 import { hud, initHud } from './ui/hud';
@@ -127,6 +127,8 @@ async function main() {
   careerLoad();
   const activeView = () => views.find((v) => v.boat === B)!;
   const shadow = new BoatShadow(MOBILE ? 1024 : 2048);
+  // tiene budov, hrádze a pomníkov okolo kamery (prekresľuje sa len pri posune kamery / pohybe slnka)
+  const envSh = MOBILE ? new EnvShadow(1024, 110) : new EnvShadow(2048, 180);
   initHud(ov);
   initInput(ov);
   mainMenuLoading('Hotovo');
@@ -282,6 +284,8 @@ async function main() {
     const big = B.type === 'orava' ? 2 : B.type === 'tp52' ? 1 : 0;
     shadow.setRadius([16, 27, 32][big]);
     shadow.render(renderer, scene, [bp[0], bp[1] + [4, 8, 6][big], bp[2]]);
+    envSh.on = LEVELS[qLvl].refl > 0;
+    envSh.update(renderer, scene, cam, WL);
     pipe.reflect = G.reflect && LEVELS[qLvl].refl > 0;
     const tl = towLine();
     tow.visible = !!tl;

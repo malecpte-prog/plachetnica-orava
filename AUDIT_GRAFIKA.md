@@ -35,7 +35,7 @@ Legenda: ✅ hotové · 🟡 čiastočné / základné · ❌ chýba
 | Jednotné svetlo | ✅ | 0.1.60: všetky materiály používajú `ambient(n)` / `envAt` / `shade` z `core/materials.ts` – rovnaké svetlo oblohy (smerové, s odrazom od zeme), mení sa s časom a počasím. |
 | Meranie výkonu | ✅ | 0.1.60: Test výkonu vo vývojárskom menu (pevná trasa, ms na snímku, porovnanie s minulým meraním); úroveň kvality pre slabý tablet. |
 | Bloom | ❌ chýba | Odlesk slnka na vode a na chróme nežiari. |
-| Tiene | 🟡 čiastočné | Tieň má iba hráčova loď (`render/shadow.ts`). Terén, stromy a budovy nevrhajú tiene. |
+| Tiene | ✅ / 🟡 | Hráčova loď (`render/shadow.ts`); stromy na terén cez mapu korún (0.1.49); 0.1.62: budovy, hrádza a pomníky okolo kamery (`EnvShadow`). Loď ani hladina tieň budov nedostanú. |
 
 ### 3. Voda a interakcia
 

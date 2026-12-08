@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import bushUrl from '../assets/models/trees/bush.webp?url';
-import { AMB_GLSL, FOG_GLSL, shared } from '../core/materials';
+import { AMB_GLSL, ENV_SHADOW_GLSL, FOG_GLSL, shared } from '../core/materials';
 import { hash } from '../core/math';
+import { CANOPY } from './treeForest';
 import { WL, groundH, maskAt } from './data';
 import { PIERS } from '../game/harbors';
 
@@ -173,8 +174,10 @@ const FS = /* glsl */ `
 uniform sampler2D map; uniform float uHasMap; uniform vec3 uTint; uniform float uFoliage; uniform float uClipY;
 uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAmb;
 varying vec2 vUv; varying vec3 vW; varying vec3 vN; varying float vRnd; varying float vH;
+uniform sampler2D uCan; uniform vec4 uCanB;
 ${FOG_GLSL}
 ${AMB_GLSL}
+${ENV_SHADOW_GLSL}
 void main(){
   if (vW.y < uClipY) discard;
   vec4 t = uHasMap > 0.5 ? texture2D(map, vUv) : vec4(1.0);
@@ -186,7 +189,15 @@ void main(){
     // rastliny: svetlo zhora a presvitanie, spodok tmavší (tieň vo vnútri trsu)
     float ndl = 0.55 + 0.45 * abs(dot(n, uL));
     float ao = 0.45 + 0.55 * vH;
-    col = alb * (uSun * uL.y * ndl * 0.85 * ao + mix(uGroundAmb, uSkyAmb, 0.4 + 0.6 * vH) * ao);
+    // pod korunou stromu (mapa korún CANOPY): menej slnka aj oblohy; tiene budov a pomníkov
+    float sun = envShadow(vW + vec3(0.0, 0.3, 0.0)), sky = 1.0;
+    if (uCanB.w > 0.5) {
+      vec2 cu = (vW.xz - uCanB.xy) / uCanB.z;
+      cu.y = 1.0 - cu.y;
+      float cov = texture2D(uCan, cu).r * smoothstep(0.5, 0.4, max(abs(cu.x - 0.5), abs(cu.y - 0.5)));
+      sun *= 1.0 - 0.8 * cov; sky = 1.0 - 0.4 * cov;
+    }
+    col = alb * (uSun * uL.y * ndl * 0.85 * ao * sun + mix(uGroundAmb, uSkyAmb, 0.4 + 0.6 * vH) * ao * sky);
   } else {
     float ndl = max(dot(n, uL), 0.0);
     col = alb * (uSun * ndl + ambient(n));
@@ -213,7 +224,7 @@ export class Shore {
       geo.instanceCount = 0;
       const mat = new THREE.ShaderMaterial({
         vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide,
-        uniforms: { ...shared, map: { value: tex }, uHasMap: { value: tex ? 1 : 0 }, uTint: { value: new THREE.Vector3(...tint) }, uFoliage: { value: foliage ? 1 : 0 }, uFar: this.far, uSway: { value: sway } },
+        uniforms: { ...shared, uCan: CANOPY.tex, uCanB: CANOPY.b, map: { value: tex }, uHasMap: { value: tex ? 1 : 0 }, uTint: { value: new THREE.Vector3(...tint) }, uFoliage: { value: foliage ? 1 : 0 }, uFar: this.far, uSway: { value: sway } },
       });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.frustumCulled = false;

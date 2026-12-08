@@ -4,6 +4,7 @@ import { flatMaterial } from '../core/materials';
 import { hash, hx, srnd } from '../core/math';
 import { LM, groundH } from './data';
 import { buildDam } from './dam';
+import { ENV_SHADOW_LAYER } from '../render/shadow';
 
 /** priehradný múr (dam.ts), lapidárium na Slanickom ostrove, socha Bernoláka (kostoly sú v buildings.ts) */
 export function buildLandmarks(scene: THREE.Scene): void {
@@ -65,7 +66,9 @@ export function buildLandmarks(scene: THREE.Scene): void {
     m.box(x, g + 6.2, z, 0.9, 1, 0.9, hx('#4a4438'));
     m.box(x, g + 6.85, z, 0.7, 0.5, 0.75, hx('#3f3a30'));
   }
-  scene.add(new THREE.Mesh(m.geometry(), flatMaterial()));
+  const lm = new THREE.Mesh(m.geometry(), flatMaterial());
+  lm.layers.enable(ENV_SHADOW_LAYER); // lapidárium a socha vrhajú tieň
+  scene.add(lm);
 }
 
 /** kváder otočený o uhol a okolo zvislej osi a naklonený o lean okolo osi x (lapidárium) */
