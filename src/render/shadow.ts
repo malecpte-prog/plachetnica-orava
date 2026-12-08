@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { SUN } from '../core/materials';
+import { SUN, shared } from '../core/materials';
+const envShadowU = shared;
 
 /*
  * Tieň lode: hĺbková mapa z pohľadu slnka okolo lode (trup, plachty, lanovie).
@@ -71,6 +72,63 @@ export class BoatShadow {
     c.lookAt(cx, center[1], cz);
     c.updateMatrixWorld(true);
     shadowU.uShadowM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+    const prevOver = scene.overrideMaterial, prevTarget = renderer.getRenderTarget(), prevBg = scene.background;
+    scene.overrideMaterial = this.depthMat;
+    scene.background = null;
+    renderer.setRenderTarget(this.rt);
+    renderer.clear(true, true, false);
+    renderer.render(scene, c);
+    renderer.setRenderTarget(prevTarget);
+    scene.overrideMaterial = prevOver;
+    scene.background = prevBg;
+  }
+}
+
+/*
+ * Tiene budov, hrádze a pomníkov (vrstva 3) na terén, steny a strechy: hĺbková mapa z pohľadu slnka okolo kamery.
+ * Statické objekty → mapa sa prekreslí len pri posune kamery o štvrtinu oblasti alebo pri pohybe slnka.
+ * Stromy sem nepatria (tiene stromov kreslí terén z mapy korún CANOPY).
+ */
+export const ENV_SHADOW_LAYER = 3;
+export { ENV_SHADOW_GLSL } from '../core/materials';
+
+export class EnvShadow {
+  private rt: THREE.WebGLRenderTarget;
+  private cam: THREE.OrthographicCamera;
+  private depthMat = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
+  private last = [1e9, 0, 1e9];
+  private lastSun = new THREE.Vector3();
+  on = true;
+
+  constructor(size: number, private R: number) {
+    this.rt = new THREE.WebGLRenderTarget(size, size, {
+      depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType),
+      minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false,
+    });
+    this.rt.depthTexture!.minFilter = this.rt.depthTexture!.magFilter = THREE.NearestFilter;
+    this.cam = new THREE.OrthographicCamera(-R, R, R, -R, 1, 900);
+    this.cam.layers.set(ENV_SHADOW_LAYER);
+    envShadowU.uEnvSh.value = this.rt.depthTexture;
+    envShadowU.uEnvShTexel.value = 1 / size;
+  }
+
+  /** prekreslí mapu, keď sa kamera posunula alebo sa pohlo slnko; vypnuté pri nízkom slnku a v noci */
+  update(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam: number[], ground: number) {
+    const on = this.on && SUN.y > 0.03;
+    envShadowU.uEnvShOn.value = on ? 1 : 0;
+    if (!on) { this.last[0] = 1e9; return; }
+    const R = this.R;
+    if (Math.hypot(cam[0] - this.last[0], cam[2] - this.last[2]) < R * 0.25 && SUN.angleTo(this.lastSun) < 0.004) return;
+    // stred oblasti trochu pred kamerou nie je potrebný – kamera sa točí; zarovnanie na texely proti blikaniu
+    const tex = (2 * R) / this.rt.width, cx = Math.round(cam[0] / tex) * tex, cz = Math.round(cam[2] / tex) * tex;
+    this.last = [cx, 0, cz];
+    this.lastSun.copy(SUN);
+    const c = this.cam;
+    c.position.set(cx + SUN.x * 450, ground + SUN.y * 450, cz + SUN.z * 450);
+    c.up.set(0, 1, 0);
+    c.lookAt(cx, ground, cz);
+    c.updateMatrixWorld(true);
+    envShadowU.uEnvShM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
     const prevOver = scene.overrideMaterial, prevTarget = renderer.getRenderTarget(), prevBg = scene.background;
     scene.overrideMaterial = this.depthMat;
     scene.background = null;

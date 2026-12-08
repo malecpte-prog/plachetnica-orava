@@ -37,7 +37,27 @@ export const shared = {
   uHour: { value: 12 },
   /** pri kreslení odrazu sa zahodí všetko pod hladinou */
   uClipY: { value: -1e9 },
+  /** tiene budov, hrádze a pomníkov okolo kamery (EnvShadow v render/shadow.ts, ENV_SHADOW_GLSL) */
+  uEnvSh: { value: null as THREE.Texture | null },
+  uEnvShM: { value: new THREE.Matrix4() },
+  uEnvShOn: { value: 0 },
+  uEnvShTexel: { value: 1 / 2048 },
 };
+export const ENV_SHADOW_GLSL = /* glsl */ `
+uniform sampler2D uEnvSh; uniform mat4 uEnvShM; uniform float uEnvShOn; uniform float uEnvShTexel;
+// w = bod sveta (už posunutý po normále), vracia 1 = slnko, 0 = tieň
+float envShadow(vec3 w){
+  if (uEnvShOn < 0.5) return 1.0;
+  vec4 s = uEnvShM * vec4(w, 1.0);
+  vec3 c = s.xyz / s.w * 0.5 + 0.5;
+  if (c.x < 0.0 || c.y < 0.0 || c.x > 1.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
+  float sh = 0.0, b = 0.0006;
+  for (int i = -1; i <= 1; i++)
+    for (int j = -1; j <= 1; j++)
+      sh += c.z - b > texture2D(uEnvSh, c.xy + vec2(float(i), float(j)) * uEnvShTexel).r ? 0.0 : 1.0;
+  vec2 e = min(c.xy, 1.0 - c.xy);
+  return mix(1.0, sh / 9.0, smoothstep(0.0, 0.1, min(e.x, e.y)));
+}`;
 
 /** farba oparu v smere pohľadu: k slnku teplejšia (rozptyl svetla), od slnka modrejšia – rovnaká pre oblohu aj hmlu */
 export const FOGC_GLSL = /* glsl */ `
@@ -143,6 +163,7 @@ uniform vec3 uL; uniform vec3 uSun; uniform vec3 uSkyAmb; uniform vec3 uGroundAm
 uniform float uMode; uniform float uTwo; uniform float uNoFog; uniform float uAl; uniform float uClipY;
 ${FOG_GLSL}
 ${AMB_GLSL}
+${ENV_SHADOW_GLSL}
 void main(){
   if (vW.y < uClipY) discard;
   vec3 n = normalize(vN);
@@ -150,6 +171,7 @@ void main(){
   if (uTwo > 0.5 && dot(n, v) < 0.0) n = -n;
   float d = max(dot(n, uL), 0.0);
   if (uTwo > 0.5) d = abs(dot(n, uL)) * 0.85 + 0.1;   // plachty presvitajú
+  else d *= envShadow(vW + n * 0.06);
   vec3 amb = ambient(n);
   vec3 col = uMode > 0.5 ? vC : vC * (uSun * d + amb);
   if (uNoFog < 0.5) col = applyFog(col, vW);

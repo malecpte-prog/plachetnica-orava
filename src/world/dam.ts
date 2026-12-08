@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { AMB_GLSL, ENV_GLSL, FOG_GLSL, FOG_U, shared } from '../core/materials';
+import { ENV_SHADOW_LAYER } from '../render/shadow';
+import { AMB_GLSL, ENV_GLSL, ENV_SHADOW_GLSL, FOG_GLSL, FOG_U, shared } from '../core/materials';
 import { cross, hash, hx, norm, sub } from '../core/math';
 import { groundH } from './data';
 import { DAM, DAM_PTS, faceD, type DamPt } from './damShape';
@@ -328,6 +329,7 @@ uniform vec4 uWindT; uniform vec4 uJet; uniform float uRoad;
 ${FOG_GLSL}
 ${AMB_GLSL}
 ${ENV_GLSL}
+${ENV_SHADOW_GLSL}
 ${NOISE_GLSL}
 ${DARK_GLSL}
 /** reliéf betónu [m]: dilatačné škáry po 15 m, pracovné škáry debnenia po 1,5 m (odsadenie), nerovnosti */
@@ -444,7 +446,7 @@ void main(){
     wk = 1.0 - foam;
     shin = 0.0;
   }
-  float dif = max(dot(n, uL), 0.0);
+  float dif = max(dot(n, uL), 0.0) * envShadow(vW + normalize(vN) * 0.2);
   vec3 amb = ambient(n);
   vec3 col = base * (uSun * dif + amb * 0.9) * occl;
   if (shin > 0.0) col += uSun * pow(max(dot(rd, uL), 0.0), mix(12.0, 80.0, shin)) * shin * (0.2 + F) * dif * 1.5 + sky * F * shin * 0.5;
@@ -505,7 +507,9 @@ export function buildDam(scene: THREE.Scene): void {
       uRoad: { value: DAM.road },
     },
   });
-  scene.add(new THREE.Mesh(geo, mat));
+  const dm = new THREE.Mesh(geo, mat);
+  dm.layers.enable(ENV_SHADOW_LAYER); // vrhá tieň (EnvShadow)
+  scene.add(dm);
   // hmla: niekoľko plôch na každý dopad prúdu
   const pos: number[] = [], uv: number[] = [], am: number[] = [], idx: number[] = [];
   let k = 0;

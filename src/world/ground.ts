@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AMB_GLSL, ENV_GLSL, FOG_GLSL, FOG_U, shared } from '../core/materials';
+import { AMB_GLSL, ENV_GLSL, ENV_SHADOW_GLSL, FOG_GLSL, FOG_U, shared } from '../core/materials';
 import { GX0, GZ0, HNX, HNZ, HQ, HS, MS, MX, MZ, WL, maskImage } from './data';
 import orthoUrl from '../assets/terrain/orto.webp';
 import grassUrl from '../assets/terrain/detail_grass.webp';
@@ -65,6 +65,7 @@ const vec3 SH_MUD = vec3(0.058, 0.048, 0.036);
 ${FOG_GLSL}
 ${AMB_GLSL}
 ${ENV_GLSL}
+${ENV_SHADOW_GLSL}
 float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p){
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -203,6 +204,7 @@ void main(){
       tsh = 1.0 - 0.7 * s * ce * smoothstep(0.02, 0.12, uL.y);
     }
   }
+  tsh *= envShadow(vW + n * 0.3);   // tiene budov, hrádze a pomníkov
   vec3 lit = col * (uSun * flat_ * rel * tsh + amb * 0.9 * tao);
   // mokrý breh sa leskne: odlesk slnka na mokrých kamienkoch a tenkej vrstve vody
   if (wetness > 0.01) {
@@ -378,6 +380,7 @@ export class Ground {
       uniforms: {
         uL: shared.uL, uSun: shared.uSun, uSkyAmb: shared.uSkyAmb, uGroundAmb: shared.uGroundAmb,
         ...FOG_U, uClipY: shared.uClipY, uZen: shared.uZen, uCover: shared.uCover,
+        uEnvSh: shared.uEnvSh, uEnvShM: shared.uEnvShM, uEnvShOn: shared.uEnvShOn, uEnvShTexel: shared.uEnvShTexel,
         uWL: { value: WL }, uDF: { value: 1400 },
         uMask: { value: mk }, uMB: { value: new THREE.Vector4(GX0 - MS * 0.5, GZ0 - MS * 0.5, MX * MS, MZ * MS) },
         uH: { value: ht }, uNrm: { value: nt }, uOrtho: { value: ot }, uDet: { value: ot },
