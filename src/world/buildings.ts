@@ -5,6 +5,7 @@ import { AMB_GLSL, ENV_GLSL, ENV_SHADOW_GLSL, FOG_GLSL, shared } from '../core/m
 import { cross, dot, hash, hx, mulS, norm, sub } from '../core/math';
 import { LM, groundH, maskAt } from './data';
 import { INTAKE } from './dam';
+import { solidPoly, solidRect } from '../game/solids';
 import buildingsUrl from '../assets/terrain/buildings.json?url';
 
 /*
@@ -341,6 +342,7 @@ function prism(mb: BB, cx: number, y0: number, y1: number, cz: number, r: number
 }
 /** kváder kostola (loď / veža) s osou x; okná, hodiny a dvere kreslí shader (štýl CHURCH); door = stena 0..3 so vstupom */
 function churchBlock(mb: BB, cx: number, cz: number, L: number, W: number, g: number, e: number, col: number[], seed: number, doorWall = -1) {
+  solidRect(cx, cz, L, W);
   const l = L / 2, w = W / 2, ctr = [cx, (g + e) / 2, cz], A = [WALL, g, e, seed];
   const c = [[-l, -w], [l, -w], [l, w], [-l, w]];
   for (let k = 0; k < 4; k++) {
@@ -739,6 +741,9 @@ export async function buildBuildings(scene: THREE.Scene): Promise<BuildingChunk[
     const seed = Math.floor(hash(n, 13) * 1000); // celé číslo 0..999 – v shaderi presne rovnaké v každom pixeli
     if (d.b) addRect(mb, d, seed);
     else addPoly(mb, d, seed);
+    // pôdorys = prekážka pre chodca
+    if (d.b) solidRect(d.b[0], d.b[1], d.b[2], d.b[3], d.b[4]);
+    else solidPoly(d.p!.flat());
   }
   addChurches(get);
   addDamBuildings(get);

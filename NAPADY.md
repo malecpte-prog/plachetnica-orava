@@ -42,6 +42,12 @@ Tieto veci sú v hre hotové a hrateľné; neskôr ich budeme ladiť podľa skú
 ### Kariéra (rozšírenia)
 - Záchrana plavca vo vode; poplatky za mólo/kotvisko a údržba plachiet.
 
+### Pešo a pod vodou (plán po krokoch)
+- **Plávanie** na hladine (animácie Quaternius UAL, CC0: `Swim_Idle_Loop`, `Swim_Fwd_Loop`; treba preniesť na kostru Rocketbox), skok do vody z mola (`Jump_*`).
+- **Vyliezanie z vody** na mólo / loď (Quaternius UAL2 `ClimbUp_1m_RM`, CC0), náhradou jednoduchá IK.
+- **Potápanie a podvodný svet**: dno z hĺbkových dát, kalná voda s krátkym dohľadom, hladina zdola, ryby, zvyšky zatopených obcí (Slanica, Ústie, Osada, Hámre).
+- Vystúpiť aj z lode na kotve pri brehu (plytčina), lavičky na sedenie, ľudia na ostrove.
+
 ### Hrateľnosť
 - Prevrátenie jednoplachetnice ako **minihra** (vzpriamenie je zatiaľ automatické); ovládanie mečovej dosky.
 - **Časovky / duch:** obeh okolo Slanického ostrova na čas, „duch“ najlepšej jazdy ako priesvitná loď.
@@ -56,6 +62,7 @@ Tieto veci sú v hre hotové a hrateľné; neskôr ich budeme ladiť podľa skú
 - Rozdeliť `ui/hud.ts` (771 riadkov) – keď sa bude meniť.
 
 ## Hotovo
+- (0.1.67) **Vystúpenie z lode a chôdza po pevnine** (krok 1 plánu „pešo a pod vodou“): z lode priviazanej pri móle tlačidlo „Vystúpiť“ (F) – postava (Rocketbox, animácie státia, chôdze a behu, MIT) chodí po mólach, brehu, Slanickom ostrove aj po meste. Na dotyk joystick ľavým palcom (až po okraj = beh), kamera ťahaním vpravo; na PC W A S D a Shift. Kamera za postavou / z očí / zhora, na mape žltá bodka. Budovy, kmene stromov, voda a príliš strmý svah zastavia. „Nastúpiť“ pri ľubovoľnej lodi priviazanej pri móle (v kariére len vlastnej). V Prístave č. 1 pribudla lávka z nábrežia na plávajúce mólo MP Orava.
 - (kód) **Upratanie**: `ui/input.ts` rozdelený na `ui/menu.ts` (menu, preteky, šampionát, kariéra) a `ui/input.ts` (ovládanie); NAPADY a audit grafiky aktualizované podľa skutočného stavu.
 - (0.1.64) **Oravské domy pri vode** (krok 3, druhá časť): malé rodinné domy do ~350 m od jazera (374 domov) dostanú typ zo súpravy 8 oravských domov podľa pôdorysu, výšky a nameranej strechy – drevenica s podlomenicou, chata z dosiek, dom s dreveným štítom a balkónom, dom s vikiermi, dom s polvalbou, „kocka“ s valbou a stieškou nad vchodom, bungalov, dom s krytým vchodom na stĺpikoch. Polohy a výšky ostávajú skutočné. Pod domami už nie sú červené fľaky z posunutých striech na leteckej snímke.
 - (0.1.63) **Cesty a chodníky zblízka** (krok 3, prvá časť – terén): z farby leteckej snímky hra rozozná trávu, spevnené plochy a holú zem. Zblízka (do ~450 m) majú cesty, parkoviská a chodníky asfalt alebo zámkovú dlažbu a hlina a piesok vlastnú štruktúru (textúry Poly Haven, CC0) s ostrejšími okrajmi. Prejasnené miesta snímky sú stlmené na skutočný jas, takže cesty a trávniky na slnku nežiaria bielo. (Súpravu oravských domov doplnila 0.1.64.)

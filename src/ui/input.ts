@@ -1,6 +1,7 @@
 import { $ } from './dom';
 import { clamp } from '../core/math';
-import { B, G, dropAnchor, fleet, setActive, type Boat, idleLever } from '../game/state';
+import { B, FOOT, G, dropAnchor, fleet, setActive, type Boat, idleLever } from '../game/state';
+import { boardBoat, boardTarget, canLeave, leaveBoat } from '../game/walk';
 import { hasSpi, spiName } from '../game/boats';
 import { reg, regattaStart, setRaceOver } from '../game/regatta';
 import { audioInit, beep, chain, horn, setMuted } from './audio';
@@ -173,12 +174,62 @@ export function swapBoat() {
   say('Prestúpil si na: ' + t.def.name + '.\n' + (HELP[t.type] ?? '').split('\n').slice(1, 3).join('\n'), 5);
 }
 
+/** Vystúpiť na mólo / Nastúpiť na loď pri móle */
+export function toggleWalk() {
+  if (G.state === 'title') return;
+  const err = FOOT.on ? boardBoat() : leaveBoat();
+  if (err) { say(err, 2.5); return; }
+  beep(520, 0.07, 0.07);
+  if (FOOT.on) say('Si na móle. Chôdza: ľavý palec (W A S D, Shift = beh), kamera: ťahanie vpravo.\nNa loď nastúpiš tlačidlom „Nastúpiť“ (F), keď stojíš pri nej.', 5);
+  else say('Si na palube: ' + B.def.name + '.', 2);
+  lastBtn = '';
+  refreshButtons();
+}
+let walkT = -1, walkS = '';
+/** stav tlačidla chôdze: 'off' = vystúpiť, 'on' = nastúpiť, '' = skryté (zisťuje sa 4× za sekundu) */
+function walkState(): string {
+  if (G.simT - walkT < 0.25 && G.simT >= walkT) return walkS;
+  walkT = G.simT;
+  walkS = FOOT.on ? (boardTarget() ? 'on' : '') : canLeave() ? 'off' : '';
+  return walkS;
+}
+/** pohyb pešo: joystick (dotyk) alebo klávesy; y > 0 = dopredu (od kamery) */
+export function walkInput(): { x: number; y: number; run: boolean } {
+  let x = 0, y = 0;
+  if (keys.KeyW || keys.ArrowUp) y += 1;
+  if (keys.KeyS || keys.ArrowDown) y -= 1;
+  if (keys.KeyA || keys.ArrowLeft) x -= 1;
+  if (keys.KeyD || keys.ArrowRight) x += 1;
+  const l = Math.hypot(x, y);
+  if (l > 0) { x /= l; y /= l; x *= 0.85; y *= 0.85; }
+  const j = UI.joy;
+  if (j) {
+    const r = joyR();
+    x = clamp((j.x - j.x0) / r, -1, 1);
+    y = clamp(-(j.y - j.y0) / r, -1, 1);
+  }
+  return { x, y, run: !!(keys.ShiftLeft || keys.ShiftRight) };
+}
+/** polomer joysticku [px] */
+export const joyR = () => clamp(Math.min(UI.W, UI.H) * 0.12, 45, 85);
+
 /** tlačidlá podľa typu lode a situácie */
 export function refreshButtons() {
+  const ws = G.state !== 'title' ? walkState() : '';
+  if (FOOT.on) {
+    const key = 'foot' + ws + G.state;
+    if (key === lastBtn) return;
+    lastBtn = key;
+    for (const b of Array.from(document.querySelectorAll<HTMLElement>('#tb .btn'))) b.style.display = 'none';
+    for (const id of ['menuBtn', 'snd', 'cam']) $(id).style.display = '';
+    $('walk').style.display = ws ? '' : 'none';
+    $('walk').textContent = 'Nastúpiť';
+    return;
+  }
   const d = B.def, swap = G.state !== 'title' && !!swapTarget();
   const mo = G.state !== 'title' ? moorState() : '';
   const jh = jobsHere();
-  const key = [d.type, B.fuel <= 1, B.anchored, swap, mo, canStartTour(), tour.on, B.sailsUp, B.mainOn, B.headOn, B.headsail, G.state, reg.on, B.capsized, B.righting, jh, !!job.cur, radio.t > 0, reg.done, reg.over].join();
+  const key = [ws, d.type, B.fuel <= 1, B.anchored, swap, mo, canStartTour(), tour.on, B.sailsUp, B.mainOn, B.headOn, B.headsail, G.state, reg.on, B.capsized, B.righting, jh, !!job.cur, radio.t > 0, reg.done, reg.over].join();
   if (key === lastBtn) return;
   lastBtn = key;
   layout(); // ovládače sa menia podľa režimu (plachty / motor)
@@ -203,6 +254,8 @@ export function refreshButtons() {
   show('skipRace', play && race && reg.on && reg.done && !reg.over);
   show('swap', swap);
   show('moor', !!mo);
+  show('walk', !!ws);
+  $('walk').textContent = 'Vystúpiť';
   $('moor').textContent = mo === 'off' ? 'Odraziť' : 'Priraziť';
   $('moor').classList.toggle('hot', mo === 'on');
   show('tour', play && canStartTour() && G.mode === 'free');
@@ -260,7 +313,7 @@ export function cycleCam() {
   G.camMode = (G.camMode + 1) % 3;
   G.camYaw = 0;
   G.camPitch = [0.22, 0, 0.9][G.camMode];
-  say(['Kamera: za loďou', 'Kamera: z paluby', 'Kamera: zhora'][G.camMode], 1.5);
+  say((FOOT.on ? ['Kamera: za postavou', 'Kamera: z očí', 'Kamera: zhora'] : ['Kamera: za loďou', 'Kamera: z paluby', 'Kamera: zhora'])[G.camMode], 1.5);
 }
 export function toggleSails() {
   if (!B.def.sails) return;
@@ -345,6 +398,13 @@ export function initInput(ov: HTMLCanvasElement): void {
         continue;
       }
       if (UI.mapBig) { UI.mapBig = false; mapT.clear(); continue; }
+      if (FOOT.on) {
+        // pešo: ľavá dolná časť = joystick chôdze, inde kamera
+        if (x < UI.W * 0.45 && y > UI.H * 0.3 && !UI.joy) { UI.joy = { id: t.identifier, x0: x, y0: y, x, y }; continue; }
+        if (UI.touchCam === null) { UI.touchCam = t.identifier; camDrag = { x, y }; }
+        else if (!pinch) pinch = { id: t.identifier, x, y };
+        continue;
+      }
       const s = sheetAt(x, y);
       if (s && UI.touchSh[s.k] == null) { UI.touchSh[s.k] = t.identifier; setSheet(s, y); continue; }
       if ((nearWheel(x, y) || (x < UI.W * 0.45 && y > UI.H * 0.3)) && UI.touchRud === null) { UI.touchRud = t.identifier; wheelGrab(x, y); continue; }
@@ -376,6 +436,7 @@ export function initInput(ov: HTMLCanvasElement): void {
     }
     const pd0 = pinch && UI.touchCam !== null ? Math.hypot(pinch.x - camDrag.x, pinch.y - camDrag.y) : 0;
     for (const t of Array.from(e.changedTouches)) {
+      if (UI.joy && t.identifier === UI.joy.id) { UI.joy.x = t.clientX; UI.joy.y = t.clientY; }
       if (t.identifier === UI.touchRud) wheelDrag(t.clientX, t.clientY);
       for (const s of UI.sliders) if (UI.touchSh[s.k] === t.identifier) setSheet(s, t.clientY);
       if (pinch && t.identifier === pinch.id) { pinch.x = t.clientX; pinch.y = t.clientY; }
@@ -400,6 +461,7 @@ export function initInput(ov: HTMLCanvasElement): void {
       if (tap && tap.id === t.identifier && e.type === 'touchend' && performance.now() - tap.t < 450 && UI.mapBig) mapTap(tap.x, tap.y);
       if (tap && tap.id === t.identifier) tap = null;
       mapT.delete(t.identifier);
+      if (UI.joy && t.identifier === UI.joy.id) UI.joy = null;
       if (t.identifier === UI.touchRud) UI.touchRud = null; // koleso ostáva tam, kde ho prst nechal
       if (t.identifier === UI.touchCam) { UI.touchCam = null; pinch = null; }
       if (pinch && t.identifier === pinch.id) pinch = null;
@@ -420,8 +482,9 @@ export function initInput(ov: HTMLCanvasElement): void {
       return;
     }
     if (UI.mapBig) { UI.mapBig = false; return; }
-    const s = sheetAt(e.clientX, e.clientY);
-    if (s) { mdown = { s }; setSheet(s, e.clientY); }
+    const s = FOOT.on ? null : sheetAt(e.clientX, e.clientY);
+    if (FOOT.on) mdown = { x: e.clientX, y: e.clientY };
+    else if (s) { mdown = { s }; setSheet(s, e.clientY); }
     else if (nearWheel(e.clientX, e.clientY)) { mdown = { wheel: true }; UI.touchRud = -1; wheelGrab(e.clientX, e.clientY); }
     else mdown = { x: e.clientX, y: e.clientY };
   });
@@ -460,6 +523,15 @@ export function initInput(ov: HTMLCanvasElement): void {
       return;
     }
     if (e.code === 'Escape') { if (UI.mapBig) UI.mapBig = false; else backToMenu(); return; }
+    if (e.code === 'KeyF') toggleWalk();
+    if (FOOT.on) {
+      // pešo: len kamera, mapa, zvuk (ovládanie lode nie)
+      if (e.code === 'KeyC') cycleCam();
+      if (e.code === 'KeyM') toggleSnd();
+      if (e.code === 'KeyN') { if (UI.mapBig) UI.mapBig = false; else openBig(); }
+      if (e.code === 'F11') { e.preventDefault(); if (isFS()) document.exitFullscreen?.(); else goFS(true); }
+      return;
+    }
     if (e.code === 'KeyK') toggleAnchor();
     if (e.code === 'KeyV') rightBoat();
     if (e.code === 'KeyP') swapBoat();
@@ -492,6 +564,7 @@ export function initInput(ov: HTMLCanvasElement): void {
   btn('right', () => { startTap(); rightBoat(); });
   btn('swap', () => { startTap(); swapBoat(); });
   btn('moor', () => { startTap(); toggleMoor(); });
+  btn('walk', () => { startTap(); toggleWalk(); });
   btn('tour', () => { startTap(); startTour(); });
   btn('jobs', () => { startTap(); openJobs(); });
   btn('radio', () => { startTap(); acceptRadio(); lastBtn = ''; });

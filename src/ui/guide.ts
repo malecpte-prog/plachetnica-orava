@@ -319,6 +319,8 @@ ${legend([
 <tr><td>Kotva</td><td>„Kotva“</td><td>K</td></tr>
 <tr><td>Priraziť / odraziť</td><td>„Priraziť“ (pod 1 kn bokom k mólu)</td><td>H</td></tr>
 <tr><td>Prestúpiť</td><td>„Prestúpiť“</td><td>P</td></tr>
+<tr><td>Vystúpiť na mólo · nastúpiť</td><td>„Vystúpiť“ (loď priviazaná pri móle) · „Nastúpiť“ (stojíš pri lodi)</td><td>F</td></tr>
+<tr><td>Chôdza pešo · beh</td><td>ľavý palec (joystick), až po okraj = beh; kamera ťahaním vpravo</td><td>W A S D (šípky), Shift = beh</td></tr>
 <tr><td>Motor (8 m, MP Orava)</td><td>páky SMER a VÝKON</td><td>E / Q, W / S</td></tr>
 <tr><td>Motorový čln: plyn · trim motora</td><td>páky PLYN a TRIM</td><td>W / S · E / Q</td></tr>
 <tr><td>MP Orava: radar ⇄ mapa · dosah</td><td>📡 / 🗺 · + / − v rohu</td><td>–</td></tr>
@@ -326,7 +328,7 @@ ${legend([
 <tr><td>Kariéra: úlohy · rádio</td><td>„Úlohy“ · „📻 Prijať“</td><td>U · R</td></tr>
 <tr><td>Výhliadková plavba · siréna</td><td>tlačidlá</td><td>J · B</td></tr>
 <tr><td>Zvuk</td><td>„Zvuk“</td><td>M</td></tr>
-<tr><td>Kamera</td><td>ťahaj prstom (otáčanie, sklon), dva prsty = priblíženie, „Kamera“ = za loďou / z paluby / zhora; zhora sa sklon mení od kolmého pohľadu až po tesne nad hladinu</td><td>C, myš ťahaním, koliesko = priblíženie</td></tr>
+<tr><td>Kamera</td><td>ťahaj prstom (otáčanie, sklon), dva prsty = priblíženie, „Kamera“ = za loďou / z paluby / zhora (pešo: za postavou / z očí / zhora); zhora sa sklon mení od kolmého pohľadu až po tesne nad hladinu</td><td>C, myš ťahaním, koliesko = priblíženie</td></tr>
 <tr><td>Pauza · návod</td><td>„☰ Menu“ → Návod</td><td>Esc</td></tr>
 </table>`,
   },
@@ -335,7 +337,8 @@ ${legend([
 <p>Ľudia v hre (kormidelníci, posádky, kapitán a cestujúci MP Orava, ľudia na mólach) sú postavy z knižnice
 <b>Microsoft Rocketbox</b> (licencia MIT, © 2020 Microsoft), pózy a pohyby z jej animácií. Ruky na kormidle, šote
 a volante a nohy pod popruhom dolaďuje hra podľa toho, čo loď práve robí – kormidelník jednoplachetnice sa pri
-vysedávaní skutočne vykláňa a ruka drží predĺženie páky.</p>
+vysedávaní skutočne vykláňa a ruka drží predĺženie páky. Keď vystúpiš na mólo, chodíš ako postava z tej istej knižnice
+(animácie státia, chôdze a behu Rocketbox, MIT) – po mólach, brehu a Slanickom ostrove; budovy, kmene stromov, voda a príliš strmý svah ťa zastavia.</p>
 <p>Stromy zblízka sú snímky skutočných 3D stromov z knižnice <b>Poly Haven</b> (CC0) – jedle, borovice a listnáče (aj staré stromy s nízkou korunou na Slanickom ostrove; z ich listov sú aj kríky na brehu)
 „odfotené“ z ôsmich strán; hra podľa uhla pohľadu ukáže tú správnu a nasvieti ju podľa slnka. Rovnaké stromy sú
 blízko aj ďaleko, v diaľke sa les len plynulo riedi. Lesná pôda, tráva zblízka a štrk, okruhliaky a bahno na brehu sú textúry z Poly Haven (CC0).</p>

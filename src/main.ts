@@ -8,7 +8,7 @@ import { fleetCollide, idlePhysics, physics, setOnTied, polarSpeed } from './gam
 import { tour, tourTied, tourUpdate } from './game/tour';
 import { moorNow } from './game/harbors';
 import { allRivals, reg, regUpdate } from './game/regatta';
-import { B, G, KOTVISKO, dropAnchor, fleet, makeBoat, onBoatSwitch, setActive, type Boat } from './game/state';
+import { B, FOOT, G, KOTVISKO, dropAnchor, fleet, makeBoat, onBoatSwitch, setActive, type Boat } from './game/state';
 import { W, sigHeight } from './game/waves';
 import { windAt, windUpdate, type WindPt } from './game/wind';
 import { createOceanFFT } from './ocean/fft';
@@ -19,7 +19,8 @@ import { BoatShadow, EnvShadow } from './render/shadow';
 import { audioVisibility, soundDebug, soundUpd } from './ui/audio';
 import { $ } from './ui/dom';
 import { hud, initHud } from './ui/hud';
-import { initInput, keyControls, refreshButtons } from './ui/input';
+import { initInput, keyControls, refreshButtons, walkInput } from './ui/input';
+import { endWalk, initWalk, walkCam, walkDbg, walkPose, walkUpdate } from './game/walk';
 import { chooseBoat, openSetup } from './ui/menu';
 import { UI, layout } from './ui/layout';
 import { msgUpdate, say } from './ui/messages';
@@ -121,6 +122,8 @@ async function main() {
   buildPiers(scene);
   const shore = new Shore(scene, MOBILE);
   const pierFolk = pierPeople(scene);
+  initWalk(scene);
+  onBoatSwitch(endWalk);
   buildBridge(scene);
   setOnTied(tourTied);
   setOnTied(careerTied);
@@ -202,11 +205,13 @@ async function main() {
     if (play) { regUpdate(dt); tourUpdate(dt); careerUpdate(dt); }
     for (const b of fleet) {
       if (b === B && play) {
-        keyControls(dt);
+        if (!FOOT.on) keyControls(dt);
         physics(B, dt);
       } else if (!b.hidden && !b.npc) idlePhysics(b, dt);
     }
     if (play) { fleetCollide(dt); eggUpdate(dt); }
+    // hráč pešo (vystúpil na mólo)
+    if (play && FOOT.on) { const w = walkInput(); walkUpdate(dt, w.x, w.y, w.run); }
     // súperi v regate
     if (play && reg.on) for (const r of reg.racers) if (!r.me) physics(r.b, dt);
     soundUpd();
@@ -236,11 +241,18 @@ async function main() {
     for (const v of views) v.update();
     pierFolk();
     updatePeople(frameDt);
+    walkPose();
     rivals();
     buoys();
     const boat = activeView(), bp = boat.boatPos();
     let Rc: M3;
-    if (G.camMode === 1) {
+    if (FOOT.on) {
+      // pešo: kamera za postavou (alebo z očí / zhora)
+      const wc = walkCam(G.camZoom[G.camMode]);
+      cam = wc.p;
+      Rc = wc.R;
+      camS = null;
+    } else if (G.camMode === 1) {
       // z paluby
       const BR = boat.boatR();
       cam = add(bp, mv3(BR, B.def.eye));
@@ -269,7 +281,7 @@ async function main() {
     camera.aspect = UI.W / UI.H;
     camera.updateProjectionMatrix();
     // horizont posunutý nahor, aby loď nebola schovaná za prístrojmi
-    camera.projectionMatrix.elements[9] = -((UI.panelH * 0.45) / UI.H);
+    camera.projectionMatrix.elements[9] = FOOT.on ? 0 : -((UI.panelH * 0.45) / UI.H);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     camera.updateMatrixWorld(true);
     VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -282,9 +294,10 @@ async function main() {
     foamMap.update(renderer, frameDt, reg.on ? [...fleet, ...reg.racers.map((r) => r.b).filter((b) => !fleet.includes(b))] : fleet);
     fft.update(renderer, W.time, frameDt);
     ocean.update(cam, camera, W.time);
-    const big = B.type === 'orava' ? 2 : B.type === 'tp52' ? 1 : 0;
+    const big = FOOT.on ? 0 : B.type === 'orava' ? 2 : B.type === 'tp52' ? 1 : 0;
     shadow.setRadius([16, 27, 32][big]);
-    shadow.render(renderer, scene, [bp[0], bp[1] + [4, 8, 6][big], bp[2]]);
+    // tieň lode / pešo tieň postavy (a blízkych lodí pri móle)
+    shadow.render(renderer, scene, FOOT.on ? [FOOT.x, FOOT.y + 3, FOOT.z] : [bp[0], bp[1] + [4, 8, 6][big], bp[2]]);
     envSh.on = LEVELS[qLvl].refl > 0;
     envSh.update(renderer, scene, cam, WL);
     pipe.reflect = G.reflect && LEVELS[qLvl].refl > 0;
@@ -311,7 +324,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH, polarSpeed, people: peopleDbg, choose: chooseBoat, dev: { DEV, teleport, devBoard, devPlaces, side: (t: BoatType, w?: number, h?: number) => sideShot(renderer, t, w, h) }, scene };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, FOOT, walk: walkDbg, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH, polarSpeed, people: peopleDbg, choose: chooseBoat, dev: { DEV, teleport, devBoard, devPlaces, side: (t: BoatType, w?: number, h?: number) => sideShot(renderer, t, w, h) }, scene };
 
   openSetup(first);
   let last = performance.now(), pA = 0, pN = 0, wasP = false;

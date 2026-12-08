@@ -133,3 +133,6 @@ export const G = {
 export const WINDS = [3.2, 6, 9];
 export const WNAME = ['6 kn', '12 kn', '18 kn'];
 export const KN = 1.9438;
+
+/** hráč pešo (vystúpil z lode): poloha panvy na zemi, smer, rýchlosť; logika v walk.ts */
+export const FOOT = { on: false, x: 0, z: 0, y: 0, hdg: 0, spd: 0 };

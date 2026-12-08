@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { hash } from '../core/math';
 import { GX0, GZ0, LM, MS, MX, MZ, groundH } from './data';
 import { damFree } from './damShape';
+import { solidTrees } from '../game/solids';
 import treesUrl from '../assets/terrain/trees.bin?url';
 import { canopyMaterial, impostorGeometry, impostorMaterial, loadImpostors, variantIdx } from './treeImpostor';
 import { CANOPY, FOREST } from './treeForest';
@@ -59,6 +60,8 @@ export class Trees {
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) s += fd[c + dj * MX + di] ?? 0;
       return s;
     };
+    const trunks = new Float32Array(n * 2);
+    let nt = 0;
     const [icx, icz] = LM.church;
     for (let k = 0; k < n; k++) {
       const x = dv.getInt16(k * 6, true) / 2, z = dv.getInt16(k * 6 + 2, true) / 2, h = dv.getUint8(k * 6 + 4) / 4;
@@ -71,11 +74,13 @@ export class Trees {
       }
       if (!kind && hash(k, 23) < 0.3) kind = 2;
       if (damFree(x, z)) continue;
+      trunks[nt++] = x; trunks[nt++] = z; // kmeň = prekážka pre chodca
       const key = Math.floor(x / CHUNK) + '_' + Math.floor(z / CHUNK);
       let g = groups.get(key);
       if (!g) groups.set(key, (g = []));
       g.push(x, z, h, k, kind);
     }
+    solidTrees(trunks.subarray(0, nt));
     FOREST.tex.value = forestTexture(fd);
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), C = new THREE.Color(), Y = new THREE.Vector3(0, 1, 0);
     for (const [key, a] of groups) {

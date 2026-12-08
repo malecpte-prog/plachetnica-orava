@@ -26,6 +26,8 @@ export const PIERS: Pier[] = [
   { a: [-2386, 412], b: [-2338, 412], w: 3.0, h: 0.6, float: true, harbor: 1 },
   { a: [-933, 2810], b: [-913, 2783.5], w: 2.6, h: 0.6, float: true, harbor: 2 },
   { a: [-897, 2823], b: [-869, 2808], w: 2.0, h: 0.5, float: true, harbor: 2 },
+  // lávka z nábrežia na plávajúce mólo MP Orava (chodec)
+  { a: [-940.2, 2819.6], b: [-933, 2810], w: 1.5, h: 0.75, float: false, harbor: 2 },
 ];
 
 /** smer mola (jednotkový), kolmica a dĺžka */
