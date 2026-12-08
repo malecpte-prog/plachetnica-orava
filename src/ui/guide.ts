@@ -331,16 +331,16 @@ ${legend([
 <tr><td>Kariéra: úlohy · rádio</td><td>„Úlohy“ · „📻 Prijať“</td><td>U · R</td></tr>
 <tr><td>Výhliadková plavba · siréna</td><td>tlačidlá</td><td>J · B</td></tr>
 <tr><td>Zvuk</td><td>„Zvuk“</td><td>M</td></tr>
-<tr><td>Kamera</td><td>ťahaj prstom (otáčanie, sklon), dva prsty = priblíženie, „Kamera“ = za loďou / z paluby / zhora (pešo: za postavou / z očí / zhora); zhora sa sklon mení od kolmého pohľadu až po tesne nad hladinu</td><td>C, myš ťahaním, koliesko = priblíženie</td></tr>
+<tr><td>Kamera</td><td>ťahaj prstom (otáčanie, sklon; pešo sa kamera otáča za prstom), dva prsty = priblíženie, „Kamera“ = za loďou / z paluby / zhora (pešo: za postavou / z očí / zhora); zhora sa sklon mení od kolmého pohľadu až po tesne nad hladinu</td><td>C, myš ťahaním, koliesko = priblíženie</td></tr>
 <tr><td>Pauza · návod</td><td>„☰ Menu“ → Návod</td><td>Esc</td></tr>
 </table>`,
   },
   {
     id: 'autori', name: 'O hre', html: () => `
-<p>Ľudia v hre (kormidelníci, posádky, kapitán a cestujúci MP Orava, ľudia na mólach) sú postavy z knižnice
+<p>Ľudia v hre (ty sám – za kormidlom, pešo aj vo vode –, kormidelníci súperov v regate, cestujúci MP Orava, ľudia na mólach) sú postavy z knižnice
 <b>Microsoft Rocketbox</b> (licencia MIT, © 2020 Microsoft), pózy a pohyby z jej animácií. Ruky na kormidle, šote
 a volante a nohy pod popruhom dolaďuje hra podľa toho, čo loď práve robí – kormidelník jednoplachetnice sa pri
-vysedávaní skutočne vykláňa a ruka drží predĺženie páky. Keď vystúpiš na mólo, chodíš ako postava z tej istej knižnice
+vysedávaní skutočne vykláňa a ruka drží predĺženie páky. Lode pri móle a na kotve sú prázdne – na palube je len ten, kto sa na nich plaví. Keď vystúpiš na mólo, chodíš ako postava z tej istej knižnice
 (animácie státia, chôdze a behu Rocketbox, MIT) – po mólach, brehu a Slanickom ostrove; budovy, kmene stromov, voda a príliš strmý svah ťa zastavia. Plávanie, skok do vody a vyliezanie sú animácie
 z balíkov <b>Universal Animation Library</b> a <b>Universal Animation Library 2</b> od <b>Quaternius</b> (CC0) prenesené na kostru Rocketbox;
 vstávanie z drepu po vyliezaní je animácia Rocketbox (MIT).</p>

@@ -15,12 +15,12 @@ import { RZ_STERN, buildOutboard, buildRunaboutHull } from './runaboutModel';
 import { buildShipHull, sheerS } from './shipModel';
 import { CZ_BOW, CZ_STERN, MAST, OARLOCK, YARDS, buildCarrackHull, buildLateen, buildOar, buildRowboatHull, buildThwart, buildSquareSail } from './eggModels';
 import { WL } from './data';
-import { dinghySailor, rowerCrew, runaboutDriver, shipCrew, yachtCrew } from './crew';
+import { dinghySailor, helmAvatar, rowerCrew, runaboutDriver, shipCrew, yachtCrew } from './crew';
 import type { Avatar } from './people';
 import { boatModel, modelPart, type BoatModel } from './boatModels';
 
-const DINGHY_CREW: Avatar[] = ['Sports_Male_04', 'Male_Adult_16', 'Female_Adult_17', 'Male_Adult_06', 'Female_Party_02', 'Male_Adult_09'];
-const YACHT_CREW: Avatar[] = ['Male_Adult_01', 'Female_Adult_17', 'Male_Adult_06', 'Male_Adult_16', 'Female_Adult_01', 'Male_Adult_09', 'Sports_Male_04', 'Female_Party_02'];
+const DINGHY_CREW: Avatar[] = ['Male_Adult_14', 'Male_Adult_16', 'Female_Adult_17', 'Male_Adult_06', 'Female_Party_02', 'Male_Adult_09'];
+const YACHT_CREW: Avatar[] = ['Male_Adult_01', 'Female_Adult_17', 'Male_Adult_06', 'Male_Adult_16', 'Female_Adult_01', 'Male_Adult_09', 'Male_Adult_14', 'Female_Party_02'];
 let dinghyN = 0, yachtN = 0;
 
 /*
@@ -295,7 +295,7 @@ export function buildYacht(scene: THREE.Object3D, b0: Boat): BoatView {
 
   scene.add(hull, rudder, boom, ...extra, ...ropes, main.mesh, jib.mesh, spi.mesh);
   const anchor = anchorRope(scene, G0.bow, G0.stern);
-  const n0 = yachtN++ * 3, crew = yachtCrew(scene, b0.type, Hm, YACHT_CREW.map((_, i) => YACHT_CREW[(n0 + i) % YACHT_CREW.length]), M ? MODEL_SEATS[b0.type] : undefined);
+  const n0 = yachtN++ * 3, crew = yachtCrew(scene, b0.type, Hm, [helmAvatar(b0, YACHT_CREW[n0 % YACHT_CREW.length])], M ? MODEL_SEATS[b0.type] : undefined);
   // koniec kormidlovej páky v súradniciach kormidla
   const tillerEnd = G0.tillerEnd;
 
@@ -425,7 +425,7 @@ let runGeo: { hull: THREE.BufferGeometry; motor: THREE.BufferGeometry } | null =
 export function buildRunabout(scene: THREE.Object3D, b0: Boat): BoatView {
   const MD = boatModel('runabout');
   if (MD) return buildModelHull(scene, b0, MD, (bp, BR) => {
-    const drv = runaboutDriver(scene, 'Male_Adult_06', { hip: add(MD.p('seat'), [0, 0.1, 0]), wheel: MD.p('wheel'), floor: MD.p('floor')[1] });
+    const drv = runaboutDriver(scene, helmAvatar(b0, 'Male_Adult_06'), { hip: add(MD.p('seat'), [0, 0.1, 0]), wheel: MD.p('wheel'), floor: MD.p('floor')[1] });
     return () => drv?.(b0, bp(), BR());
   });
   runGeo ??= { hull: buildRunaboutHull(), motor: buildOutboard() };
@@ -436,7 +436,7 @@ export function buildRunabout(scene: THREE.Object3D, b0: Boat): BoatView {
   motor.layers.enable(SHADOW_LAYER);
   scene.add(hull, motor);
   const anchor = anchorRope(scene, [0, 0.95, -2.75], [0, 0.95, 2.45]);
-  const driver = runaboutDriver(scene, 'Male_Adult_06');
+  const driver = runaboutDriver(scene, helmAvatar(b0, 'Male_Adult_06'));
   let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0);
   return {
     boat: b0,
@@ -564,7 +564,7 @@ export function buildRowboat(scene: THREE.Object3D, b0: Boat): BoatView {
   // veslár: model nemá lavičky – sedačka sa dopĺňa v kóde
   const TH = MD ? MD.p('thwart') : [0, 0.25, OARLOCK.z - 0.4];
   const thwart = MD ? manualMesh(buildThwart(TH[2], TH[1] + 0.07, 1.1), mat) : null;
-  const rower = rowerCrew(scene, 'Male_Adult_16', [0, TH[1] + 0.17, TH[2]], MD ? -0.03 : 0.05);
+  const rower = rowerCrew(scene, helmAvatar(b0, 'Male_Adult_16'), [0, TH[1] + 0.17, TH[2]], MD ? -0.03 : 0.05);
   const oars = [0, 1].map(() => manualMesh(rower ? rowGeo!.oarBare : rowGeo!.oar, mat));
   hull.layers.enable(SHADOW_LAYER);
   scene.add(hull, ...oars);
@@ -609,7 +609,7 @@ export function buildShip(scene: THREE.Object3D, b0: Boat): BoatView {
   hull.layers.enable(SHADOW_LAYER);
   scene.add(hull);
   const anchor = anchorRope(scene, [0, sheerS(0.04) + 0.3, -12.4], [0, sheerS(1) + 0.3, 12.5]);
-  const crew = shipCrew(scene);
+  const crew = shipCrew(scene, b0);
   let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0);
   return {
     boat: b0,
@@ -645,7 +645,7 @@ export function buildDinghy(scene: THREE.Object3D, b0: Boat): BoatView {
   const main = new SailMesh(14, 20, sailMaterial(0, 5.4, 2.75));
   scene.add(hull, rudder, boom, ...sailors, ...legs, sheet, tail, ext, main.mesh);
   const anchor = anchorRope(scene, [0, 0.45, -2.05], [0, 0.4, 2.0]);
-  const crew = dinghySailor(scene, DINGHY_CREW[dinghyN++ % DINGHY_CREW.length]);
+  const crew = dinghySailor(scene, helmAvatar(b0, DINGHY_CREW[dinghyN++ % DINGHY_CREW.length]));
   if (crew) for (const m of [...sailors, ...legs]) m.visible = false;
   let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0), lastT = G.simT, mLuff = 0;
   return {

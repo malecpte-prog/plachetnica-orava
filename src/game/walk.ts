@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lookR, wrapA, type M3, type V3 } from '../core/math';
 import { WL, depthAt, groundH } from '../world/data';
-import { Person, faceR, peopleReady, type Avatar } from '../world/people';
+import { PLAYER, Person, faceR, peopleReady } from '../world/people';
 import { PIERS, pierFrame } from './harbors';
 import { solidAt } from './solids';
 import { B, FOOT, G, fleet, setActive, type Boat } from './state';
@@ -30,7 +30,6 @@ const SWIM_D = 1.25, WADE_D = 1.05;
 const I_IDLE = 0, I_WALK = 1, I_RUN = 2, I_TREAD = 3, I_SWIM = 4, I_JUMP = 5, I_AIR = 6, I_UP = 7, I_CLIMB = 8;
 let me: Person | null = null;
 let scene: THREE.Scene | null = null;
-const AVATAR: Avatar = 'Sports_Male_04';
 
 type Mode = 'walk' | 'swim' | 'jump' | 'climb';
 let mode: Mode = 'walk', mt = 0;
@@ -92,7 +91,7 @@ export function canJumpFromBoat(): boolean {
 
 function showMe() {
   if (!me && scene) {
-    me = new Person(AVATAR, true).locomotion();
+    me = new Person(PLAYER, true).locomotion();
     scene.add(me.root);
   }
   if (me) me.root.visible = true;
@@ -266,7 +265,9 @@ export function walkUpdate(dt: number, mx: number, my: number, run: boolean): vo
   if (!swim && FOOT.y < WL - 0.3) want = Math.min(want, WADE);
   // smer pohybu vo svete: kamera pozerá v smere camH + camYaw
   const ya = camH + G.camYaw;
+  let fwdIn = 0;
   if (want > 0) {
+    fwdIn = my / Math.max(1e-6, Math.hypot(mx, my));
     const fx = Math.sin(ya), fz = -Math.cos(ya), rx = Math.cos(ya), rz = Math.sin(ya);
     const dx = fx * my + rx * mx, dz = fz * my + rz * mx;
     const h = Math.atan2(dx, -dz);
@@ -283,8 +284,11 @@ export function walkUpdate(dt: number, mx: number, my: number, run: boolean): vo
     const moved = mv(f[0] * step, f[1] * step) || mv(ax, 0) || mv(0, az);
     if (!moved) {
       FOOT.spd = Math.min(FOOT.spd, swim ? 0.3 : 0.6);
-      // z brodenia do hlbokej vody = plávanie
-      if (!swim && FOOT.y < WL - 0.5 && deepAhead(f)) { mode = 'swim'; sink = 0; }
+      // z brehu / brodenia do hlbokej vody = plávanie (z mola sa skáče)
+      if (!swim && FOOT.y < WL + 0.8 && pierDeck(FOOT.x, FOOT.z, 0.3) === null && deepAhead(f)) {
+        mode = 'swim';
+        sink = Math.min(0, FOOT.y - (WL - 1.2));
+      }
     }
   }
   if (mode === 'swim') {
@@ -296,8 +300,10 @@ export function walkUpdate(dt: number, mx: number, my: number, run: boolean): vo
     const s = surfaceAt(FOOT.x, FOOT.z);
     if (s !== null) FOOT.y += (s - FOOT.y) * Math.min(1, dt * 14);
   }
-  // kamera sa pomaly stáča za pohybom (ťahanie prstom ju otočí hneď)
-  if (FOOT.spd > 0.3) camH += wrapA(FOOT.hdg - camH) * Math.min(1, dt * 0.9 * Math.min(1.5, FOOT.spd / WALK));
+  // kamera sa pomaly stáča za chrbát postavy (jej skutočný smer = camH + camYaw), len keď ide hráč dopredu –
+  // pri chôdzi bokom/dozadu ostáva stáť (inak by sa smer „rovno“ stále otáčal a postava chodila do kruhu)
+  if (FOOT.spd > 0.3 && fwdIn > 0.5)
+    camH += wrapA(FOOT.hdg - (camH + G.camYaw)) * Math.min(1, dt * 0.9 * (fwdIn - 0.5) * 2 * Math.min(1.5, FOOT.spd / WALK));
 }
 
 function deepAhead(f: number[]): boolean {
@@ -315,7 +321,8 @@ function tryMove(dx: number, dz: number): boolean {
   // strmý svah hore (z mola na breh sa dá vystúpiť o schod); z mola dolu do vody sa neschádza
   const rise = (s - FOOT.y) / L;
   if (rise > 1.1 && !(pierDeck(FOOT.x, FOOT.z, 0.3) !== null && s - FOOT.y < 0.7)) return false;
-  if (rise < -1.5 && s < WL) return false;
+  // do plytkej vody: z mola sa neschádza (skáče sa), z brehu áno – len nie z vysokého zrázu
+  if (s < WL && rise < -1.5 && (pierDeck(FOOT.x, FOOT.z, 0.3) !== null || FOOT.y - s > 0.9)) return false;
   if (solidAt(x, z, R) || (s < WL && inBoat(x, z, 0.3))) return false;
   FOOT.x = x;
   FOOT.z = z;
