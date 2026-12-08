@@ -18,8 +18,8 @@ const url = (n: string) => Object.entries(URLS).find(([k]) => k.endsWith('/' + n
 export type Avatar =
   | 'Sports_Male_04' | 'Male_Adult_01' | 'Male_Adult_06' | 'Male_Adult_09' | 'Male_Adult_14' | 'Male_Adult_16'
   | 'Female_Adult_01' | 'Female_Adult_02' | 'Female_Adult_13' | 'Female_Adult_17' | 'Female_Party_02' | 'Pilot_Male_03';
-export type Clip = 'sit' | 'idle' | 'look' | 'photo' | 'wave';
-const CLIP_FILE: Record<Clip, string> = { sit: 'sit_chair_idle_neutral_01', idle: 'idle_neutral_01', look: 'idle_look_around_01', photo: 'take_picture', wave: 'wave_01' };
+export type Clip = 'sit' | 'idle' | 'look' | 'photo' | 'wave' | 'walk' | 'run';
+const CLIP_FILE: Record<Clip, string> = { sit: 'sit_chair_idle_neutral_01', idle: 'idle_neutral_01', look: 'idle_look_around_01', photo: 'take_picture', wave: 'wave_01', walk: 'walk_neutral_01', run: 'run_neutral_01' };
 
 const VS = /* glsl */ `
 #include <common>
@@ -178,6 +178,27 @@ export class Person {
   }
 
   update(dt: number) { this.mixer?.update(dt); }
+
+  /** chôdza: státie, chôdza a beh naraz, prelínajú sa váhami (setLoco) */
+  private loco: THREE.AnimationAction[] = [];
+  locomotion(): this {
+    this.mixer = new THREE.AnimationMixer(this.inner);
+    this.loco = (['idle', 'walk', 'run'] as Clip[]).map((c) => {
+      const a = this.mixer!.clipAction(this.clip(c));
+      a.play();
+      return a;
+    });
+    this.setLoco([1, 0, 0], [1, 1, 1]);
+    ANIM.add(this);
+    return this;
+  }
+  /** váhy (státie, chôdza, beh) a rýchlosti prehrávania */
+  setLoco(w: number[], ts: number[]) {
+    this.loco.forEach((a, i) => { a.setEffectiveWeight(w[i]); a.timeScale = ts[i]; });
+  }
+  /** fáza chôdze/behu 0..1 (aby sa po prechode z chôdze do behu nohy neprehodili) */
+  locoPhase(i: number): number { const a = this.loco[i]; return a ? a.time / a.getClip().duration : 0; }
+  syncLoco(from: number, to: number) { const a = this.loco[from], b = this.loco[to]; if (a && b) b.time = (a.time / a.getClip().duration) * b.getClip().duration; }
 
   /** vráti kosti do základnej pózy (pred náklonom a IK v každom snímku) */
   reset() { for (const [b, q] of this.base) b.quaternion.copy(q); }

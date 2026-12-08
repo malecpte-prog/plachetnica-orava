@@ -1,4 +1,5 @@
 import { $ } from './dom';
+import { endWalk } from '../game/walk';
 import { B, G, WINDS, WNAME, dropAnchor, fleet, setActive, type Boat } from '../game/state';
 import { DEFS, MENU, type BoatType } from '../game/boats';
 import { cancelRegatta, finishAll, fmtT, reg, regattaStart, standings, NAMES, rivalCount } from '../game/regatta';
@@ -474,6 +475,7 @@ export function openSetup(mode: 'career' | 'free' | 'regatta' | 'champ') {
 }
 /** späť do hlavného menu: rozbehnutá plavba sa ukončí */
 export function toMainMenu() {
+  endWalk();
   closeResults();
   if (playMode) endGame();
   playMode = null;

@@ -2,7 +2,7 @@ import { reg } from '../game/regatta';
 import { jobBuoys } from '../game/career';
 import { PIERS } from '../game/harbors';
 import { BRIDGE } from '../game/bridge';
-import { B, G, fleet } from '../game/state';
+import { B, FOOT, G, fleet } from '../game/state';
 import { maskAt } from '../world/data';
 
 /*
@@ -12,7 +12,7 @@ import { maskAt } from '../world/data';
  */
 export const RADAR = { on: true, ri: 2 };
 /** radar sa kreslí namiesto malej mapy na MP Orava */
-export const radarActive = (big: boolean) => !big && B.type === 'orava' && RADAR.on && G.state !== 'title';
+export const radarActive = (big: boolean) => !big && B.type === 'orava' && RADAR.on && G.state !== 'title' && !FOOT.on;
 export const RANGES = [250, 500, 1000, 2000, 4000];
 const NA = 120, NR = 48;
 let cells: { a: number; r: number; k: number }[] = [], cacheT = -1, cx0 = 0, cz0 = 0, cRange = 0;

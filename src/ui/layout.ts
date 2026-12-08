@@ -12,6 +12,8 @@ export const UI = {
   touchRud: null as number | null,
   touchCam: null as number | null,
   touchSh: {} as Record<string, number | null>,
+  /** pešo: virtuálny joystick ľavým palcom (stred x0/y0, prst x/y) */
+  joy: null as { id: number; x0: number; y0: number; x: number; y: number } | null,
   /** koleso kormidla: stred, polomer; pri ťahaní posledný uhol prsta */
   wheel: { x: 0, y: 0, r: 50, last: 0, tapT: 0 },
 };

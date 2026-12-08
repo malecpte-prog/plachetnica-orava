@@ -1,6 +1,6 @@
 import { DEV, teleport } from '../game/dev';
 import { clamp, hash } from '../core/math';
-import { B, G, KN, fleet } from '../game/state';
+import { B, FOOT, G, KN, fleet } from '../game/state';
 import { reg } from '../game/regatta';
 import { HARBORS, PIERS } from '../game/harbors';
 import { CAR, bonusHarbor, hasLic, job, radio } from '../game/career';
@@ -76,8 +76,8 @@ function view() {
   const z = ZOOMS[MAP.zi], w = FULL_W / z, h = (w * R.h) / R.w;
   let cx = (LX0 + LX1) / 2, cz = (LZ0 + LZ1) / 2;
   if (z > 1) {
-    cx = clamp(B.x, LX0 + w / 2, LX1 - w / 2);
-    cz = clamp(B.z, LZ0 + h / 2, LZ1 - h / 2);
+    cx = clamp(FOOT.on ? FOOT.x : B.x, LX0 + w / 2, LX1 - w / 2);
+    cz = clamp(FOOT.on ? FOOT.z : B.z, LZ0 + h / 2, LZ1 - h / 2);
   }
   return { R, x0: cx - w / 2, z0: cz - h / 2, w, h };
 }
@@ -129,7 +129,7 @@ export function mapButton(x: number, y: number): boolean {
     if (id === 'r') RADAR.on = !RADAR.on;
     else if (radarActive(UI.mapBig) && (id === '+' || id === '-')) RADAR.ri = clamp(RADAR.ri + (id === '+' ? -1 : 1), 0, RANGES.length - 1);
     else if (id === 'x') UI.mapBig = false;
-    else if (id === 'b') MAP.big = { cx: B.x, cz: B.z, w: MAP.big.w };
+    else if (id === 'b') MAP.big = { cx: FOOT.on ? FOOT.x : B.x, cz: FOOT.on ? FOOT.z : B.z, w: MAP.big.w };
     else if (UI.mapBig) zoomBigAt(R.x + R.w / 2, R.y + R.h / 2, id === '+' ? 0.5 : 2);
     else MAP.zi = clamp(MAP.zi + (id === '+' ? 1 : -1), 0, ZOOMS.length - 1);
     return true;
@@ -430,6 +430,13 @@ export function drawMap(c2: CanvasRenderingContext2D): void {
       }
     }
   boat(B.x, B.z, B.hdg, bs, '#ffffff');
+  if (FOOT.on) {
+    // hráč pešo: žltá bodka so smerom
+    const px = sx(FOOT.x), py = sy(FOOT.z), rr = big ? 6 : 4;
+    c2.fillStyle = '#ffd23f'; c2.strokeStyle = '#111'; c2.lineWidth = 1.5;
+    c2.beginPath(); c2.arc(px, py, rr, 0, Math.PI * 2); c2.fill(); c2.stroke();
+    c2.beginPath(); c2.moveTo(px, py); c2.lineTo(px + Math.sin(FOOT.hdg) * rr * 2.2, py - Math.cos(FOOT.hdg) * rr * 2.2); c2.stroke();
+  }
   // mierka
   if (big || MAP.zi > 0) {
     const L = [50, 100, 200, 500, 1000, 2000, 5000].find((l) => l * k > (big ? 70 : 40)) ?? 5000;

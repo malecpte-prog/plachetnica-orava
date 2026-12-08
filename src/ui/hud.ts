@@ -1,5 +1,5 @@
 import { clamp, wrapA } from '../core/math';
-import { B, G, KN } from '../game/state';
+import { B, FOOT, G, KN } from '../game/state';
 import { BEAT, RUN, finIdx, fmtT, reg, sdOf, standings } from '../game/regatta';
 import { layIn, navInfo, navUpdate, type NavInfo } from '../game/nav';
 import { BOARD_S, STOP_S, tour, tourTargetPos } from '../game/tour';
@@ -10,7 +10,7 @@ import { TANK, fuelRate, trimOpt } from '../game/fuel';
 import { WL } from '../world/data';
 import { drawMap, initChart } from './chart';
 import { TILLER, UI, mmRect, steerKind } from './layout';
-import { WHEEL_TURN } from './input';
+import { WHEEL_TURN, joyR } from './input';
 
 // Prístroje v kokpite, šoty, kormidlo, regata a minimapa – kreslené na 2D plátno nad 3D scénou.
 let c2: CanvasRenderingContext2D;
@@ -52,6 +52,7 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
   c2.setTransform(dprO, 0, 0, dprO, 0, 0);
   c2.clearRect(0, 0, W, H);
   if (G.state === 'title') { minimap(); clock(); return; }
+  if (FOOT.on) { minimap(); clock(); joystick(); return; }
   const y0 = H - UI.panelH, d = UI.d, r = d / 2, cy = y0 + UI.panelH / 2;
   const g = c2.createLinearGradient(0, y0, 0, H);
   g.addColorStop(0, 'rgba(10,16,20,0)');
@@ -340,6 +341,24 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
 }
 
 /** otáčkomer: stupnica ×100 ot/min, červené pásmo pri maxime, digitálne otáčky; nad ním vietor */
+/** pešo: joystick chôdze (ľavý palec); bez dotyku len slabý kruh, kde začať */
+function joystick(): void {
+  const r = joyR(), j = UI.joy;
+  const x0 = j ? j.x0 : r * 1.6 + 12, y0 = j ? j.y0 : UI.H - r * 1.6 - 12;
+  c2.lineWidth = 2;
+  c2.strokeStyle = j ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.22)';
+  c2.fillStyle = j ? 'rgba(10,16,20,.3)' : 'rgba(10,16,20,.12)';
+  c2.beginPath(); c2.arc(x0, y0, r, 0, Math.PI * 2); c2.fill(); c2.stroke();
+  let kx = x0, ky = y0;
+  if (j) {
+    const dx = j.x - x0, dy = j.y - y0, l = Math.hypot(dx, dy), k = l > r ? r / l : 1;
+    kx = x0 + dx * k; ky = y0 + dy * k;
+  }
+  c2.fillStyle = j ? 'rgba(255,210,63,.85)' : 'rgba(255,255,255,.25)';
+  c2.beginPath(); c2.arc(kx, ky, r * 0.38, 0, Math.PI * 2); c2.fill();
+  if (!j) txt('chôdza', x0, y0 + r + 12, 11, 'rgba(255,255,255,.5)');
+}
+
 function tacho(x: number, cy: number, r: number, y0: number) {
   const k = B.type === 'orava' ? RPM.orava : B.def.motor === 'main' ? RPM.runabout : RPM.aux, mx = Math.ceil((k[0] + k[1]) / 500) * 500;
   dialBg(x, cy, r);
