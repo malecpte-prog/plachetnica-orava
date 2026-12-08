@@ -3,93 +3,69 @@
 Tento súbor zbiera pripomienky a nápady, aby sa nestratili. Pri plánovaní ďalšej fázy vývoja ich treba
 prejsť a pripomenúť tie, ktoré sa k fáze hodia. Hotové body sa presúvajú dole do „Hotovo“.
 
-## Pripomienky na opravu (od používateľa, po 0.1.16)
+## Funguje – na neskoršie ladenie
+Tieto veci sú v hre hotové a hrateľné; neskôr ich budeme ladiť podľa skúseností z hrania.
+- **Regata** – 5 pevných tratí (Vtáčí ostrov, Pri hrádzi, Slanický ostrov, Severovýchodné rameno, Veľká voda),
+  návetrná–záveterná aj trojuholník, súperi s menami, štart so signálom, prednosť a otočka o 360°, rekord trate pre každú loď.
+- **Šampionát** – Oravský pohár (3 regaty) a Majstrovstvá Oravy (5 regát), stále tí istí súperi, body podľa poradia,
+  vietor sa medzi regatami mení, priebeh sa ukladá.
+- **Easter egg** – Santa María s veslicou (namiesto pôvodne navrhnutej pirátskej lode): skrytá, dá sa nájsť a prestúpiť,
+  v kariére sa nepotopí a pridá sa medzi vlastnené lode.
+  - ~~Pirátska loď (brigantína v odľahlej zátoke)~~ – nahradená Santa Máriou, nerobí sa.
+- **Počasie a denná doba** – jasno, oblačno, hmla (ráno, bezvetrie), búrka (silný nárazový vietor, dážď, blesky),
+  „premenlivé“ sa samo strieda a búrku vopred ohlási rádio; čas plynie alebo sa dá zastaviť (ráno, poludnie, popoludnie, západ);
+  v menu voľba sily vetra.
+- **Kariéra** – peniaze, reputácia, vlastnené lode, ukladanie; jachtárska škola (3 lekcie → preukaz vodcu), doprava, plavba s hosťami,
+  klubové preteky, výhliadkové plavby MP Orava (kapitánsky preukaz), lodenica s nákupom a vylepšeniami
+  (plachty, motor, spevnený trup, hĺbkomer s alarmom), opravy po nárazoch, palivo, záchrana (prevrátená jednoplachetnica, čln bez paliva).
+- **Ovládanie a prístroje podľa lode** – koleso a šoty 8 m s pomocným motorom, kormidelná páka kajutovej a jednoplachetnice,
+  regatové prístroje TP52 s polárou, volant/otáčkomer/trim/palivo motorového člna, páky, otáčkomer, kormidlo a radar MP Orava.
+- **Prístavy** – Zátoka pri Vtáčom ostrove (lodenica), Slanický ostrov, Prístav č. 1; priraziť/odraziť, kotvenie, výhliadková plavba.
 
-### Ovládanie a prístroje podľa lode (návrh používateľa)
-Každá loď má vlastné ovládanie a prístroje podľa pohonu, plachiet a vybavenia:
-- **Plachetnica 8 m:** koleso kormidla, šoty hlavnej a kosatky/spinakra, pomocný motor (páka); prístroje rýchlosť, vietor, hĺbka, kompas, náklon.
-- **Kajutová 6 m a jednoplachetnica:** ~~kormidelná páka (tiller)~~ hotové; jednoplachetnica navyše mečová doska.
-- **TP52:** ~~regatové prístroje, cieľová rýchlosť podľa poláry~~ hotové.
-- **Motorový čln:** ~~volant, otáčkomer, trim motora, palivo~~ hotové.
-- **MP Orava:** jeden motor (zachovať). ~~páka výkonu + páka smeru (prevodovka), otáčkomer, uhol kormidla, radar~~ hotové.
-Riešenie: rozloženie ovládania a prístrojov ako konfigurácia pre každý typ lode (HUD + dotykové ovládanie + klávesy).
+## Otvorené – zatiaľ nespravené
+### Regaty a šampionát (rozšírenia)
+- Výber **typu trate a dĺžky** pri danom mieste a bóje postavené podľa **aktuálneho vetra** (teraz má každá trať pevný smer vetra).
+- **Náhodná regata** a **náhľad trate na mape** pred štartom.
+- Ďalšie miesta: Námestovo, Ústie.
+- Predpísaná strana obeh bójí (zatiaľ stačí preplávať blízko); súperi so spinakrom/genakrom.
+- Seriál na iných jazerách (Liptovská Mara, Zemplínska šírava, …) – veľký krok, nové územie.
 
-### Pirátska loď – easter egg (návrh používateľa)
-- Kotví v odľahlej zátoke, **nie je v menu ani na mape**, dá sa len nájsť a prestúpiť na ňu.
-- Návrh: menšia brigantína (~15 m) s ráhnovými plachtami – iná fyzika (výborne po vetre, zle proti vetru), delo na prove (len efekt).
-- Návrh zapojenia: dá sa nájsť kedykoľvek vo voľnej plavbe; prvé nájdenie si hra zapamätá („Objavil si pirátsku loď!“).
-  V kariére potom úloha „hľadanie pokladu“ – indície (staré mapy, odkazy v prístavoch) vedú k zátoke, odmena peniaze.
-
-### Regaty na rôznych miestach (návrh používateľa)
-- Návrh: **kombinácia** – v menu výber **miesta** (Vtáčí ostrov, Slanický ostrov, Námestovo, otvorená priehrada pri hrádzi, Ústie)
-  a **typu trate** (návetrná–záveterná, trojuholník, **okolo Slanického ostrova** ako diaľková regata), dĺžky (krátka/stredná/dlhá) a počtu súperov.
-- Bóje sa vždy postavia podľa **aktuálneho vetra** (pevné bóje by pri inom vetre nedávali zmysel) – na vybranom mieste ich rozmiestni súčasný `findCourse`.
-- Voľba **„Náhodná regata“** vyberie miesto aj trať sama. Pred štartom náhľad trate na mape.
-
-## Na neskôr – obsah
+### Počasie (rozšírenia)
+- Ranné bezvetrie a poobedňajšia termika (vietor podľa dennej doby).
+- Nočné svetlá na bójach a plachetniciach (polohové svetlá; MP Orava ich už má).
 
 ### Prístavy a lode
 - Ďalšie prístavy: Námestovo a ďalšie podľa skutočnosti.
 - Viac motorových lodí.
 - Výhliadková plavba: trasa okolo východnej strany ostrova ako vyznačená trasa (bójky/značky), komentár sprievodcu.
 
-### Režimy hry – návrh (od 0.1.26 sú v menu štyri voľby; kariéra od 0.1.27 – prvá verzia, šampionát zatiaľ „pripravujeme“)
-Ekonomika (peniaze) je **len v kariére**.
+### Kariéra (rozšírenia)
+- Záchrana plavca vo vode; poplatky za mólo/kotvisko a údržba plachiet.
 
-**Voľná plavba** (ako teraz)
-- Všetky lode hneď k dispozícii, prestupovanie, výhliadková plavba s MP Orava, objavovanie skrytých lodí.
-- Voľba vetra (sila, smer, nárazy), neskôr počasia a dennej doby. Bez peňazí a bez úloh.
-
-**Regata** (jedna rýchla regata)
-- Výber lode, miesta a typu trate (pozri „Regaty na rôznych miestach“), dĺžky, počtu a sily súperov, vetra; „Náhodná regata“.
-- Bóje sa postavia podľa aktuálneho vetra. Výsledky a najlepší čas sa ukladajú.
-
-**Šampionát** (séria regát)
-- 4–6 rozjázd na rôznych tratiach Oravy, stále tá istá trieda lodí (jednoplachetnice / 8 m / TP52) a tí istí súperi s menami.
-- Bodovanie ako v jachtingu: 1. miesto = 1 bod, 2. = 2 body…; po 4 rozjazdách sa najhoršia škrtá; priebežná tabuľka po každej rozjazde.
-- Medzi rozjazdami sa mení vietor (ľahký / stredný / silný). Na konci pohár a zápis do siene slávy. Postup sa ukladá (dá sa prerušiť).
-- Neskôr: seriál na viacerých jazerách (Liptovská Mara, Zemplínska šírava, …).
-
-**Kariéra** (otvorená priehrada s aktivitami a peniazmi)
-- *Hotové v 0.1.27:* uloženie, peniaze, reputácia, vlastnené lode, panel „Úlohy“ v prístavoch, škola (3 lekcie → preukaz vodcu), doprava, hostia, klubové preteky, MP Orava s kapitánskym preukazom, lodenica, opravy po nárazoch, Santa María. *Ešte chýba:* palivo a poplatky, viac lekcií (obrat, kotvenie), pirát/poklad, plavec vo vode, hodnosti podľa reputácie. (Záchrana, vylepšenia a ikony na mape sú od 0.1.28.)
-- Svet ako voľná plavba; v prístavoch sú **body aktivít** (ikona na mape) – priplávaš, priraziš a aktivitu prijmeš.
-- Začiatok: jednoplachetnica a malý rozpočet; ďalšie lode sa kupujú (predajňa v prístave) alebo objavia (Santa María, pirátska loď).
-- Aktivity:
-  - **Jachtárska škola** – prvé úlohy ako návod: odraziť, plachty, obrat, halza, pristátie, kotvenie (odmena + licencia).
-  - **Klubové preteky** – regata za štartovné, odmena podľa poradia, reputácia.
-  - **Plavba s hosťami / charter** – odvez hostí z prístavu na Slanický ostrov a späť; hodnotí sa čas a pohodlie (malý náklon, jemné pristátie).
-  - **Výhliadkové plavby MP Orava** – po získaní kapitánskej licencie, platí sa za cestujúcich.
-  - **Doprava** – balík / zásoby do iného prístavu v časovom limite.
-  - **Záchrana** – prevrátená jednoplachetnica, čln bez paliva (odtiahnuť), plavec vo vode.
-- Peniaze: príjmy z aktivít; výdavky: poplatok za mólo/kotvisko, opravy po nárazoch, palivo (motorové lode), údržba plachiet.
-- Vylepšenia lodí: nové plachty (rýchlosť), automatický trim, silnejší motor, hĺbkomer s varovaním, radar na MP Orava.
-- Licencie a reputácia otvárajú ďalšie aktivity a lode (preukaz vodcu malého plavidla → motorové lode, kapitán → MP Orava).
-- Ukladanie hry (pokračovať po reštarte).
-- **Santa María v kariére:** po objavení sa nepotopí, pridá sa medzi vlastnené lode a dá sa používať; veslica tiež.
-
-### Ďalšie návrhy (Claude)
-- **Počasie a denná doba:** ranné bezvetrie, poobedňajšia termika, búrka s varovaním a nárazmi, západ slnka, nočné svetlá na bójach a lodiach.
+### Hrateľnosť
+- Prevrátenie jednoplachetnice ako **minihra** (vzpriamenie je zatiaľ automatické); ovládanie mečovej dosky.
 - **Časovky / duch:** obeh okolo Slanického ostrova na čas, „duch“ najlepšej jazdy ako priesvitná loď.
-- **Fotorežim:** voľná kamera, skrytie prístrojov.
 - **Ovládanie gamepadom** (Windows aj Android).
-- Ďalšie skryté veci: pirátska loď (už v zozname), potopený vrak na dne viditeľný pri plytkej vode, stará drevená plť pri Ústí.
+- Ďalšie skryté veci: potopený vrak na dne viditeľný pri plytkej vode, stará drevená plť pri Ústí.
 
-### Skoršie nápady
-- Prevrátenie jednoplachetnice ako **minihra** (vzpriamenie je zatiaľ automatické).
-- Súperi v regate s **spinakrom/genakrom**.
-- Predpísaná strana obeh bójí (zatiaľ stačí preplávať blízko).
-- Počasie a denná doba, nastavenia kvality, ukladanie rekordov.
+### Grafika (návrhy po krokoch 1–3)
+- Tiene budov aj na lodi a hladine; móla s textúrou dreva a betónu; breh s reliéfom kameňov a jemnejšia farba trávnikov.
+- (Kino/foto režim sa nerobí – rozhodnutie používateľa.)
+
+### Kód (údržba)
+- Rozdeliť `ui/input.ts` (> 1000 riadkov: menu, preteky, kariéra, ovládanie) a `ui/hud.ts`.
+- Aktualizovať zastarané riadky v `AUDIT_GRAFIKA.md` (napr. bloom je hotový).
 
 ## Hotovo
-- (0.1.56) **Budovy znova** (pripomienka: „biele krabice s oknami“, svetlá nabiehali pomaly naraz): rodinné domy majú farebné omietky, časť sú drevenice so zrubom, paneláky farebné parapetné panely alebo pásy a balkóny; dvere, parapety s tieňom, zapustené okná, žalúzie, podkrovné okná v štítoch, komíny, atika. Svetlá: každý dom sa rozsvieti pri inej tme – so západom pribúdajú; v dome sa okná zapínajú a zhasínajú po jednom (nie naraz), časť svieti celý večer, v noci postupne zhasínajú. Niektoré okná blikajú modro ako televízor.
-- (0.1.57) **Kostoly a tmavšie fasády** (pripomienka: „stále príliš svetlé krabice, kostol takmer biely bez okien, Slanický ostrov svieti z diaľky“): kostoly v Námestove a na Slanickom ostrove majú vysoké okná s oblúkom a olovenými priečkami, zvonicu so žalúziami, hodiny s ručičkami podľa času hry, oblúkový portál, lizény a rímsu; v noci sú nasvietené reflektormi. Omietky odrážajú realistických ~50 % svetla (predtým ~75 %), fasády z diaľky tmavnú podľa podielu okien. Pri oblačnosti je vzduch hmlistejší – vzdialené budovy a ostrov strácajú kontrast.
-- (0.1.58) **Hrádza podľa fotiek a ortofota**: betónová hrádza s mierne zalomenou korunou, konkávnym vzdušným lícom (tmavé šmuhy, dilatačné škáry, mach pri päte), cesta s čiarami, modré zábradlie na oboch stranách, **lampy, ktoré sa večer rozsvecujú postupne** a osvetľujú cestu. Dva **núdzové priepady** pod mostom s uzávermi, z ktorých **steká voda** (hladká na začiatku, potom biela pena, prúd z lyžiny dopadá do vývaru s hmlou a penou), šikmý prah vo vývare, múry kanálov a koryto Oravy pod hrádzou. Žltá **elektráreň** s radmi okien (v noci svieti), plošina rozvodne s transformátormi a portálmi, červený portálový žeriav a kontajnery na strane jazera, vtokový objekt na východnom konci. Stromy už nerastú na hrádzi ani na elektrárni.
 - (0.1.64) **Oravské domy pri vode** (krok 3, druhá časť): malé rodinné domy do ~350 m od jazera (374 domov) dostanú typ zo súpravy 8 oravských domov podľa pôdorysu, výšky a nameranej strechy – drevenica s podlomenicou, chata z dosiek, dom s dreveným štítom a balkónom, dom s vikiermi, dom s polvalbou, „kocka“ s valbou a stieškou nad vchodom, bungalov, dom s krytým vchodom na stĺpikoch. Polohy a výšky ostávajú skutočné. Pod domami už nie sú červené fľaky z posunutých striech na leteckej snímke.
 - (0.1.63) **Cesty a chodníky zblízka** (krok 3, prvá časť – terén): z farby leteckej snímky hra rozozná trávu, spevnené plochy a holú zem. Zblízka (do ~450 m) majú cesty, parkoviská a chodníky asfalt alebo zámkovú dlažbu a hlina a piesok vlastnú štruktúru (textúry Poly Haven, CC0) s ostrejšími okrajmi. Prejasnené miesta snímky sú stlmené na skutočný jas, takže cesty a trávniky na slnku nežiaria bielo. (Súpravu oravských domov doplnila 0.1.64.)
 - (0.1.62) **Tiene budov a kostol na Slanickom ostrove** (dokončenie kroku 2): budovy, kostoly, hrádza, elektráreň, lapidárium a socha vrhajú tiene na zem, steny a strechy podľa slnka (okolo kamery ~180 m, mobil ~110 m; pri najnižšej kvalite vypnuté). Kostol na Slanickom ostrove má strechu zo zvetraného šindľa a omietku so skutočnou štruktúrou a zatečeninami (textúry Poly Haven, CC0). Kríky pod korunami stromov sú v tieni.
 - (0.1.61) **Slanický ostrov a listnaté stromy** (krok 2 grafiky, požiadavka používateľa: na ostrove sú stromy s nízkym kmeňom, nie lesné): nový listnáč podľa skutočného 3D stromu (Poly Haven, CC0) – krátky kmeň, široká koruna nasadená nízko, ako staré lipy a javory. Na Slanickom ostrove je park z takýchto stromov (asi 15 % ihličnanov ostalo), v celej krajine sú listnaté aj osamelé stromy na lúkach, v dedinách a na okrajoch lesa. Kríky na brehu sú snímky skutočných listov namiesto kreslených gúľ. Lapidárium pri kostole: rady kamenných krížov na podstavcoch, náhrobných dosiek, stĺpikov a kovaných krížov, zvetraný kameň s machom. (Textúry kostola a tiene doplnila 0.1.62.)
 - (0.1.60) **Jednotné svetlo a test výkonu** (krok 1 nového smeru grafiky): terén, budovy, hrádza, breh, stromy, lode, ľudia aj voda bez odrazovej textúry počítajú svetlo jednou spoločnou funkciou – svetlo oblohy podľa smeru plochy (steny k slnku jasnejšie za jasna, spodné plochy dostanú odraz od osvetlenej zeme) a lesklé plochy (okná, plech, mokrý breh, voda v koryte) odrážajú tú istú oblohu ako lode. Vo vývojárskom menu pribudol **Test výkonu** (kamera prejde otvorenú vodu, Námestovo, hrádzu a priestor pod ňou, ukáže čas snímky a porovná ho s minulým meraním). Nová voľba kvality **Slabé zariadenie**: nižšie rozlíšenie, voda bez zrkadlového odrazu (len obloha), bez žiary, redší les a menej rastlín na brehu; na mobile a pri „Plynulosť“ ju automatika zapne sama, keď sa hra seká.
 - (0.1.59) **Reliéf povrchov (normály)**: strechy (hrany radov a oblé škridly, drážky plechu), steny (nerovná omietka, guľatina zrubov, škáry medzi panelmi panelákov) a betón hrádze (dilatačné a pracovné škáry, nerovnosti) zachytávajú svetlo a tiene najmä pri nízkom slnku. Počíta sa v shaderi bez textúr, v diaľke sa vypína. Ďalší krok: breh (štrk, kamene) s normálovými mapami z Poly Haven.
+- (0.1.58) **Hrádza podľa fotiek a ortofota**: betónová hrádza s mierne zalomenou korunou, konkávnym vzdušným lícom (tmavé šmuhy, dilatačné škáry, mach pri päte), cesta s čiarami, modré zábradlie na oboch stranách, **lampy, ktoré sa večer rozsvecujú postupne** a osvetľujú cestu. Dva **núdzové priepady** pod mostom s uzávermi, z ktorých **steká voda** (hladká na začiatku, potom biela pena, prúd z lyžiny dopadá do vývaru s hmlou a penou), šikmý prah vo vývare, múry kanálov a koryto Oravy pod hrádzou. Žltá **elektráreň** s radmi okien (v noci svieti), plošina rozvodne s transformátormi a portálmi, červený portálový žeriav a kontajnery na strane jazera, vtokový objekt na východnom konci. Stromy už nerastú na hrádzi ani na elektrárni.
+- (0.1.57) **Kostoly a tmavšie fasády** (pripomienka: „stále príliš svetlé krabice, kostol takmer biely bez okien, Slanický ostrov svieti z diaľky“): kostoly v Námestove a na Slanickom ostrove majú vysoké okná s oblúkom a olovenými priečkami, zvonicu so žalúziami, hodiny s ručičkami podľa času hry, oblúkový portál, lizény a rímsu; v noci sú nasvietené reflektormi. Omietky odrážajú realistických ~50 % svetla (predtým ~75 %), fasády z diaľky tmavnú podľa podielu okien. Pri oblačnosti je vzduch hmlistejší – vzdialené budovy a ostrov strácajú kontrast.
+- (0.1.56) **Budovy znova** (pripomienka: „biele krabice s oknami“, svetlá nabiehali pomaly naraz): rodinné domy majú farebné omietky, časť sú drevenice so zrubom, paneláky farebné parapetné panely alebo pásy a balkóny; dvere, parapety s tieňom, zapustené okná, žalúzie, podkrovné okná v štítoch, komíny, atika. Svetlá: každý dom sa rozsvieti pri inej tme – so západom pribúdajú; v dome sa okná zapínajú a zhasínajú po jednom (nie naraz), časť svieti celý večer, v noci postupne zhasínajú. Niektoré okná blikajú modro ako televízor.
 - (0.1.55) **Linux – Fedora:** AppImage na Fedore 45 s grafikou NVIDIA kreslil len menu (čierna 3D scéna, pád grafiky WebKitu). Pribudol balík `…-linux.rpm` pre Fedoru, ktorý používa systémový WebKitGTK; pri NVIDIA hra navyše vypína explicitnú synchronizáciu.
 - (0.1.54) **Budovy** (krok 1 ďalšej fázy grafiky): steny majú okná po podlažiach (rám, sklo s odrazom oblohy a odleskom slnka), sokel, špinu pri zemi a tieň pod strechou. Strechy: červenohnedé sú škridlové (rady škridiel), ostatné plechové s drážkami a leskom, ploché s nerovnosťami. Menšie domy, ktoré laser zameral ako ploché, majú šikmú strechu. Za súmraku a v noci sa v časti okien svieti (odráža sa aj na vode). V diaľke sa okná plynulo zlejú do farby fasády – nič nebliká.
 - (0.1.53) **Linux** (požiadavka používateľa): hra sa zostavuje aj pre Linux – `…-linux.AppImage` (spustí sa na väčšine distribúcií, sama sa aktualizuje) a `…-linux.deb` (Ubuntu/Debian, aktualizácia ručne). Tlačidlo Ukončiť hru funguje, pri grafike NVIDIA hra sama zapne náhradné kreslenie okna.

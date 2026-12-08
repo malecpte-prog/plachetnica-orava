@@ -29,12 +29,12 @@ Legenda: ✅ hotové · 🟡 čiastočné / základné · ❌ chýba
 |---|---|---|
 | ACESFilmicToneMapping | ✅ hotové | expozícia 0.55, výstup sRGB, scéna sa počíta v HDR (HalfFloat) |
 | Vyhladzovanie hrán | ✅ hotové | PC: MSAA 4×. Mobil: zjednodušené FXAA. |
-| Hmla (náhrada FogExp2) | 🟡 základná | Vlastná exponenciálna hmla `applyFog` v `core/materials.ts`, hustotu mení počasie. Hmla je však **všade rovnako farebná** (smer k slnku sa nevyužíva) a nie je hustejšia v údoliach pri hladine. |
+| Hmla (náhrada FogExp2) | ✅ | Vlastná hmla `applyFog` v `core/materials.ts`: farba podľa uhla k slnku (rovnaká ako obloha), výškový opar nad hladinou, hustotu mení počasie a oblačnosť. |
 | Obloha | ✅ hotové | Vlastný shader s oblakmi, zamračením a búrkou (`world/sky.ts`); mení sa počas dňa. 0.1.50: žiara súmraku, oranžový kotúč pri obzore, postupné teplé svetlo ráno a podvečer. |
 | HDRI / PMREM (odrazy prostredia) | 🟡 | 0.1.60: spoločný odraz oblohy `envAt` (opar podľa slnka, zenit, zamračenie) pre lode, okná, plech, mokrý breh, vodu v koryte a vodu bez odrazovej textúry. Bez oblakov a slnka v odraze (nie PMREM). |
 | Jednotné svetlo | ✅ | 0.1.60: všetky materiály používajú `ambient(n)` / `envAt` / `shade` z `core/materials.ts` – rovnaké svetlo oblohy (smerové, s odrazom od zeme), mení sa s časom a počasím. |
 | Meranie výkonu | ✅ | 0.1.60: Test výkonu vo vývojárskom menu (pevná trasa, ms na snímku, porovnanie s minulým meraním); úroveň kvality pre slabý tablet. |
-| Bloom | ❌ chýba | Odlesk slnka na vode a na chróme nežiari. |
+| Bloom | ✅ | Jemná žiara jasných miest (`pipeline.ts`, úrovne kvality 0–2), na slabších úrovniach vypnutá. |
 | Tiene | ✅ / 🟡 | Hráčova loď (`render/shadow.ts`); stromy na terén cez mapu korún (0.1.49); 0.1.62: budovy, hrádza a pomníky okolo kamery (`EnvShadow`). Loď ani hladina tieň budov nedostanú. |
 
 ### 3. Voda a interakcia
@@ -46,7 +46,7 @@ Legenda: ✅ hotové · 🟡 čiastočné / základné · ❌ chýba
 | Fyzika na tých istých vlnách | ✅ hotové | `game/waves.ts` (loď sedí presne na kreslenej hladine) |
 | Odrazy | ✅ hotové | Skutočný zrkadlový odraz: PC 0.5× rozlíšenia, mobil 0.4×. K tomu Fresnel a lom svetla s farbou podľa hĺbky. |
 | Pena | ✅ hotové | Hrebene vĺn, brázda za loďou (`foamMap.ts`; 0.1.48: vlny brázdy v tvare V, stopa, podľa veľkosti a rýchlosti lode, aj pre súperov), pena pri brehu, jemné vlnky zblízka (`waterDetail.ts`), dážď |
-| Odlesk slnka | 🟡 dobrý, bez žiary | Vzorec je fyzikálne správny, ale bez bloomu vyzerá ploché „biele“ miesto namiesto iskrenia. |
+| Odlesk slnka | ✅ | Fyzikálny odlesk v HDR s iskrami na drobných vlnkách (`ocean.ts`) a bloomom. |
 
 ### 4. Terén, vegetácia a objekty
 
@@ -69,7 +69,7 @@ Legenda: ✅ hotové · 🟡 čiastočné / základné · ❌ chýba
 | Úspora na mobile | ✅ hotové | FFT 128, terén 32×32, menej stromov, menší tieň, bez MSAA |
 | Balenie Windows / Android | ✅ hotové | CI zostaví APK aj EXE (inštalátor aj prenosnú verziu) a vydá release; hra sa vie sama aktualizovať. |
 | Prispôsobenie obrazovke | ✅ hotové | `ui/layout.ts`, pravidlá pre telefón |
-| **Pre YouTube** | ❌ chýba | Nie je foto/kino režim (skrytie prístrojov, voľná kamera) ani pevné nastavenie „Natáčanie“ bez automatického znižovania kvality. |
+| **Pre YouTube** | ⛔ nerobí sa | Foto/kino režim sa podľa rozhodnutia používateľa nerobí. |
 
 **Zhrnutie:** Základ (voda, fyzika, terén z reálnych dát, balenie) je nadpriemerne silný. Najviac chýba „filmová“ vrstva: atmosféra, žiara, odrazy prostredia, detail zblízka a režim na natáčanie.
 
@@ -114,7 +114,7 @@ Každý krok je jedna zmena, samostatná verzia a vydanie. Ak sa niečo pokazí,
 - **Súbor:** `src/ocean/ocean.ts` (odlesk slnka v HDR a jemné vlnky ako iskry).
 - **Overenie:** video so západom slnka; pena a odrazy sú nezmenené.
 
-### Krok 5 – Kino/foto režim pre YouTube
+### Krok 5 – Kino/foto režim pre YouTube (⛔ nerobí sa – rozhodnutie používateľa)
 - Skrytie HUD aj minimapy, kamera voľná, „dron“ a sledujúca s pomalým plynulým pohybom; kvalita „Natáčanie“ (plné rozlíšenie, bez automatického znižovania).
 - **Súbory:** `src/ui/input.ts` (klávesa a tlačidlo), `src/ui/hud.ts` a `src/ui/chart.ts` (skrytie), `src/main.ts` (kamera, kvalita), `src/ui/guide.ts` (návod), `NAPADY.md`.
 - **Overenie:** zapnutie a vypnutie počas jazdy aj počas regaty; loď sa medzitým plaví ďalej a po vypnutí sa všetko vráti.
