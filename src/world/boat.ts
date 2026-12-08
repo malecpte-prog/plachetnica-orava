@@ -18,6 +18,8 @@ import { WL } from './data';
 import { dinghySailor, helmAvatar, rowerCrew, runaboutDriver, shipCrew, yachtCrew } from './crew';
 import type { Avatar } from './people';
 import { boatModel, modelPart, type BoatModel } from './boatModels';
+import { buildCarrackRig } from './carrackRig';
+import { carrackView } from '../game/carrack';
 
 const DINGHY_CREW: Avatar[] = ['Male_Adult_14', 'Male_Adult_16', 'Female_Adult_17', 'Male_Adult_06', 'Female_Party_02', 'Male_Adult_09'];
 const YACHT_CREW: Avatar[] = ['Male_Adult_01', 'Female_Adult_17', 'Male_Adult_06', 'Male_Adult_16', 'Female_Adult_01', 'Male_Adult_09', 'Male_Adult_14', 'Female_Party_02'];
@@ -226,7 +228,8 @@ function modelRig(M: BoatModel, S: YachtSpec): Rig {
  */
 const LID_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
 export const lidDbg = { show: false };
-function addLid(hull: THREE.Object3D, N = 48): void {
+/** lim = len body trupu (bez lanovia a ráhien, ktoré sú v modeli Santa Márie súčasťou trupu) */
+function addLid(hull: THREE.Object3D, N = 48, lim?: { maxX: number; maxY: number; z0: number; z1: number }): void {
   hull.updateMatrixWorld(true);
   const inv = hull.matrixWorld.clone().invert(), v = new THREE.Vector3(), pts: number[] = [];
   hull.traverse((o) => {
@@ -234,7 +237,11 @@ function addLid(hull: THREE.Object3D, N = 48): void {
     const pos = g?.getAttribute('position');
     if (!pos) return;
     const M = inv.clone().multiply(o.matrixWorld);
-    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(M); pts.push(v.x, v.y, v.z); }
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(M);
+      if (lim && (Math.abs(v.x) > lim.maxX || v.y > lim.maxY || v.z < lim.z0 || v.z > lim.z1)) continue;
+      pts.push(v.x, v.y, v.z);
+    }
   });
   if (pts.length < 9) return;
   let z0 = 1e9, z1 = -1e9;
@@ -495,16 +502,15 @@ export function buildCarrack(scene: THREE.Object3D, b0: Boat): BoatView {
 /** Santa María z modelu: ráhna s plachtami sa otáčajú okolo stožiarov, pri sťahovaní sa plachta zdvíha k ráhnu */
 function buildCarrackModel(scene: THREE.Object3D, b0: Boat, M: BoatModel): BoatView {
   const hull = modelPart(M, 'hull')!;
-  addLid(hull);
-  // [časť, pivot, ktorá plachta (0 = hlavné, 1 = predné), otáčanie s ráhnom, plachta]
-  const spec: [string, number, number, boolean][] = [
-    ['m_course', 0, 1, true], ['m_top', 0, 1, true], ['m_yards', 0, 1, false], ['f_sail', 1, 1, true], ['f_yard', 1, 1, false],
-    ['sprit', 1, 0.3, true], ['lateen', 0, 0.6, true],
-  ];
-  const parts = spec.map(([n, ...r]) => ({ o: modelPart(M, n), piv: M.p('pivot_' + n), r })).filter((q) => q.o) as { o: THREE.Object3D; piv: number[]; r: [number, number, boolean] }[];
-  scene.add(hull, ...parts.map((q) => q.o));
+  // veko len z trupu po palubu kaštieľov (lanovie a ráhna v modeli by z neho urobili obrovské plochy s vodou)
+  addLid(hull, 48, { maxX: b0.def.beam + 0.4, maxY: 6.2, z0: M.p('bow')[2], z1: M.p('stern')[2] });
+  // plachty a ráhna z modelu sa nepoužívajú – vlastné oplachtenie (carrackRig.ts); drevo ráhien z modelu
+  let yardMat: THREE.Material | null = null;
+  modelPart(M, 'm_yards')?.traverse((o) => { if ((o as THREE.Mesh).isMesh && !yardMat) yardMat = (o as THREE.Mesh).material as THREE.Material; });
+  const rig = buildCarrackRig(scene, yardMat ?? boatMat());
+  scene.add(hull);
   const anchor = anchorRope(scene, M.p('bow'), M.p('stern'));
-  let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0);
+  let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0), lastT = G.simT;
   return {
     boat: b0,
     boatPos: () => bp,
@@ -514,16 +520,11 @@ function buildCarrackModel(scene: THREE.Object3D, b0: Boat, M: BoatModel): BoatV
       hull.visible = vis;
       [bp, BR] = placeBoat(b0);
       setMatrix(hull, bp, BR);
-      // ráhno sa natáča ako ráhno plachetnice: boomA = uhol od osi lode; plachta sa pri slabom vetre splošťuje
-      const b = b0.boomA, fill = 0.35 + 0.65 * clamp(b0.AW.s / 3, 0, 1);
-      for (const { o, piv, r: [which, turn, sail] } of parts) {
-        const up = which ? b0.headUp : b0.mainUp;
-        o.visible = vis && (!sail || up > 0.03);
-        if (!o.visible) continue;
-        // ráhnové plachty (otáčanie 1:1) sa sťahujú k ráhnu a vydúvajú podľa vetra; latinská a pod čelenom len miznú
-        const sq = sail && turn > 0.9;
-        setMatrix(o, add(bp, mv3(BR, piv)), mulR(BR, rot3(b * turn, 0, 0)), 1, sq ? Math.max(0.04, up) : 1, sq ? fill : 1);
-      }
+      const dt = clamp(G.simT - lastT, 0, 0.1);
+      lastT = G.simT;
+      // zdanlivý vietor v súradniciach lode [m/s]: kam fúka (AW.a > 0 = z pravoboku)
+      const a = b0.AW.a, ws = b0.AW.s;
+      rig(bp, BR, carrackView(b0), [-Math.sin(a) * ws, 0, Math.cos(a) * ws], vis, dt);
       anchor(b0, bp, BR);
     },
   };

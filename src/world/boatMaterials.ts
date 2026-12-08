@@ -71,7 +71,7 @@ void main(){
 
 const SAIL_FS = /* glsl */ `
 varying vec3 vW; varying vec3 vN; varying vec2 vUv;
-uniform float uKind;   // 0 hlavná, 1 kosatka, 2 spinaker
+uniform float uKind;   // 0 hlavná, 1 kosatka, 2 spinaker, 3 ráhnová (karaka), 4 ráhnová s krížom, 5 latinská
 uniform vec2 uSize;    // (výška, tetiva) [m] – švy a značky v metroch
 ${LIGHT_GLSL}
 vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }
@@ -79,14 +79,34 @@ void main(){
   if (vW.y < uClipY) discard;
   vec3 n = normalize(vN);
   vec3 v = normalize(cameraPosition - vW);
-  if (dot(n, v) < 0.0) n = -n;
+  // strana: plachty karaky majú geometrickú normálu dozadu → pohľad spredu = fside < 0
+  float fside = dot(n, v);
+  if (fside < 0.0) n = -n;
+  float rough = 0.62, transK = 0.55;
   vec2 m = vUv * uSize.yx; // metre: x pozdĺž tetivy, y po výške
   vec3 base = lin(vec3(0.95, 0.94, 0.9));
   float seamW = 0.018;
   // priečne panely (~0,9 m)
   float pf = fract(m.y / 0.9);
   float seam = 1.0 - smoothstep(0.0, seamW / 0.9, min(pf, 1.0 - pf));
-  if (uKind > 1.5) {
+  if (uKind > 2.5) {
+    // karaka: hrubé ľanové plátno (tlmená farba), zvislé pruhy ~0,6 m, škvrny a tmavší spodok od vody a dymu
+    vec2 q = m * vec2(1.3, 0.9);
+    float nz = fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453);
+    float nz2 = fract(sin(dot(floor(q * 3.1 + 7.0), vec2(39.3468, 11.135))) * 24634.6345);
+    base = lin(vec3(0.74, 0.68, 0.56)) * (0.9 + 0.07 * nz + 0.04 * nz2);
+    float vf = fract(m.x / 0.62);
+    seam = max(seam * 0.3, 1.0 - smoothstep(0.0, 0.045, min(vf, 1.0 - vf)));
+    base *= 0.82 + 0.18 * smoothstep(0.0, 0.35, vUv.y);
+    rough = 0.92; transK = 0.28;
+    if (uKind > 3.5 && uKind < 4.5) {
+      // červený kríž (pattée) – namaľovaný spredu, zozadu len presvitá
+      vec2 p = abs((vUv - vec2(0.5, 0.52)) * uSize.yx);
+      float R = 0.3 * min(uSize.x, uSize.y);
+      float t1 = 0.11 * R + 0.32 * p.y, t2 = 0.11 * R + 0.32 * p.x;
+      if ((p.x < t1 && p.y < R) || (p.y < t2 && p.x < R)) base = mix(base, lin(vec3(0.5, 0.08, 0.06)) * (0.92 + 0.08 * nz), fside < 0.0 ? 0.95 : 0.3);
+    }
+  } else if (uKind > 1.5) {
     // spinaker: farebné pruhy (radiálne panely zjednodušene vodorovne)
     float k = floor(vUv.y * 6.0);
     base = k < 1.0 ? lin(vec3(0.85, 0.15, 0.17)) : k < 2.0 ? lin(vec3(0.96, 0.95, 0.92)) : k < 3.0 ? lin(vec3(0.11, 0.31, 0.55))
@@ -120,8 +140,8 @@ void main(){
   float sh = shadowAt(vW + n * 0.06, 0.002);
   // presvitanie: slnko z druhej strany plachty – teplé svetlo, švy tmavšie
   float back = max(-ndl, 0.0);
-  vec3 trans = base * uSun * back * 0.55 * (1.0 - 0.45 * seam - 0.3 * edge) * sh;
-  vec3 col = shade(base, 0.62, 0.0, n, v, sh) + trans;
+  vec3 trans = base * uSun * back * transK * (1.0 - 0.45 * seam - 0.3 * edge) * sh;
+  vec3 col = shade(base, rough, 0.0, n, v, sh) + trans;
   col = applyFog(col, vW);
   gl_FragColor = vec4(col, 1.0);
 }`;

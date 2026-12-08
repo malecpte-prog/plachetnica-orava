@@ -33,6 +33,7 @@ import { Shore } from './world/shore';
 import { VIEW, loadPeople, peopleDbg, updatePeople } from './world/people';
 import { loadBoatModels } from './world/boatModels';
 import { pierPeople } from './world/crew';
+import { RIG_DBG } from './world/carrackRig';
 import { buildBridge } from './world/bridgeModel';
 import { fuelTied } from './game/fuel';
 import { buildSky } from './world/sky';
@@ -324,7 +325,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, FOOT, walk: walkDbg, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH, polarSpeed, people: peopleDbg, choose: chooseBoat, dev: { DEV, teleport, devBoard, devPlaces, side: (t: BoatType, w?: number, h?: number) => sideShot(renderer, t, w, h) }, scene };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, FOOT, walk: walkDbg, rig: RIG_DBG, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH, polarSpeed, people: peopleDbg, choose: chooseBoat, dev: { DEV, teleport, devBoard, devPlaces, side: (t: BoatType, w?: number, h?: number) => sideShot(renderer, t, w, h) }, scene };
 
   openSetup(first);
   let last = performance.now(), pA = 0, pN = 0, wasP = false;

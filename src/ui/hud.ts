@@ -11,6 +11,7 @@ import { WL } from '../world/data';
 import { drawMap, initChart } from './chart';
 import { TILLER, UI, mmRect, steerKind } from './layout';
 import { WHEEL_TURN, joyR } from './input';
+import { drawCarrack } from './carrackUi';
 
 // Prístroje v kokpite, šoty, kormidlo, regata a minimapa – kreslené na 2D plátno nad 3D scénou.
 let c2: CanvasRenderingContext2D;
@@ -214,7 +215,8 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     bar(row(2) + rowH * 0.22, fl, fl < 0.15 ? '#ff5a46' : fl < 0.3 ? '#ffd23f' : '#7dd3ff');
   }
   // indikátory trimu
-  if (B.def.sails && !motorMode) {
+  if (B.type === 'santamaria') drawCarrack(c2);
+  else if (B.def.sails && !motorMode) {
     const x0 = xs[3] - d * 0.65, w = d * 1.3, rowH = Math.min(r * 0.62, 26), hd = B.headsail === 'spi' ? (B.type === 'tp52' ? 'GENAKER' : 'SPINAKER') : 'KOSATKA', dg = B.type === 'dinghy';
     const al = B.alphas;
     const rows: [string, number, boolean][] = [['HLAVNÁ', al.m, al.mLuff], dg ? ['NÁKLON', 0, false] : [B.change > 0 ? 'VÝMENA…' : hd, al.h, al.hLuff && al.hs > 0.2]];
@@ -269,8 +271,8 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     txt(Math.round(v * 100) + '%', s.x, s.y0 - 12, 10, '#b8c4ca');
   }
   const s0 = UI.sliders[0];
-  if (B.def.sails && !motorMode) txt('povoľ ↑', s0.x - s0.w * 0.6, s0.y0 + 8, 10, 'rgba(255,255,255,.55)', 'right');
-  if (B.def.sails && !motorMode) txt('pritiahni ↓', s0.x - s0.w * 0.6, s0.y1 - 8, 10, 'rgba(255,255,255,.55)', 'right');
+  if (s0 && B.def.sails && !motorMode) txt('povoľ ↑', s0.x - s0.w * 0.6, s0.y0 + 8, 10, 'rgba(255,255,255,.55)', 'right');
+  if (s0 && B.def.sails && !motorMode) txt('pritiahni ↓', s0.x - s0.w * 0.6, s0.y1 - 8, 10, 'rgba(255,255,255,.55)', 'right');
   // koleso kormidla (drží polohu) + rýchly prehľad motora a plachiet
   {
     const { x, y, r } = UI.wheel, ang = B.rudTarget * WHEEL_TURN;

@@ -77,6 +77,15 @@ export function makeBoat(type: BoatType, x: number, z: number, hdg: number) {
     npc: false, // loď v núdzi (záchrana v kariére) – nedá sa na ňu prestúpiť
     towed: false, // ťahá ju hráč na lane
     sailK: 1, motorK: 1, // vylepšenia (kariéra): sila plachiet a motora
+    // Santa María: 5 plachiet (cevadera, trinquete, hlavná, gavia, mezana) – game/carrack.ts
+    cr: {
+      set: [false, false, false, false, false], // má byť vytiahnutá
+      up: [0, 0, 0, 0, 0], // priebeh vyťahovania 0..1
+      tgt: [0, 0, 0, 0, 0.5], // posúvník: natočenie ráhna −1..1 (brasy), mezana šota 0..1
+      ang: [0, 0, 0, 0, 0], // skutočné natočenie ráhna [rad] / uhol ráhna mezany
+      st: [2, 2, 2, 2, 2], // stav: 1 ťahá, 0 trepoce, −1 opretá (proti stožiaru), 2 stiahnutá
+      sel: 2, // vybraná plachta (klávesy 1–5)
+    },
   };
 }
 export type Boat = ReturnType<typeof makeBoat>;
@@ -101,6 +110,7 @@ export function dropAnchor(b: Boat): void {
   b.ax = b.x + Math.sin(b.hdg) * b.def.rode;
   b.az = b.z - Math.cos(b.hdg) * b.def.rode;
   b.sailsUp = false;
+  b.cr.set.fill(false);
   b.motor = 0;
   b.lever = idleLever(b);
   if (b.def.motor === 'aux') b.gear = 0;

@@ -25,7 +25,7 @@ export function eggUpdate(dt: number): void {
   if (B === s && !found) {
     found = true;
     beep(660, 0.15, 0.08);
-    say('Santa María!\nKaraka Krištofa Kolumba z roku 1492 – na Oravskej priehrade? Posádka ťa víta na palube.\nZdvihni kotvu (K), vytiahni plachty (L). Ráhnové plachty neostria proti vetru – plávaj zboku a po vetre.' + (G.mode === 'career' ? '\nDovez ju do Zátoky pri Vtáčom ostrove a zakotvi tam – potom bude tvoja.' : ''), 10, true);
+    say('Santa María!\nKaraka Krištofa Kolumba z roku 1492 – na Oravskej priehrade? Posádka ťa víta na palube.\nZdvihni kotvu (K). Každú z 5 plachiet vytiahneš tlačidlom s ikonkou a ráhno natočíš posúvníkom. Proti vetru najviac ~65° – postup je v Návode.' + (G.mode === 'career' ? '\nDovez ju na Slanický ostrov a zakotvi alebo priraz tam – potom bude tvoja.' : ''), 10, true);
   }
   if (G.mode !== 'free' || DEV.on) return;
   if (B === s && sinkT < 0 && !s.anchored && !s.moor && Math.abs(s.u) > 0.3) {
