@@ -53,7 +53,7 @@ Legenda: ✅ hotové · 🟡 čiastočné / základné · ❌ chýba
 | Prvok | Stav | Detail |
 |---|---|---|
 | Výšky terénu | ✅ hotové | Skutočný DMR 5.0, LOD štvorstrom, výšky sa čítajú priamo na GPU |
-| Farba terénu | 🟡 / ✅ (0.1.47: korekcia farby ortofota, zdvihnuté zapečené tiene, škvrny trávy, jemný reliéf zblízka, hlina na strmých svahoch) | Ortofoto 5 m/px, pri vode 1 m/px, plus jemný šum. **Zblízka (do ~100 m) je rozmazané.** Nie sú tam textúry trávy, skál ani štrku podľa sklonu a výšky. |
+| Farba terénu | 🟡 / ✅ (0.1.47: korekcia farby ortofota, zdvihnuté zapečené tiene, škvrny trávy, jemný reliéf zblízka, hlina na strmých svahoch) | Ortofoto 5 m/px, pri vode 1 m/px. 0.1.63: zblízka asfalt, dlažba a hlina podľa farby snímky, ostrejšie okraje, stlmený jas prejasnených miest. Tráva má textúru len jasu (farba z ortofota). |
 | Cesty, pobrežie | 🟡 / ✅ | Cesty sú len na ortofote. Pobrežie (0.1.46): štrk / okruhliaky / bahno podľa sklonu a šumu, mokrý pás s odleskom, zaliatie vlnkami, plynulý prechod voda–breh. |
 | Stromy | ✅ / 🟡 | `InstancedMesh` ✅, 385 tisíc skutočných polôh, 3 druhy, LOD v shaderi. 0.1.49: pohyb vo vetre podľa nárazov, tiene na zemi podľa slnka, zatienenie korún. 0.1.61: listnáč s nízkou korunou (Slanický ostrov, osamelé stromy), kríky zo snímok skutočných listov. |
 | Budovy | ✅ / 🟡 | Skutočné pôdorysy a výšky, farba strechy z ortofota. 0.1.56: farebné omietky, drevenice, paneláky s balkónmi a farebnými panelmi, okná s rámom/parapetom/žalúziami, dvere, komíny, škridla/plech; svetlá v oknách po jednom podľa tmy a hodiny. 0.1.57: kostoly s oknami s oblúkom, hodinami a zvonicou (v noci nasvietené), realistické albedo omietok (~0,5), hustejší opar pri oblačnosti. Chýbajú textúry (tehla, kameň) a vnútro okien. |
