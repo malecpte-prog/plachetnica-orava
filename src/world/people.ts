@@ -18,8 +18,14 @@ const url = (n: string) => Object.entries(URLS).find(([k]) => k.endsWith('/' + n
 export type Avatar =
   | 'Sports_Male_04' | 'Male_Adult_01' | 'Male_Adult_06' | 'Male_Adult_09' | 'Male_Adult_14' | 'Male_Adult_16'
   | 'Female_Adult_01' | 'Female_Adult_02' | 'Female_Adult_13' | 'Female_Adult_17' | 'Female_Party_02' | 'Pilot_Male_03';
-export type Clip = 'sit' | 'idle' | 'look' | 'photo' | 'wave' | 'walk' | 'run';
-const CLIP_FILE: Record<Clip, string> = { sit: 'sit_chair_idle_neutral_01', idle: 'idle_neutral_01', look: 'idle_look_around_01', photo: 'take_picture', wave: 'wave_01', walk: 'walk_neutral_01', run: 'run_neutral_01' };
+export type Clip = 'sit' | 'idle' | 'look' | 'photo' | 'wave' | 'walk' | 'run' | 'swimIdle' | 'swim' | 'jumpStart' | 'jumpAir' | 'crouchOut' | 'climb';
+// swim*, jump*, climb = Quaternius UAL (CC0) prenesené na kostru Rocketbox (tools/models/retarget.py), len mužská verzia
+const CLIP_FILE: Record<Clip, string> = {
+  sit: 'sit_chair_idle_neutral_01', idle: 'idle_neutral_01', look: 'idle_look_around_01', photo: 'take_picture', wave: 'wave_01', walk: 'walk_neutral_01', run: 'run_neutral_01',
+  swimIdle: 'swim_idle', swim: 'swim', jumpStart: 'jump_start', jumpAir: 'jump_air', crouchOut: 'crouch_out', climb: 'climb',
+};
+/** poradie animácií hráča (Person.locomotion / setLoco) */
+export const LOCO: Clip[] = ['idle', 'walk', 'run', 'swimIdle', 'swim', 'jumpStart', 'jumpAir', 'crouchOut', 'climb'];
 
 const VS = /* glsl */ `
 #include <common>
@@ -179,11 +185,11 @@ export class Person {
 
   update(dt: number) { this.mixer?.update(dt); }
 
-  /** chôdza: státie, chôdza a beh naraz, prelínajú sa váhami (setLoco) */
+  /** hráč: všetky animácie LOCO naraz, prelínajú sa váhami (setLoco) */
   private loco: THREE.AnimationAction[] = [];
   locomotion(): this {
     this.mixer = new THREE.AnimationMixer(this.inner);
-    this.loco = (['idle', 'walk', 'run'] as Clip[]).map((c) => {
+    this.loco = LOCO.map((c) => {
       const a = this.mixer!.clipAction(this.clip(c));
       a.play();
       return a;
@@ -192,10 +198,12 @@ export class Person {
     ANIM.add(this);
     return this;
   }
-  /** váhy (státie, chôdza, beh) a rýchlosti prehrávania */
+  /** váhy a rýchlosti prehrávania v poradí LOCO (chýbajúce = 0 / 1) */
   setLoco(w: number[], ts: number[]) {
-    this.loco.forEach((a, i) => { a.setEffectiveWeight(w[i]); a.timeScale = ts[i]; });
+    this.loco.forEach((a, i) => { a.setEffectiveWeight(w[i] ?? 0); a.timeScale = ts[i] ?? 1; });
   }
+  /** pevný čas animácie i (podiel 0..1 jej dĺžky) – jednorazové pohyby riadi hra */
+  locoAt(i: number, f: number) { const a = this.loco[i]; if (a) { a.time = clamp01(f) * a.getClip().duration; a.timeScale = 0; } }
   /** fáza chôdze/behu 0..1 (aby sa po prechode z chôdze do behu nohy neprehodili) */
   locoPhase(i: number): number { const a = this.loco[i]; return a ? a.time / a.getClip().duration : 0; }
   syncLoco(from: number, to: number) { const a = this.loco[from], b = this.loco[to]; if (a && b) b.time = (a.time / a.getClip().duration) * b.getClip().duration; }
@@ -229,6 +237,8 @@ export class Person {
 
   world(n: string, out = new THREE.Vector3()) { return this.bone(n).getWorldPosition(out); }
 }
+
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
 function worldRotate(b: THREE.Object3D, q: THREE.Quaternion) {
   b.getWorldQuaternion(_q2);

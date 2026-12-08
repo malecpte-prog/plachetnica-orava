@@ -321,6 +321,9 @@ ${legend([
 <tr><td>Prestúpiť</td><td>„Prestúpiť“</td><td>P</td></tr>
 <tr><td>Vystúpiť na mólo · nastúpiť</td><td>„Vystúpiť“ (loď priviazaná pri móle) · „Nastúpiť“ (stojíš pri lodi)</td><td>F</td></tr>
 <tr><td>Chôdza pešo · beh</td><td>ľavý palec (joystick), až po okraj = beh; kamera ťahaním vpravo</td><td>W A S D (šípky), Shift = beh</td></tr>
+<tr><td>Skok do vody</td><td>„Skok do vody“ (na kraji mola alebo z lode na kotve či pri móle)</td><td>G (pešo aj medzerník)</td></tr>
+<tr><td>Plávanie · rýchlejšie</td><td>ľavý palec ako pri chôdzi; v plytčine sa postava postaví a vybrodí na breh</td><td>W A S D, Shift</td></tr>
+<tr><td>Vyliezť z vody</td><td>„Vyliezť“ pri hrane nízkeho mola alebo pri boku nízkej lode (tá, čo je na kotve či pri móle) – na lodi rovno preberieš kormidlo</td><td>F</td></tr>
 <tr><td>Motor (8 m, MP Orava)</td><td>páky SMER a VÝKON</td><td>E / Q, W / S</td></tr>
 <tr><td>Motorový čln: plyn · trim motora</td><td>páky PLYN a TRIM</td><td>W / S · E / Q</td></tr>
 <tr><td>MP Orava: radar ⇄ mapa · dosah</td><td>📡 / 🗺 · + / − v rohu</td><td>–</td></tr>
@@ -338,7 +341,9 @@ ${legend([
 <b>Microsoft Rocketbox</b> (licencia MIT, © 2020 Microsoft), pózy a pohyby z jej animácií. Ruky na kormidle, šote
 a volante a nohy pod popruhom dolaďuje hra podľa toho, čo loď práve robí – kormidelník jednoplachetnice sa pri
 vysedávaní skutočne vykláňa a ruka drží predĺženie páky. Keď vystúpiš na mólo, chodíš ako postava z tej istej knižnice
-(animácie státia, chôdze a behu Rocketbox, MIT) – po mólach, brehu a Slanickom ostrove; budovy, kmene stromov, voda a príliš strmý svah ťa zastavia.</p>
+(animácie státia, chôdze a behu Rocketbox, MIT) – po mólach, brehu a Slanickom ostrove; budovy, kmene stromov, voda a príliš strmý svah ťa zastavia. Plávanie, skok do vody a vyliezanie sú animácie
+z balíkov <b>Universal Animation Library</b> a <b>Universal Animation Library 2</b> od <b>Quaternius</b> (CC0) prenesené na kostru Rocketbox;
+vstávanie z drepu po vyliezaní je animácia Rocketbox (MIT).</p>
 <p>Stromy zblízka sú snímky skutočných 3D stromov z knižnice <b>Poly Haven</b> (CC0) – jedle, borovice a listnáče (aj staré stromy s nízkou korunou na Slanickom ostrove; z ich listov sú aj kríky na brehu)
 „odfotené“ z ôsmich strán; hra podľa uhla pohľadu ukáže tú správnu a nasvieti ju podľa slnka. Rovnaké stromy sú
 blízko aj ďaleko, v diaľke sa les len plynulo riedi. Lesná pôda, tráva zblízka a štrk, okruhliaky a bahno na brehu sú textúry z Poly Haven (CC0).</p>

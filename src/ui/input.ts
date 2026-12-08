@@ -1,7 +1,7 @@
 import { $ } from './dom';
 import { clamp } from '../core/math';
 import { B, FOOT, G, dropAnchor, fleet, setActive, type Boat, idleLever } from '../game/state';
-import { boardBoat, boardTarget, canLeave, leaveBoat } from '../game/walk';
+import { boardBoat, boardTarget, canJumpFromBoat, canJumpHere, canLeave, climbOut, climbTarget, footMode, jumpFromBoat, jumpFromPier, leaveBoat } from '../game/walk';
 import { hasSpi, spiName } from '../game/boats';
 import { reg, regattaStart, setRaceOver } from '../game/regatta';
 import { audioInit, beep, chain, horn, setMuted } from './audio';
@@ -177,20 +177,35 @@ export function swapBoat() {
 /** Vystúpiť na mólo / Nastúpiť na loď pri móle */
 export function toggleWalk() {
   if (G.state === 'title') return;
-  const err = FOOT.on ? boardBoat() : leaveBoat();
+  const swim = FOOT.on && footMode() === 'swim';
+  if (FOOT.on && footMode() !== 'walk' && !swim) return;
+  const err = swim ? climbOut() : FOOT.on ? boardBoat() : leaveBoat();
   if (err) { say(err, 2.5); return; }
   beep(520, 0.07, 0.07);
-  if (FOOT.on) say('Si na móle. Chôdza: ľavý palec (W A S D, Shift = beh), kamera: ťahanie vpravo.\nNa loď nastúpiš tlačidlom „Nastúpiť“ (F), keď stojíš pri nej.', 5);
+  if (swim) say('');
+  else if (FOOT.on) say('Si na móle. Chôdza: ľavý palec (W A S D, Shift = beh), kamera: ťahanie vpravo.\nNa loď nastúpiš tlačidlom „Nastúpiť“ (F), keď stojíš pri nej. Z okraja mola „Skok do vody“ (G).', 6);
   else say('Si na palube: ' + B.def.name + '.', 2);
   lastBtn = '';
   refreshButtons();
 }
+/** skok do vody z mola (pešo) alebo z lode na kotve / pri móle */
+export function toggleJump() {
+  if (G.state === 'title') return;
+  if (FOOT.on && footMode() !== 'walk') return;
+  const err = FOOT.on ? jumpFromPier() : jumpFromBoat();
+  if (err) { say(err, 3); return; }
+  say('Skok do vody!\nPlávanie: ľavý palec (W A S D, Shift = rýchlejšie). Na plytčine sa postavíš.\n„Vyliezť“ (F) pri hrane mola alebo pri boku nízkej lode.', 6);
+  lastBtn = '';
+}
 let walkT = -1, walkS = '';
-/** stav tlačidla chôdze: 'off' = vystúpiť, 'on' = nastúpiť, '' = skryté (zisťuje sa 4× za sekundu) */
+/** stav tlačidiel: chôdza 'off' = vystúpiť, 'on' = nastúpiť, 'up' = vyliezť, '' = skryté; za | skok do vody (zisťuje sa 4× za sekundu) */
 function walkState(): string {
   if (G.simT - walkT < 0.25 && G.simT >= walkT) return walkS;
   walkT = G.simT;
-  walkS = FOOT.on ? (boardTarget() ? 'on' : '') : canLeave() ? 'off' : '';
+  const m = footMode();
+  const w = FOOT.on ? (m === 'swim' ? (climbTarget() ? 'up' : '') : m === 'walk' && boardTarget() ? 'on' : '') : canLeave() ? 'off' : '';
+  const j = FOOT.on ? canJumpHere() : canJumpFromBoat();
+  walkS = w + '|' + (j ? 'j' : '');
   return walkS;
 }
 /** pohyb pešo: joystick (dotyk) alebo klávesy; y > 0 = dopredu (od kamery) */
@@ -222,8 +237,10 @@ export function refreshButtons() {
     lastBtn = key;
     for (const b of Array.from(document.querySelectorAll<HTMLElement>('#tb .btn'))) b.style.display = 'none';
     for (const id of ['menuBtn', 'snd', 'cam']) $(id).style.display = '';
-    $('walk').style.display = ws ? '' : 'none';
-    $('walk').textContent = 'Nastúpiť';
+    const [w, j] = ws.split('|');
+    $('walk').style.display = w ? '' : 'none';
+    $('walk').textContent = w === 'up' ? 'Vyliezť' : 'Nastúpiť';
+    $('jump').style.display = j ? '' : 'none';
     return;
   }
   const d = B.def, swap = G.state !== 'title' && !!swapTarget();
@@ -254,8 +271,10 @@ export function refreshButtons() {
   show('skipRace', play && race && reg.on && reg.done && !reg.over);
   show('swap', swap);
   show('moor', !!mo);
-  show('walk', !!ws);
+  const [w, j] = ws.split('|');
+  show('walk', !!w);
   $('walk').textContent = 'Vystúpiť';
+  show('jump', !!j);
   $('moor').textContent = mo === 'off' ? 'Odraziť' : 'Priraziť';
   $('moor').classList.toggle('hot', mo === 'on');
   show('tour', play && canStartTour() && G.mode === 'free');
@@ -524,7 +543,9 @@ export function initInput(ov: HTMLCanvasElement): void {
     }
     if (e.code === 'Escape') { if (UI.mapBig) UI.mapBig = false; else backToMenu(); return; }
     if (e.code === 'KeyF') toggleWalk();
+    if (e.code === 'KeyG') toggleJump();
     if (FOOT.on) {
+      if (e.code === 'Space') { e.preventDefault(); toggleJump(); }
       // pešo: len kamera, mapa, zvuk (ovládanie lode nie)
       if (e.code === 'KeyC') cycleCam();
       if (e.code === 'KeyM') toggleSnd();
@@ -565,6 +586,7 @@ export function initInput(ov: HTMLCanvasElement): void {
   btn('swap', () => { startTap(); swapBoat(); });
   btn('moor', () => { startTap(); toggleMoor(); });
   btn('walk', () => { startTap(); toggleWalk(); });
+  btn('jump', () => { startTap(); toggleJump(); });
   btn('tour', () => { startTap(); startTour(); });
   btn('jobs', () => { startTap(); openJobs(); });
   btn('radio', () => { startTap(); acceptRadio(); lastBtn = ''; });

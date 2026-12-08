@@ -42,7 +42,8 @@ Zdroj: https://github.com/microsoft/Microsoft-Rocketbox (postavy z `Assets/Avata
 Postavy: Sports_Male_04, Male_Adult_01, Male_Adult_06, Male_Adult_09, Male_Adult_14, Male_Adult_16,
 Female_Adult_01, Female_Adult_02, Female_Adult_13, Female_Adult_17, Female_Party_02, Pilot_Male_03.
 Animácie (m_/f_): sit_chair_idle_neutral_01, idle_neutral_01, idle_look_around_01, take_picture, wave_01
-(z `all_animations_max_motextr_static`); walk_neutral_01, run_neutral_01 (chôdza hráča, z `all_animations_max_motextr_xy` – bez posunu panvy).
+(z `all_animations_max_motextr_static`); walk_neutral_01, run_neutral_01 (chôdza hráča, z `all_animations_max_motextr_xy` – bez posunu panvy);
+m_crouch_out (vstávanie z drepu po vyliezaní z vody, tiež z `_xy`).
 
 ```
 MIT License
@@ -67,3 +68,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Quaternius – Universal Animation Library (UAL) a UAL 2
+
+Autor: Quaternius (https://quaternius.com), licencia **CC0 1.0** (verejné vlastníctvo, uvedenie autora nie je povinné, ale uvádzame ho).
+Klipy prenesené na kostru Rocketbox (Bip01) skriptom `tools/models/retarget.py` (len rotácie kostí, 30 snímok/s):
+- `anim_m_swim_idle.glb` ← UAL `Swim_Idle_Loop` (šliapanie vody)
+- `anim_m_swim.glb` ← UAL `Swim_Fwd_Loop` (plávanie)
+- `anim_m_jump_start.glb` ← UAL `Jump_Start` (odraz)
+- `anim_m_jump_air.glb` ← UAL `Jump_Loop` (let)
+- `anim_m_climb.glb` ← UAL 2 `ClimbUp_1m_RM` (použitá póza s kolenom na hrane)
