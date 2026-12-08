@@ -92,6 +92,9 @@ void main(){
     // (snímka má zelenkastý nádych aj na cestách: asfalt ~ sýtosť 0,16, tráva a stromy 0,4–0,6)
     float green = clamp((col.g - max(col.r, col.b)) / max(mx, 1e-4) * 6.0, 0.0, 1.0) * smoothstep(0.2, 0.3, sat);
     pav = (1.0 - smoothstep(0.22, 0.34, sat)) * smoothstep(0.05, 0.12, Lo);
+    // červené škridly striech (snímka je voči 3D domom trochu posunutá) → dvor pri dome, nie hlina
+    float tileRed = smoothstep(1.45, 2.0, col.r / max(col.g, 1e-4)) * smoothstep(0.3, 0.45, sat);
+    pav = max(pav, tileRed);
     // prejasnené miesta stlačiť k skutočnému albedu – inak na slnku žiaria bielo: nezelené (cesty, strechy, piesok)
     // nad ~0,2, tráva nad ~0,13 (pokosený trávnik má albedo 0,1–0,15)
     float kn = mix(0.2, 0.13, green), Lt = Lo > kn ? kn + (Lo - kn) * mix(0.4, 0.3, green) : Lo;
