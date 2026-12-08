@@ -20,7 +20,7 @@ Legenda: ✅ hotové · 🟡 čiastočné / základné · ❌ chýba
 | 3D svet oddelene | ✅ hotové | `src/world/*`, `src/ocean/*`, `src/render/*` |
 | Minimapa, radar, prístroje | ✅ hotové | `src/ui/chart.ts`, `radar.ts`, `hud.ts` kreslia do 2D vrstvy, nie do 3D scény. |
 | Čisté hranice | 🟡 čiastočné | `weather.ts` priamo mení farby svetla a hmlu pre shadery. `physics.ts` volá správy a zvuk. Vzorec nárazov vetra je dvakrát: v JS aj v shaderi vody. |
-| Veľké súbory | 🟡 čiastočné | `ui/input.ts` má 1025 riadkov (menu, priebeh pretekov, kariéra, ovládanie spolu). `hud.ts` má 771 riadkov. Pri pridávaní foto/kino režimu sú to najrizikovejšie miesta. |
+| Veľké súbory | 🟡 čiastočné | Rozdelené: `ui/menu.ts` (menu, preteky, kariéra) a `ui/input.ts` (ovládanie), po ~550 riadkov. `hud.ts` má 771 riadkov. |
 | Rozpoznanie mobilu | 🟡 čiastočné | Podľa názvu zariadenia (`MOBILE` v `main.ts`). Tablet s Windows alebo Chromebook dostane nastavenia pre PC. |
 
 ### 2. Osvetlenie, atmosféra, post-processing

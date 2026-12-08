@@ -53,10 +53,10 @@ Tieto veci sú v hre hotové a hrateľné; neskôr ich budeme ladiť podľa skú
 - (Kino/foto režim sa nerobí – rozhodnutie používateľa.)
 
 ### Kód (údržba)
-- Rozdeliť `ui/input.ts` (> 1000 riadkov: menu, preteky, kariéra, ovládanie) a `ui/hud.ts`.
-- Aktualizovať zastarané riadky v `AUDIT_GRAFIKA.md` (napr. bloom je hotový).
+- Rozdeliť `ui/hud.ts` (771 riadkov) – keď sa bude meniť.
 
 ## Hotovo
+- (kód) **Upratanie**: `ui/input.ts` rozdelený na `ui/menu.ts` (menu, preteky, šampionát, kariéra) a `ui/input.ts` (ovládanie); NAPADY a audit grafiky aktualizované podľa skutočného stavu.
 - (0.1.64) **Oravské domy pri vode** (krok 3, druhá časť): malé rodinné domy do ~350 m od jazera (374 domov) dostanú typ zo súpravy 8 oravských domov podľa pôdorysu, výšky a nameranej strechy – drevenica s podlomenicou, chata z dosiek, dom s dreveným štítom a balkónom, dom s vikiermi, dom s polvalbou, „kocka“ s valbou a stieškou nad vchodom, bungalov, dom s krytým vchodom na stĺpikoch. Polohy a výšky ostávajú skutočné. Pod domami už nie sú červené fľaky z posunutých striech na leteckej snímke.
 - (0.1.63) **Cesty a chodníky zblízka** (krok 3, prvá časť – terén): z farby leteckej snímky hra rozozná trávu, spevnené plochy a holú zem. Zblízka (do ~450 m) majú cesty, parkoviská a chodníky asfalt alebo zámkovú dlažbu a hlina a piesok vlastnú štruktúru (textúry Poly Haven, CC0) s ostrejšími okrajmi. Prejasnené miesta snímky sú stlmené na skutočný jas, takže cesty a trávniky na slnku nežiaria bielo. (Súpravu oravských domov doplnila 0.1.64.)
 - (0.1.62) **Tiene budov a kostol na Slanickom ostrove** (dokončenie kroku 2): budovy, kostoly, hrádza, elektráreň, lapidárium a socha vrhajú tiene na zem, steny a strechy podľa slnka (okolo kamery ~180 m, mobil ~110 m; pri najnižšej kvalite vypnuté). Kostol na Slanickom ostrove má strechu zo zvetraného šindľa a omietku so skutočnou štruktúrou a zatečeninami (textúry Poly Haven, CC0). Kríky pod korunami stromov sú v tieni.
