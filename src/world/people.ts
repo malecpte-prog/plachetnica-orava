@@ -18,6 +18,8 @@ const url = (n: string) => Object.entries(URLS).find(([k]) => k.endsWith('/' + n
 export type Avatar =
   | 'Sports_Male_04' | 'Male_Adult_01' | 'Male_Adult_06' | 'Male_Adult_09' | 'Male_Adult_14' | 'Male_Adult_16'
   | 'Female_Adult_01' | 'Female_Adult_02' | 'Female_Adult_13' | 'Female_Adult_17' | 'Female_Party_02' | 'Pilot_Male_03';
+/** postava hráča: chodí pešo, pláva a kormidluje každú loď flotily, na ktorej je */
+export const PLAYER: Avatar = 'Sports_Male_04';
 export type Clip = 'sit' | 'idle' | 'look' | 'photo' | 'wave' | 'walk' | 'run' | 'swimIdle' | 'swim' | 'jumpStart' | 'jumpAir' | 'crouchOut' | 'climb';
 // swim*, jump*, climb = Quaternius UAL (CC0) prenesené na kostru Rocketbox (tools/models/retarget.py), len mužská verzia
 const CLIP_FILE: Record<Clip, string> = {

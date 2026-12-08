@@ -461,7 +461,8 @@ export function initInput(ov: HTMLCanvasElement): void {
       if (pinch && t.identifier === pinch.id) { pinch.x = t.clientX; pinch.y = t.clientY; }
       if (t.identifier === UI.touchCam) {
         if (!pinch) {
-          G.camYaw -= (t.clientX - camDrag.x) * 0.008;
+          // pešo: kamera sa otáča za prstom (ťah doprava = pohľad doprava), na lodi ostáva pôvodný smer
+          G.camYaw += (t.clientX - camDrag.x) * 0.008 * (FOOT.on ? 1 : -1);
           camTilt((t.clientY - camDrag.y) * 0.004);
         }
         camDrag = { x: t.clientX, y: t.clientY };

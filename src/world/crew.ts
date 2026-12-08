@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { add, mulR, mv3, type M3, type V3 } from '../core/math';
-import type { Boat } from '../game/state';
+import { B, FOOT, fleet, type Boat } from '../game/state';
 import { tour } from '../game/tour';
 import { HARBORS, PIERS } from '../game/harbors';
 import { Z_BOW, Z_STERN, halfB, sheer } from './boatModel';
 import { halfB as shipHalfB, sheerS, uOf as shipU } from './shipModel';
 import { WL } from './data';
-import { Person, VIEW, faceR, nearCam, peopleReady, type Avatar } from './people';
+import { PLAYER, Person, VIEW, faceR, nearCam, peopleReady, type Avatar } from './people';
 
 /*
  * Posádky lodí a ľudia na mólach: kde kto sedí/stojí a kam siahajú ruky. Súradnice lode
@@ -16,6 +16,14 @@ import { Person, VIEW, faceR, nearCam, peopleReady, type Avatar } from './people
 const V = (p: number[]) => new THREE.Vector3(p[0], p[1], p[2]);
 const MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 if (MOBILE) VIEW.far = 170;
+
+/**
+ * Kto je na lodi: na lodiach hráča (flotila) len hráč ako kormidelník – a to len vtedy, keď je na palube (nie pešo);
+ * súperi v regate (nie sú vo flotile) a lode v núdzi (záchrana) majú vlastného kormidelníka. Lode pri móle a na kotve sú prázdne.
+ */
+export const manned = (b: Boat): boolean => b.npc || !fleet.includes(b) || (b === B && !FOOT.on);
+/** postava kormidelníka: na lodiach flotily vždy hráč (tá istá postava, ktorá chodí pešo) */
+export const helmAvatar = (b: Boat, other: Avatar): Avatar => (b.npc || !fleet.includes(b) ? other : PLAYER);
 
 /** spoločné: sediaca postava – panva v hipB (súradnice lode), pohľad fB, chodidlá footFwd pred panvou vo výške footY */
 function sit(p: Person, bp: V3, BR: M3, hipB: number[], fB: number[], footFwd: number, footY: number, spread = 0.13) {
@@ -37,7 +45,7 @@ export function dinghySailor(scene: THREE.Object3D, avatar: Avatar): ((b: Boat, 
   const p = new Person(avatar, true).pose('sit', 0.6);
   scene.add(p.root);
   return (b, bp, BR, tiller) => {
-    p.root.visible = nearCam(bp);
+    p.root.visible = manned(b) && nearCam(bp);
     if (!p.root.visible) return null;
     const sd = b.side, s = sd >= 0 ? 1 : -1, a = Math.abs(sd);
     const lean = b.capsized ? 0.2 : (0.12 + 0.92 * b.head) * a;
@@ -77,7 +85,7 @@ export function yachtCrew(
   const hm = seats ? (p: number[]) => p : hm0, sy = hm0([0, 1, 0])[1];
   let w = 1, posedW = 0;
   return (b, bp, BR, tiller) => {
-    const vis = nearCam(bp);
+    const vis = manned(b) && nearCam(bp);
     for (const q of [helm, ...crew]) q.root.visible = vis;
     if (!vis) return;
     // návetrná strana: ráhno je na záveternej
@@ -116,7 +124,7 @@ export function runaboutDriver(scene: THREE.Object3D, avatar: Avatar, seat?: { h
   const p = new Person(avatar, true).pose('sit', 1.2);
   scene.add(p.root);
   return (b, bp, BR) => {
-    p.root.visible = nearCam(bp);
+    p.root.visible = manned(b) && nearCam(bp);
     if (!p.root.visible) return;
     const hip = seat?.hip ?? [0.4, 0.82, 0.6], wh = seat?.wheel ?? [0.38, 1.15, 0];
     const c = sit(p, bp, BR, hip, [0, 0, -1], seat ? 0.55 : 0.5, seat?.floor ?? 0.4);
@@ -137,7 +145,7 @@ export function rowerCrew(scene: THREE.Object3D, avatar: Avatar, hipB: number[],
   const p = new Person(avatar, true).pose('sit', 0.8);
   scene.add(p.root);
   return (b, bp, BR, handles) => {
-    p.root.visible = !b.hidden && nearCam(bp);
+    p.root.visible = !b.hidden && manned(b) && nearCam(bp);
     if (!p.root.visible) return false;
     const c = sit(p, bp, BR, hipB, [0, 0, 1], 0.5, floor, 0.1);
     // náklon trupu podľa vzdialenosti rukovätí od panvy (vodorovne v smere pohľadu)
@@ -154,10 +162,10 @@ export function rowerCrew(scene: THREE.Object3D, avatar: Avatar, hipB: number[],
 }
 
 /** MP Orava: kapitán stojí za kormidlom v kormidlovni, na výhliadkovej plavbe cestujúci na hornej palube */
-export function shipCrew(scene: THREE.Object3D): ((b: Boat, bp: V3, BR: M3) => void) | null {
+export function shipCrew(scene: THREE.Object3D, b0: Boat): ((b: Boat, bp: V3, BR: M3) => void) | null {
   if (!peopleReady()) return null;
   const YU = 3.3;
-  const cap = new Person('Pilot_Male_03', true).pose('idle', 2);
+  const cap = new Person(helmAvatar(b0, 'Pilot_Male_03'), true).pose('idle', 2);
   const capH = cap.hipHeight();
   scene.add(cap.root);
   // cestujúci: na laviciach (rady naprieč) a pár pri zábradlí vpredu s fotoaparátom
@@ -180,8 +188,8 @@ export function shipCrew(scene: THREE.Object3D): ((b: Boat, bp: V3, BR: M3) => v
   for (const st of standers) st.h = st.p.hipHeight();
   return (b, bp, BR) => {
     const vis = nearCam(bp, VIEW.far * 1.3);
-    cap.root.visible = vis;
-    const pass = vis && tour.on;
+    cap.root.visible = vis && manned(b);
+    const pass = vis && tour.on && b === B;
     for (const s of seats) s.p.root.visible = pass;
     for (const s of standers) s.p.root.visible = pass;
     if (!vis) return;
