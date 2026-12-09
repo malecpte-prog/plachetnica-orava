@@ -20,6 +20,8 @@ const C = {
   float: { c: hx('#b8bcbf'), r: 0.6, band: 1 } as Mat,
   cleat: { c: hx('#202224'), r: 0.4 } as Mat,
   steel: { c: hx('#c9ccd0'), r: 0.3, m: 1 } as Mat,
+  blue: { c: hx('#1f5fae'), r: 0.45 } as Mat,
+  rail: { c: hx('#9aa0a6'), r: 0.35, m: 1 } as Mat,
 };
 
 export function buildPiers(scene: THREE.Scene): void {
@@ -50,6 +52,21 @@ export function buildPiers(scene: THREE.Scene): void {
           m.tube([[x, -d - 0.3, z], [x, h - 0.05, z]], 0.13, 7, C.pile, true);
         }
     }
+    if (p.rail) {
+      // zábradlie lávky: stĺpiky a dve madlá
+      for (const s of [-1, 1]) {
+        const z = s * (w / 2 - 0.05);
+        for (let x = 0.3; x < L; x += 2) m.tube([[x, h, z], [x, h + 1.0, z]], 0.03, 5, C.rail, false);
+        for (const y of [0.5, 1.0]) m.tube([[0.3, h + y, z], [L - 0.3, h + y, z]], y > 0.9 ? 0.03 : 0.02, 5, C.rail, false);
+      }
+    } else if (p.reserved) {
+      // pontón dopravných lodí: veľké modré úväzníky (pacholy) na oboch hranách
+      for (let x = 2; x < L - 1; x += 6)
+        for (const s of [-1, 1]) {
+          m.tube([[x, h, s * (w / 2 - 0.3)], [x, h + 0.45, s * (w / 2 - 0.3)]], 0.13, 10, C.blue, true);
+          m.tube([[x, h + 0.45, s * (w / 2 - 0.3)], [x, h + 0.52, s * (w / 2 - 0.3)]], 0.18, 10, C.blue, true);
+        }
+    } else
     // úväzníky
     for (let x = 1.5; x < L - 0.5; x += 5)
       for (const s of [-1, 1]) {

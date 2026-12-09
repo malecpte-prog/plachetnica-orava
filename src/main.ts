@@ -6,7 +6,7 @@ import { LIGHT, shared } from './core/materials';
 import { add, clamp, lookR, mv3, wrapA, rot3, type M3, type V3 } from './core/math';
 import { fleetCollide, idlePhysics, physics, setOnTied, polarSpeed } from './game/physics';
 import { tour, tourTied, tourUpdate } from './game/tour';
-import { moorNow } from './game/harbors';
+import { PIERS, findBerth, moorNow } from './game/harbors';
 import { allRivals, reg, regUpdate } from './game/regatta';
 import { B, FOOT, G, KOTVISKO, dropAnchor, fleet, makeBoat, onBoatSwitch, setActive, type Boat } from './game/state';
 import { W, sigHeight } from './game/waves';
@@ -340,7 +340,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, FOOT, walk: walkDbg, rig: RIG_DBG, sb: SB, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH, polarSpeed, people: peopleDbg, choose: chooseBoat, dev: { DEV, teleport, devBoard, devPlaces, side: (t: BoatType, w?: number, h?: number) => sideShot(renderer, t, w, h) }, scene };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, FOOT, walk: walkDbg, rig: RIG_DBG, sb: SB, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH, harb: { findBerth, moorNow, PIERS }, polarSpeed, people: peopleDbg, choose: chooseBoat, dev: { DEV, teleport, devBoard, devPlaces, side: (t: BoatType, w?: number, h?: number) => sideShot(renderer, t, w, h) }, scene };
 
   openSetup(first);
   let last = performance.now(), pA = 0, pN = 0, wasP = false;

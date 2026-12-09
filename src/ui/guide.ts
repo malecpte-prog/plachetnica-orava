@@ -428,7 +428,9 @@ ${legend([
 <tr><td>Zvuk</td><td>„Zvuk“</td><td>M</td></tr>
 <tr><td>Kamera</td><td>ťahaj prstom (otáčanie, sklon; pešo sa kamera otáča za prstom), dva prsty = priblíženie, „Kamera“ = za loďou / z paluby / zhora (pešo: za postavou / z očí / zhora); zhora sa sklon mení od kolmého pohľadu až po tesne nad hladinu</td><td>C, myš ťahaním, koliesko = priblíženie</td></tr>
 <tr><td>Pauza · návod</td><td>„☰ Menu“ → Návod</td><td>Esc</td></tr>
-</table>`,
+</table>
+<p class="gnote"><b>Móla a sloty:</b> mólo je rozdelené na sloty po 2,5 m. Pri „Priraziť“ loď zaberie toľko slotov, koľko je dlhá, a zarovná sa ku kraju voľného úseku – k susednej lodi alebo ku koncu mola –, aby pred ňou alebo za ňou ostalo celé voľné miesto. Keď je strana mola plná, priraziť sa nedá.
+<b>Prístav č. 1:</b> široký pontón s modrými pachoľmi je vyhradený pre MP Oravu (iná loď k nemu nepriráža); člny a jachty kotvia pri plávajúcom móle pred južným brehom. Zátoka je prehĺbená na ~4,5 m, takže sem bezpečne vpláva aj TP52. Na obe móla vedie z brehu lávka so zábradlím.</p>`,
   },
   {
     id: 'autori', name: 'O hre', html: () => `
