@@ -431,7 +431,8 @@ ${legend([
 </table>
 <p class="gnote"><b>Móla a sloty:</b> mólo je rozdelené na sloty po 2,5 m. Pri „Priraziť“ loď zaberie toľko slotov, koľko je dlhá, a zarovná sa ku kraju voľného úseku – k susednej lodi alebo ku koncu mola –, aby pred ňou alebo za ňou ostalo celé voľné miesto. Keď je strana mola plná, priraziť sa nedá.
 <b>Prístav č. 1:</b> široký pontón s modrými pachoľmi je vyhradený pre MP Oravu (iná loď k nemu nepriráža); člny a jachty kotvia pri plávajúcom móle pred južným brehom. Zátoka je prehĺbená na ~4,5 m, takže sem bezpečne vpláva aj TP52. Na obe móla vedie z brehu lávka so zábradlím.
-<b>Slanický ostrov:</b> pontón západne od mola v tvare „T“ je vyhradený pre dopravné lode; ostatné lode priražajú k „T“. Dno pri oboch mólach je prehĺbené na ~4 m.</p>`,
+<b>Slanický ostrov:</b> pontón západne od mola v tvare „T“ je vyhradený pre dopravné lode; ostatné lode priražajú k „T“. Dno pri oboch mólach je prehĺbené na ~4 m.
+<b>Prístav č. 2 (Slanická Osada):</b> veľké sypané mólo s betónovým obkladom; pri jeho východnom líci je pontón pre dopravné lode (domov lode OG Slanica), z koruny mola k nemu vedie šikmá lávka. Iné lode tu zatiaľ nepriražajú. Polostrov v Prístave č. 1 má tiež betónový obklad a na cípe rozhádzané bloky.</p>`,
   },
   {
     id: 'autori', name: 'O hre', html: () => `

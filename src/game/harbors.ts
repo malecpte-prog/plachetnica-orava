@@ -7,21 +7,24 @@ import type { Boat, Moor } from './state';
  *  - Zátoka pri Vtáčom ostrove: dlhé drevené mólo pri reštaurácii a menšie plávajúce mólo severnejšie,
  *  - Slanický ostrov: mólo na južnom brehu pri chodníku k múzeu (stopka a „T“ na konci) a západne od neho
  *    pontón pre dopravné lode (MP Orava, Slanica) s lávkou z brehu,
+ *  - Prístav č. 2 (Slanická Osada, odtiaľ jazdí OG Slanica): sypané mólo s betónovým obkladom (moles.ts), pontón
+ *    pre dopravné lode pri jeho východnom líci a šikmá lávka z koruny mola,
  *  - Prístav č. 1: široký pontón MP Orava pri polostrove (lávka zo zábradlím z nábrežia, modré úväzníky),
  *    vyhradený pre dopravné lode, a plávajúce mólo pre člny pred južným brehom (lávka z chodníka).
  *    Zátoka je vybagrovaná na ~4,5 m (data.ts, carveBasin).
  * Mólo = obdĺžnik okolo úsečky a → b so šírkou w; h = výška paluby nad hladinou; float = plávajúce (pontón);
- * reserved = len pre dopravné lode; rail = lávka so zábradlím (len pre chodcov, nepriväzuje sa k nej).
+ * hb = výška paluby na konci b (šikmá lávka), inak h; reserved = len pre dopravné lode; rail = lávka so zábradlím (len pre chodcov, nepriväzuje sa k nej).
  * Pozdĺž mola sú sloty po SLOT m: loď zaberie toľko slotov, koľko je dlhá, a zarovná sa ku kraju voľného úseku.
  */
 
-export interface Pier { a: [number, number]; b: [number, number]; w: number; h: number; float: boolean; harbor: number; reserved?: boolean; rail?: boolean }
+export interface Pier { a: [number, number]; b: [number, number]; w: number; h: number; float: boolean; harbor: number; reserved?: boolean; rail?: boolean; hb?: number }
 export interface Harbor { name: string; x: number; z: number }
 
 export const HARBORS: Harbor[] = [
   { name: 'Zátoka pri Vtáčom ostrove', x: -3250, z: -280 },
   { name: 'Slanický ostrov', x: -2362, z: 405 },
   { name: 'Prístav č. 1', x: -905, z: 2800 },
+  { name: 'Prístav č. 2', x: -2532, z: 1034 },
 ];
 
 export const PIERS: Pier[] = [
@@ -40,10 +43,15 @@ export const PIERS: Pier[] = [
   // Slanický ostrov: druhé mólo (na západ od „T“) – vyhradené pre dopravné lode, s pevnou lávkou z brehu
   { a: [-2446, 403.4], b: [-2404, 403.4], w: 3.6, h: 0.6, float: true, harbor: 1, reserved: true },
   { a: [-2425, 381], b: [-2425, 401.8], w: 2.0, h: 0.62, float: false, harbor: 1, rail: true },
+  // Prístav č. 2 (Slanická Osada): pontón pri východnom líci sypaného mola (OG Slanica), šikmá lávka z koruny mola
+  { a: [-2527.7, 1039.4], b: [-2522.9, 1028.4], w: 3.0, h: 0.6, float: true, harbor: 3, reserved: true },
+  { a: [-2544.3, 1044.3], b: [-2527.6, 1037.3], w: 1.5, h: 4.5, hb: 0.68, float: false, harbor: 3, rail: true },
 ];
 
 /** dopravné lode (smú k vyhradenému mólu) */
 export const isTransport = (b: { type: string }) => b.type === 'orava';
+/** má prístav h mólo, ku ktorému smie loď b priraziť? */
+export const canBerthAt = (h: number, b: { type: string }) => PIERS.some((p) => p.harbor === h && !p.rail && (!p.reserved || isTransport(b)));
 /** dĺžka slotu pozdĺž mola [m] */
 export const SLOT = 2.5;
 

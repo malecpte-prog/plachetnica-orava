@@ -29,6 +29,7 @@ import { buildBoatView, buildBuoys, type BoatView } from './world/boat';
 import { LM, WL, depthAt, groundH, loadData, maskAt } from './world/data';
 import { buildLandmarks } from './world/landmarks';
 import { buildPiers } from './world/piers';
+import { buildMoles } from './world/moles';
 import { Shore } from './world/shore';
 import { VIEW, loadPeople, peopleDbg, updatePeople } from './world/people';
 import { loadBoatModels } from './world/boatModels';
@@ -127,6 +128,7 @@ async function main() {
   });
   shipBoatInit();
   buildPiers(scene);
+  buildMoles(scene);
   const shore = new Shore(scene, MOBILE);
   const pierFolk = pierPeople(scene);
   initWalk(scene);

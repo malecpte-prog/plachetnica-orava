@@ -44,6 +44,40 @@ async function loadDmr(): Promise<void> {
   }
   HQ = a;
   carveDam();
+  shapeMoles();
+}
+
+/*
+ * Sypané mólá: DMR ich ukazuje ako zaoblený val. Tvar sa upraví na rovnú korunu (výška `crest` nad hladinou,
+ * polšírka `cw`) a rovné svahy (sklon 1 : `slope`) – terén sa len dosype (nikdy nezníži), na okraji `half`
+ * plynulo prejde do pôvodného. Obklad z panelov kreslí moles.ts (os mola odtiaľto).
+ */
+export const MOLE_SHAPES: { axis: [number, number][]; crest: number; cw: number; slope: number; half: number }[] = [
+  // Prístav č. 2 (Slanická Osada) – od cesty na severovýchod, zaoblený koniec
+  { axis: [[-2571, 1076], [-2553, 1056], [-2545, 1040], [-2537, 1027], [-2529, 1013]], crest: 4.4, cw: 3, slope: 1.25, half: 14 },
+];
+export function moleDist(axis: [number, number][], x: number, z: number): number {
+  let d = 1e9;
+  for (let i = 1; i < axis.length; i++) {
+    const [ax, az] = axis[i - 1], [bx, bz] = axis[i], dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return d;
+}
+function shapeMoles(): void {
+  for (const M of MOLE_SHAPES) {
+    const xs = M.axis.map((q) => q[0]), zs = M.axis.map((q) => q[1]);
+    for (let j = Math.floor((Math.min(...zs) - M.half - GZ0) / HS); j <= Math.ceil((Math.max(...zs) + M.half - GZ0) / HS); j++)
+      for (let i = Math.floor((Math.min(...xs) - M.half - GX0) / HS); i <= Math.ceil((Math.max(...xs) + M.half - GX0) / HS); i++) {
+        const d = moleDist(M.axis, GX0 + i * HS, GZ0 + j * HS);
+        if (d >= M.half) continue;
+        const k = j * HNX + i, h = hq(HQ[k]), tg = WL + M.crest - Math.max(0, d - M.cw) / M.slope;
+        if (tg <= h) continue;
+        const w = Math.min(1, (M.half - d) / 4);
+        HQ[k] = Math.round((h + (tg - h) * w - HB) * HK);
+      }
+  }
 }
 
 /** DMR pod vzdušným lícom hrádze obsahuje časti objektov (priepady, rozvodňa) – terén znížiť pod model (dam.ts) */
@@ -142,6 +176,15 @@ function carveBasin(MP: Uint8ClampedArray, img: HTMLImageElement): HTMLImageElem
         const dp = Math.min(255, Math.round(Math.max(DP[k] / 5, B.d * f, MK[k] ? 0 : WL - g) * 5));
         if (f > 0.5 && MK[k] < 255) { MK[k] = MP[k * 4] = 255; changed = true; }
         if (MK[k] && dp > DP[k]) { DP[k] = MP[k * 4 + 2] = dp; changed = true; }
+      }
+  }
+  // mólá: bunky masky, ktoré sa dosypaním stali súšou
+  for (const M of MOLE_SHAPES) {
+    const xs = M.axis.map((q) => q[0]), zs = M.axis.map((q) => q[1]);
+    for (let j = Math.floor((Math.min(...zs) - M.half - GZ0) / MS); j <= Math.ceil((Math.max(...zs) + M.half - GZ0) / MS); j++)
+      for (let i = Math.floor((Math.min(...xs) - M.half - GX0) / MS); i <= Math.ceil((Math.max(...xs) + M.half - GX0) / MS); i++) {
+        const k = j * MX + i;
+        if (MK[k] && groundH(GX0 + i * MS, GZ0 + j * MS) > WL + 0.3) { MK[k] = MP[k * 4] = 0; DP[k] = MP[k * 4 + 2] = 0; changed = true; }
       }
   }
   if (!changed) return img;

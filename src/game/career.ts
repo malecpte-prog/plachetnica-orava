@@ -1,7 +1,7 @@
 import { clamp } from '../core/math';
 import { depthAt, maskAt } from '../world/data';
 import { DEFS, type BoatType } from './boats';
-import { HARBORS, PIERS, harborOf, moorNow, pierFrame } from './harbors';
+import { HARBORS, PIERS, canBerthAt, harborOf, moorNow, pierFrame } from './harbors';
 import { B, FOOT, G, dropAnchor, fleet, type Boat } from './state';
 import { floatPhysics } from './physics';
 import { SB, stowBoat, unstow } from './shipBoat';
@@ -170,7 +170,7 @@ const fmtT = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)
 const VREF: Partial<Record<BoatType, number>> = { dinghy: 2.0, cabin: 2.2, yacht: 2.6, runabout: 8, tp52: 3.6, orava: 4, santamaria: 1.8, veslica: 0.9 };
 
 /** voľná voda pred každým prístavom: odtiaľ sa merajú bóje úloh (zátoky sú úzke a plytké) */
-const OPEN: [number, number][] = [[-2850, -800], [-2250, 560], [-850, 2450]];
+const OPEN: [number, number][] = [[-2850, -800], [-2250, 560], [-850, 2450], [-2460, 985]];
 /** bod na vode v smere hdg od (x, z), ku ktorému vedie voľná voda; skúša aj blízke smery a kratšie vzdialenosti */
 function waterPt(x: number, z: number, hdg: number, dist: number, draft: number): [number, number] | null {
   for (const k of [1, 0.8, 0.6, 0.45, 0.3])
@@ -226,7 +226,7 @@ export function offers(h: number): Offer[] {
   }
   // doprava do iných prístavov
   HARBORS.forEach((hb, j) => {
-    if (j === h) return;
+    if (j === h || !canBerthAt(j, B)) return; // napr. Prístav č. 2 má zatiaľ len pontón pre dopravné lode
     const d = Math.hypot(hb.x - HARBORS[h].x, hb.z - HARBORS[h].z);
     const what = GOODS[(CAR.jobs * 3 + h * 5 + j) % GOODS.length];
     const limit = Math.round((d * 1.9) / (VREF[t] ?? 2.5) + 120), pay = Math.round((25 + d * 0.035) * payK(h));

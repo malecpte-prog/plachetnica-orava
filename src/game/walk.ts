@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp, lookR, wrapA, type M3, type V3 } from '../core/math';
 import { WL, depthAt, groundH } from '../world/data';
 import { PLAYER, Person, faceR, peopleReady } from '../world/people';
-import { PIERS, pierFrame } from './harbors';
+import { PIERS, pierFrame, type Pier } from './harbors';
 import { solidAt } from './solids';
 import { B, FOOT, G, fleet, setActive, type Boat } from './state';
 import { reg } from './regatta';
@@ -42,13 +42,15 @@ let sink = 0; // ponorenie po skoku (plynulo sa vynorí)
 export function initWalk(sc: THREE.Scene): void { scene = sc; }
 export const footMode = () => mode;
 
+/** výška paluby nad hladinou v polohe s pozdĺž mola (šikmá lávka: z h na hb) */
+export const deckH = (p: Pier, s: number, L: number) => (p.hb === undefined ? p.h : p.h + (p.hb - p.h) * Math.max(0, Math.min(1, s / L)));
 /** výška paluby mola v bode (x, z), alebo null */
 function pierDeck(x: number, z: number, pad = 0): number | null {
   for (const p of PIERS) {
     const { t, n, L } = pierFrame(p), rx = x - p.a[0], rz = z - p.a[1];
     const s = rx * t[0] + rz * t[1], q = rx * n[0] + rz * n[1];
     // konce trochu presahujú (spoj mól v tvare T, lávka), boky sú o kúsok užšie
-    if (s > -0.4 - pad && s < L + 0.4 + pad && Math.abs(q) < p.w / 2 - 0.12 + pad) return WL + p.h + 0.03;
+    if (s > -0.4 - pad && s < L + 0.4 + pad && Math.abs(q) < p.w / 2 - 0.12 + pad) return WL + deckH(p, s, L) + 0.03;
   }
   return null;
 }
@@ -167,6 +169,7 @@ export function endWalk(): void {
 /** smer skoku z mola: k najbližšej hrane, ak je za ňou hlboká voda */
 function pierJumpDir(): number[] | null {
   for (const p of PIERS) {
+    if (p.rail) continue;
     const { t, n, L } = pierFrame(p), rx = FOOT.x - p.a[0], rz = FOOT.z - p.a[1];
     const s = rx * t[0] + rz * t[1], q = rx * n[0] + rz * n[1];
     if (s < -0.5 || s > L + 0.5 || Math.abs(q) > p.w / 2) continue;
@@ -207,7 +210,7 @@ export function climbTarget(): typeof C | null {
   if (!FOOT.on || mode !== 'swim') return null;
   let best: typeof C | null = null, bd = 1.1;
   for (const p of PIERS) {
-    if (p.h > 1.2) continue;
+    if (p.h > 1.2 || p.rail) continue; // lávky majú zábradlie
     const { t, n, L } = pierFrame(p), rx = FOOT.x - p.a[0], rz = FOOT.z - p.a[1];
     const s = rx * t[0] + rz * t[1], q = rx * n[0] + rz * n[1];
     const out = Math.abs(q) - p.w / 2;

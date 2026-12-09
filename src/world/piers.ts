@@ -27,14 +27,20 @@ const C = {
 export function buildPiers(scene: THREE.Scene): void {
   for (const p of PIERS) {
     const { t, n, L } = pierFrame(p), m = new SmoothBuilder(), w = p.w, h = p.h;
+    const hx = (x: number) => (p.hb === undefined ? h : h + ((p.hb - h) * Math.max(0, Math.min(L, x))) / L); // výška paluby (šikmá lávka)
     const world = (x: number, z: number) => [p.a[0] + t[0] * x + n[0] * z, p.a[1] + t[1] * x + n[1] * z];
     // dosky
     let k = 0;
-    for (let x = 0; x < L - 0.05; x += 0.62, k++) m.box(Math.min(x + 0.3, L - 0.3), h, 0, 0.56, 0.06, w, k % 3 ? C.plank : C.plank2);
-    // nosníky a lem
+    for (let x = 0; x < L - 0.05; x += 0.62, k++) { const px = Math.min(x + 0.3, L - 0.3); m.box(px, hx(px), 0, 0.56, 0.06, w, k % 3 ? C.plank : C.plank2); }
+    // nosníky a lem (pri šikmej lávke ako šikmé hranoly)
     for (const s of [-1, 1]) {
-      m.box(L / 2, h - 0.14, s * w * 0.38, L, 0.2, 0.16, C.beam);
-      m.box(L / 2, h - 0.06, s * (w / 2 + 0.04), L, 0.22, 0.08, C.beam);
+      if (p.hb === undefined) {
+        m.box(L / 2, h - 0.14, s * w * 0.38, L, 0.2, 0.16, C.beam);
+        m.box(L / 2, h - 0.06, s * (w / 2 + 0.04), L, 0.22, 0.08, C.beam);
+      } else {
+        m.tube([[0, hx(0) - 0.14, s * w * 0.38], [L, hx(L) - 0.14, s * w * 0.38]], 0.1, 6, C.beam, true);
+        m.tube([[0, hx(0) - 0.06, s * (w / 2 + 0.04)], [L, hx(L) - 0.06, s * (w / 2 + 0.04)]], 0.09, 6, C.beam, true);
+      }
     }
     if (p.float) {
       // plaváky po segmentoch a vodiace koly
@@ -49,15 +55,15 @@ export function buildPiers(scene: THREE.Scene): void {
       for (let x = 0.4; x < L; x += 3)
         for (const s of [-1, 1]) {
           const z = s * (w / 2 - 0.15), [wx, wz] = world(x, z), d = Math.max(0.5, depthAt(wx, wz));
-          m.tube([[x, -d - 0.3, z], [x, h - 0.05, z]], 0.13, 7, C.pile, true);
+          m.tube([[x, -d - 0.3, z], [x, hx(x) - 0.05, z]], 0.13, 7, C.pile, true);
         }
     }
     if (p.rail) {
       // zábradlie lávky: stĺpiky a dve madlá
       for (const s of [-1, 1]) {
         const z = s * (w / 2 - 0.05);
-        for (let x = 0.3; x < L; x += 2) m.tube([[x, h, z], [x, h + 1.0, z]], 0.03, 5, C.rail, false);
-        for (const y of [0.5, 1.0]) m.tube([[0.3, h + y, z], [L - 0.3, h + y, z]], y > 0.9 ? 0.03 : 0.02, 5, C.rail, false);
+        for (let x = 0.3; x < L; x += 2) m.tube([[x, hx(x), z], [x, hx(x) + 1.0, z]], 0.03, 5, C.rail, false);
+        for (const y of [0.5, 1.0]) m.tube([[0.3, hx(0.3) + y, z], [L - 0.3, hx(L - 0.3) + y, z]], y > 0.9 ? 0.03 : 0.02, 5, C.rail, false);
       }
     } else if (p.reserved) {
       // pontón dopravných lodí: veľké modré úväzníky (pacholy) na oboch hranách

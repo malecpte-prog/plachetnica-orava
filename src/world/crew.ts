@@ -218,7 +218,7 @@ export function pierPeople(scene: THREE.Object3D): () => void {
   const list: { p: Person; pos: V3 }[] = [];
   let k = 0;
   HARBORS.forEach((_, hi) => {
-    const piers = PIERS.filter((q) => q.harbor === hi);
+    const piers = PIERS.filter((q) => q.harbor === hi && !q.rail);
     piers.slice(0, 2).forEach((pr, j) => {
       for (const t of j ? [0.75] : [0.35, 0.8]) {
         const dx = pr.b[0] - pr.a[0], dz = pr.b[1] - pr.a[1], l = Math.hypot(dx, dz), side = k % 2 ? 1 : -1;

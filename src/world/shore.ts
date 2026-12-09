@@ -5,6 +5,7 @@ import { hash } from '../core/math';
 import { CANOPY } from './treeForest';
 import { WL, groundH, maskAt } from './data';
 import { PIERS } from '../game/harbors';
+import { onMole } from './moles';
 
 /*
  * Breh zblízka: trsy trávy, trstina na čiare vody, kríky a kamene. Rozmiestnenie sa počíta
@@ -31,7 +32,7 @@ function nearPier(x: number, z: number): boolean {
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
     if (Math.hypot(x - ax - dx * t, z - az - dz * t) < p.w / 2 + 4) return true;
   }
-  return false;
+  return onMole(x, z);
 }
 
 function genChunk(ci: number, cj: number): Chunk {
