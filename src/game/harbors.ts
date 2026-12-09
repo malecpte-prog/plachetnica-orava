@@ -5,7 +5,8 @@ import type { Boat, Moor } from './state';
 /*
  * Prístavy a móla (polohy podľa ortofota 2021):
  *  - Zátoka pri Vtáčom ostrove: dlhé drevené mólo pri reštaurácii a menšie plávajúce mólo severnejšie,
- *  - Slanický ostrov: mólo na južnom brehu pri chodníku k múzeu (stopka a „T“ na konci),
+ *  - Slanický ostrov: mólo na južnom brehu pri chodníku k múzeu (stopka a „T“ na konci) a západne od neho
+ *    pontón pre dopravné lode (MP Orava, Slanica) s lávkou z brehu,
  *  - Prístav č. 1: široký pontón MP Orava pri polostrove (lávka zo zábradlím z nábrežia, modré úväzníky),
  *    vyhradený pre dopravné lode, a plávajúce mólo pre člny pred južným brehom (lávka z chodníka).
  *    Zátoka je vybagrovaná na ~4,5 m (data.ts, carveBasin).
@@ -36,6 +37,9 @@ export const PIERS: Pier[] = [
   { a: [-942, 2821.4], b: [-930.4, 2809.9], w: 1.6, h: 0.75, float: false, harbor: 2, rail: true },
   // lávka z chodníka na južné mólo
   { a: [-891.6, 2824.8], b: [-895.1, 2813.4], w: 1.4, h: 0.7, float: false, harbor: 2, rail: true },
+  // Slanický ostrov: druhé mólo (na západ od „T“) – vyhradené pre dopravné lode, s pevnou lávkou z brehu
+  { a: [-2446, 403.4], b: [-2404, 403.4], w: 3.6, h: 0.6, float: true, harbor: 1, reserved: true },
+  { a: [-2425, 381], b: [-2425, 401.8], w: 2.0, h: 0.62, float: false, harbor: 1, rail: true },
 ];
 
 /** dopravné lode (smú k vyhradenému mólu) */

@@ -22,9 +22,9 @@ export const UI = {
 // výrez minimapy (svetové súradnice)
 export const LX0 = -6900, LX1 = 7100, LZ0 = -5200, LZ1 = 4300;
 
-export function mmRect() {
+export function mmRect(small = false) {
   const { W, H } = UI, asp = (LZ1 - LZ0) / (LX1 - LX0);
-  if (UI.mapBig) {
+  if (UI.mapBig && !small) {
     // veľká mapa: celá plocha pod lištou tlačidiel
     const top = 50, w = W - 16, h = H - top - 8;
     return { x: 8, y: top, w, h };
@@ -71,7 +71,7 @@ export function layout(): void {
             { k: 'thr', x: W - sw * 0.9, w: sw, y0: 0, y1: 0 },
           ]
         : [{ k: 'thr', x: W - sw * 1.3, w: sw * 1.15, y0: 0, y1: 0 }];
-  const mm = mmRect();
+  const mm = mmRect(true); // vždy podľa malej mapy – layout sa volá aj pri otvorenej veľkej mape (presun lode ťuknutím)
   for (const s of UI.sliders) { s.y0 = mm.y + mm.h + 44; s.y1 = H - 26; }
   const wr = clamp(Math.min(W * 0.075, UI.panelH * 0.42), 34, 72);
   UI.wheel.r = wr;

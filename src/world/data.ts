@@ -98,46 +98,52 @@ export async function loadData(): Promise<void> {
 }
 
 /*
- * Prístav č. 1: vybagrovaná zátoka. DMR aj ortofoto sú zo snímok pri nízkej hladine, dno je v zátoke len 1–2 m
- * pod plnou hladinou. Dno v mnohouholníku sa zníži na BASIN_D (aj pre TP52 s ponorom 3,3 m), okolo neho
- * plynulo (BASIN_F m) prechádza do pôvodného; na sever do hlbokej vody vedie prehĺbený vjazd.
- * Mení sa len dno pod vodou (nie breh), potom sa prepočíta maska a hĺbky (10 m) v okolí.
+ * Vybagrované prístavy. DMR aj ortofoto sú zo snímok pri nízkej hladine, dno pri mólach je často len 1–3 m pod plnou
+ * hladinou. Dno v mnohouholníku sa zníži na d (aj pre TP52 s ponorom 3,3 m), okolo neho plynulo (f m) prechádza
+ * do pôvodného. Mení sa len dno pod vodou (nie breh), potom sa prepočíta maska a hĺbky (10 m) v okolí.
+ *  - Prístav č. 1: celá zátoka + vjazd zo severu do hlbokej vody,
+ *  - Slanický ostrov: pás pred južným brehom pri oboch mólach.
  */
-const BASIN: [number, number][] = [[-926, 2774], [-913, 2735], [-850, 2735], [-846, 2796], [-872, 2808], [-917, 2827], [-933, 2814]];
-const BASIN_D = 4.5, BASIN_F = 20;
-function basinF(x: number, z: number): number {
+const BASINS: { p: [number, number][]; d: number; f: number }[] = [
+  { p: [[-926, 2774], [-913, 2735], [-850, 2735], [-846, 2796], [-872, 2808], [-917, 2827], [-933, 2814]], d: 4.5, f: 20 },
+  { p: [[-2470, 392], [-2400, 394], [-2330, 402], [-2318, 412], [-2318, 432], [-2470, 432]], d: 4.2, f: 20 },
+];
+function basinF(P: [number, number][], F: number, x: number, z: number): number {
   let inside = false, d = 1e9;
-  for (let i = 0, j = BASIN.length - 1; i < BASIN.length; j = i++) {
-    const [ax, az] = BASIN[j], [bx, bz] = BASIN[i];
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const [ax, az] = P[j], [bx, bz] = P[i];
     if ((bz > z) !== (az > z) && x < ((ax - bx) * (z - bz)) / (az - bz) + bx) inside = !inside;
     const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
     d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t));
   }
   if (inside) return 1;
-  const u = Math.max(0, 1 - d / BASIN_F);
+  const u = Math.max(0, 1 - d / F);
   return u * u * (3 - 2 * u);
 }
 function carveBasin(MP: Uint8ClampedArray, img: HTMLImageElement): HTMLImageElement | HTMLCanvasElement {
-  const X0 = -960, X1 = -810, Z0 = 2700, Z1 = 2860;
   let changed = false;
-  if (HQ.length)
-    for (let j = Math.floor((Z0 - GZ0) / HS); j <= Math.ceil((Z1 - GZ0) / HS); j++)
-      for (let i = Math.floor((X0 - GX0) / HS); i <= Math.ceil((X1 - GX0) / HS); i++) {
-        const f = basinF(GX0 + i * HS, GZ0 + j * HS), k = j * HNX + i, h = hq(HQ[k]);
-        if (f <= 0 || h > WL - 0.2) continue;
-        const d = Math.max(WL - h, BASIN_D * f);
-        HQ[k] = Math.round((WL - d - HB) * HK);
+  for (const B of BASINS) {
+    const xs = B.p.map((q) => q[0]), zs = B.p.map((q) => q[1]);
+    const X0 = Math.min(...xs) - B.f, X1 = Math.max(...xs) + B.f, Z0 = Math.min(...zs) - B.f, Z1 = Math.max(...zs) + B.f;
+    if (HQ.length)
+      for (let j = Math.floor((Z0 - GZ0) / HS); j <= Math.ceil((Z1 - GZ0) / HS); j++)
+        for (let i = Math.floor((X0 - GX0) / HS); i <= Math.ceil((X1 - GX0) / HS); i++) {
+          const f = basinF(B.p, B.f, GX0 + i * HS, GZ0 + j * HS), k = j * HNX + i, h = hq(HQ[k]);
+          if (f <= 0 || h > WL - 0.2) continue;
+          const d = Math.max(WL - h, B.d * f);
+          HQ[k] = Math.round((WL - d - HB) * HK);
+        }
+    for (let j = Math.floor((Z0 - GZ0) / MS); j <= Math.ceil((Z1 - GZ0) / MS); j++)
+      for (let i = Math.floor((X0 - GX0) / MS); i <= Math.ceil((X1 - GX0) / MS); i++) {
+        const x = GX0 + i * MS, z = GZ0 + j * MS, f = basinF(B.p, B.f, x, z), k = j * MX + i;
+        if (f <= 0) continue;
+        const g = groundH(x, z);
+        if (g > WL - 0.3) continue;
+        const dp = Math.min(255, Math.round(Math.max(DP[k] / 5, B.d * f, MK[k] ? 0 : WL - g) * 5));
+        if (f > 0.5 && MK[k] < 255) { MK[k] = MP[k * 4] = 255; changed = true; }
+        if (MK[k] && dp > DP[k]) { DP[k] = MP[k * 4 + 2] = dp; changed = true; }
       }
-  for (let j = Math.floor((Z0 - GZ0) / MS); j <= Math.ceil((Z1 - GZ0) / MS); j++)
-    for (let i = Math.floor((X0 - GX0) / MS); i <= Math.ceil((X1 - GX0) / MS); i++) {
-      const x = GX0 + i * MS, z = GZ0 + j * MS, f = basinF(x, z), k = j * MX + i;
-      if (f <= 0) continue;
-      const g = groundH(x, z);
-      if (g > WL - 0.3) continue;
-      const dp = Math.min(255, Math.round(Math.max(DP[k] / 5, BASIN_D * f, MK[k] ? 0 : WL - g) * 5));
-      if (f > 0.5 && MK[k] < 255) { MK[k] = MP[k * 4] = 255; changed = true; }
-      if (MK[k] && dp > DP[k]) { DP[k] = MP[k * 4 + 2] = dp; changed = true; }
-    }
+  }
   if (!changed) return img;
   const c = document.createElement('canvas');
   c.width = img.width; c.height = img.height;

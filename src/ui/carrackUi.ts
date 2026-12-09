@@ -20,7 +20,7 @@ const drag = new Map<number, number>();
 
 /** rozmiestnenie (volá layout); vracia ľavý okraj, po ktorý môžu siahať prístroje */
 export function crLayout(): number {
-  const { W, H } = UI, mm = mmRect();
+  const { W, H } = UI, mm = mmRect(true);
   const w = clamp(W * 0.3, 210, 330), top = mm.y + mm.h + 10, bottom = H - 8;
   const rh = clamp((bottom - top) / SAIL_N, 30, 52);
   CR.x = W - w - 8; CR.w = w; CR.y = bottom - rh * SAIL_N;
