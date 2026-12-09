@@ -11,7 +11,7 @@ import { APP_VERSION } from '../platform/update';
 import { UI } from './layout';
 import { say } from './messages';
 import { cancelTour, canStartTour, startTour, tour } from '../game/tour';
-import { CAR, KAPITAN, LIC_NAME, PRICE, canUse, cancelJob, careerEnter, careerNew, careerSave, careerStatus, hasSave, job, jobsHere, offers, owns, shop } from '../game/career';
+import { CAR, KAPITAN, LIC_NAME, PRICE, canUse, cancelJob, jobTarget, careerEnter, careerNew, careerSave, careerStatus, hasSave, job, jobsHere, lastBoat, offers, owns, shop } from '../game/career';
 import { HARBORS } from '../game/harbors';
 import { eggRestore } from '../game/egg';
 import { TIMES, WX, WXSET_NAME, setTime, setWx, type WxSet } from '../game/weather';
@@ -332,6 +332,8 @@ export function renderMenu() {
   if (view === 'pause') {
     setHead('Pauza · ' + MODE_NAME[G.mode], car ? careerStatus() : 'Esc = späť do hry');
     m.appendChild(mbtn('▶ Pokračovať', 'späť do hry (Esc)', () => resumeGame(), 'resume'));
+    // kariéra: prebiehajúca úloha je len v menu (na obrazovke počas plavby nie je)
+    if (car && job.cur) m.appendChild(mbtn('Úloha: ' + job.cur.title, 'zadanie, cieľ a čas · Úlohy (U)', () => { resumeGame(); openJobs(); }));
     if (G.mode === 'regatta') {
       setHead('Pauza · ' + (champOn && champ.st ? seriesName(champ.st) + ' ' + (champIdx() + 1) + '/' + champ.st.races.length : 'Regata'), (reg.course ? reg.course.name + ' · ' : '') + B.def.name + ' · ' + fmtT(reg.t));
       if (!champOn) m.appendChild(mbtn('↺ Reštart', 'znova od štartu', () => startRace()));
@@ -366,6 +368,8 @@ export function renderMenu() {
   if (G.mode === 'regatta') { if (champOn) champSetup(m, setHead, brk); else raceSetup(m, setHead, brk); return; }
   setHead((view === 'boats' ? 'Zmeniť loď · ' : '') + MODE_NAME[G.mode], car ? (hasSave() ? careerStatus() : 'Nová kariéra: jednoplachetnica a ' + CAR.money + ' €') : MODE_INFO[G.mode]);
   if (view === 'boats') m.appendChild(mbtn('← Späť', 'do pauzy', () => { view = 'pause'; renderMenu(); }, 'quality'));
+  const lb = car && view === 'setup' && hasSave() ? lastBoat() : null;
+  if (lb) { m.appendChild(mbtn('▶ Pokračovať', DEFS[lb].name + ' · tam, kde si skončil', () => chooseBoat(lb), 'resume')); brk(); }
   boats(m);
   if (view === 'setup') {
     brk();
@@ -522,7 +526,12 @@ export function openJobs() {
   const sec = (t: string) => { const d = document.createElement('div'); d.className = 'jsec'; d.textContent = t; panel.appendChild(d); };
   if (job.cur) {
     sec('Prebieha');
-    item(job.cur.title, 'zrušenie úlohy: reputácia −1', 'zrušiť', null, () => cancelJob(), 'cancel');
+    // text úlohy je len tu (na obrazovke počas plavby nezavadzia)
+    const j = job.cur, tg = jobTarget(), dd = tg ? Math.hypot(tg.x - B.x, tg.z - B.z) : 0;
+    const tl = j.limit ? 'zostáva ' + fmtT(Math.max(0, j.limit - j.t)) + (j.t > j.limit ? ' (neskoro)' : '') : 'čas ' + fmtT(j.t);
+    const where = tg ? (tg.buoy ? 'k bóji' : 'do: ' + tg.name) + ' ' + (dd > 1000 ? (dd / 1000).toFixed(1) + ' km' : Math.round(dd) + ' m') : '';
+    item(j.title, [where, tl].filter(Boolean).join(' · '), '', null, () => {}, 'info');
+    item('Zrušiť úlohu', 'reputácia −1', 'zrušiť', null, () => cancelJob(), 'cancel');
   } else if (h >= 0) {
     sec('Úlohy');
     const of = offers(h);

@@ -60,6 +60,7 @@ const C0 = {
   carbon: { c: hx('#18191b'), r: 0.3 } as Mat,
   blue: { c: hx('#1d4f8c'), r: 0.4 } as Mat,
   rope: { c: hx('#e8e2d0'), r: 0.85 } as Mat,
+  hemp: { c: hx('#8a7454'), r: 0.9 } as Mat, // konopné lano (Santa María)
 };
 
 const U_COCK0 = uOf(1.3), U_COCK1 = uOf(3.7);
@@ -315,9 +316,10 @@ export function buildBoomGeometry(S: YachtSpec = YACHT_SPEC) {
 }
 
 /** jednotkový valec (os z, dĺžka 1, polomer 1) – šoty */
-export function buildRopeGeometry() {
+export const buildHempRope = () => buildRopeGeometry(C0.hemp);
+export function buildRopeGeometry(mat = C0.rope) {
   const m = new SmoothBuilder();
-  m.tube([[0, 0, -0.5], [0, 0, 0.5]], 1, 5, C0.rope);
+  m.tube([[0, 0, -0.5], [0, 0, 0.5]], 1, 5, mat);
   return m.geometry();
 }
 

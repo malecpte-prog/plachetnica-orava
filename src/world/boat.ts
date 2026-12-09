@@ -9,7 +9,7 @@ import { waveH } from '../game/waves';
 import { SHADOW_LAYER } from '../render/shadow';
 import { WATER_LAYER } from '../render/pipeline';
 import { boatMaterial, sailMaterial } from './boatMaterials';
-import { YACHT_SPEC, buildBoomGeometry, buildHullGeometry, buildRopeGeometry, buildRudderGeometry, buildRigGeometry, hullMap, rigMap, type YachtSpec } from './boatModel';
+import { YACHT_SPEC, buildBoomGeometry, buildHempRope, buildHullGeometry, buildRopeGeometry, buildRudderGeometry, buildRigGeometry, hullMap, rigMap, type YachtSpec } from './boatModel';
 import { DZ_STERN, D_MAST_Z, buildDinghyBoom, buildDinghyHull, buildDinghyRudder, buildSailor, buildDinghyExt, D_TILLER_END, D_EXT_FREE } from './dinghyModel';
 import { RZ_STERN, buildOutboard, buildRunaboutHull } from './runaboutModel';
 import { buildShipHull, sheerS } from './shipModel';
@@ -127,6 +127,8 @@ type YGeo = { hull: THREE.BufferGeometry | null; rig?: THREE.BufferGeometry; rud
 const yGeos = new Map<string, YGeo>();
 let ropeGeo0: THREE.BufferGeometry | null = null;
 const ropeGeoShared = () => (ropeGeo0 ??= buildRopeGeometry());
+let hempGeo0: THREE.BufferGeometry | null = null;
+const hempGeo = () => (hempGeo0 ??= buildHempRope());
 
 /** odvodené plachetnice: kajutovka 6 m a TP52 z rovnakého trupu s inými rozmermi */
 export const SPECS: Record<string, YachtSpec> = {
@@ -229,11 +231,11 @@ function modelRig(M: BoatModel, S: YachtSpec): Rig {
 const LID_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
 export const lidDbg = { show: false };
 /** lim = len body trupu (bez lanovia a ráhien, ktoré sú v modeli Santa Márie súčasťou trupu) */
-function addLid(hull: THREE.Object3D, N = 48, lim?: { maxX: number; maxY: number; z0: number; z1: number }): void {
+function addLid(hull: THREE.Object3D, N = 48, lim?: { maxX: number; maxY: number; z0: number; z1: number }, skip?: (o: THREE.Object3D) => boolean): void {
   hull.updateMatrixWorld(true);
   const inv = hull.matrixWorld.clone().invert(), v = new THREE.Vector3(), pts: number[] = [];
   hull.traverse((o) => {
-    const g = (o as THREE.Mesh).isMesh ? (o as THREE.Mesh).geometry : null;
+    const g = (o as THREE.Mesh).isMesh && !skip?.(o) ? (o as THREE.Mesh).geometry : null;
     const pos = g?.getAttribute('position');
     if (!pos) return;
     const M = inv.clone().multiply(o.matrixWorld);
@@ -254,7 +256,9 @@ function addLid(hull: THREE.Object3D, N = 48, lim?: { maxX: number; maxY: number
   const pos: number[] = [], ix: number[] = [];
   for (let k = 0; k < N; k++) {
     if (top[k] < -1e8) continue;
-    const z = z0 + (k + 0.5) * dz, w = half[k] * 0.94, y = top[k] - 0.03, n = pos.length / 3;
+    // s obmedzením (karaka: silne zúžená prova) = najmenšia šírka zo susedných rezov, inak by veko v strede rezu trčalo z boku
+    const hw = lim ? Math.min(half[k], half[Math.max(0, k - 1)] || half[k], half[Math.min(N - 1, k + 1)] || half[k]) : half[k];
+    const z = z0 + (k + 0.5) * dz, w = hw * 0.94, y = top[k] - 0.03, n = pos.length / 3;
     pos.push(-w, y, z, w, y, z);
     if (n >= 2) ix.push(n - 2, n - 1, n, n - 1, n + 1, n);
   }
@@ -499,15 +503,52 @@ export function buildCarrack(scene: THREE.Object3D, b0: Boat): BoatView {
   };
 }
 
+/**
+ * Santa María: z lanovia v modeli (sieť s ~4500 vrcholmi) vyhodí laná, ktoré vedú k ramenám pôvodných ráhien
+ * (brasy, šoty, ťahy – v hre sa ráhna točia inak, tieto by viseli vo vzduchu). Vanty, štagy a výbleňky ostávajú.
+ * Súvislé kúsky siete sa nájdu cez spoločné vrcholy; kúsok sa vyhodí, keď má bod ďaleko od stožiara vysoko (na ráhne),
+ * ďaleko za bokom alebo za kormou (mezana). Vráti sieť lanovia (bez nej sa počíta veko).
+ */
+function cutModelRopes(hull: THREE.Object3D): THREE.Object3D | null {
+  let rope: THREE.Mesh | null = null;
+  hull.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry.getAttribute('position').count === 4495) rope = m; });
+  if (!rope) return null;
+  const g = (rope as THREE.Mesh).geometry, idx = g.getIndex();
+  if (!idx || g.userData.cut) return rope;
+  g.userData.cut = true;
+  const pos = g.getAttribute('position'), n = pos.count, par = new Int32Array(n).map((_, i) => i);
+  const f = (x: number): number => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+  const join = (a: number, b: number) => { par[f(a)] = f(b); };
+  for (let i = 0; i < idx.count; i += 3) { join(idx.getX(i), idx.getX(i + 1)); join(idx.getX(i), idx.getX(i + 2)); }
+  const key = new Map<string, number>();
+  for (let i = 0; i < n; i++) {
+    const k = Math.round(pos.getX(i) * 500) + ',' + Math.round(pos.getY(i) * 500) + ',' + Math.round(pos.getZ(i) * 500), j = key.get(k);
+    if (j === undefined) key.set(k, i); else join(i, j);
+  }
+  const drop = new Set<number>();
+  for (let i = 0; i < n; i++) {
+    const x = Math.abs(pos.getX(i)), y = pos.getY(i), z = pos.getZ(i);
+    if ((x > 2.5 && y > 8) || (x > 4 && y > 6.5) || x > 5 || z > 12.5 || (z < -12.3 && y < 4)) drop.add(f(i));
+  }
+  const keep: number[] = [];
+  for (let i = 0; i < idx.count; i += 3) if (!drop.has(f(idx.getX(i)))) keep.push(idx.getX(i), idx.getX(i + 1), idx.getX(i + 2));
+  g.setIndex(keep);
+  return rope;
+}
+
 /** Santa María z modelu: ráhna s plachtami sa otáčajú okolo stožiarov, pri sťahovaní sa plachta zdvíha k ráhnu */
 function buildCarrackModel(scene: THREE.Object3D, b0: Boat, M: BoatModel): BoatView {
   const hull = modelPart(M, 'hull')!;
   // veko len z trupu po palubu kaštieľov (lanovie a ráhna v modeli by z neho urobili obrovské plochy s vodou)
-  addLid(hull, 48, { maxX: b0.def.beam + 0.4, maxY: 6.2, z0: M.p('bow')[2], z1: M.p('stern')[2] });
+  // statické laná modelu vedú k pôvodným ráhnam – nahrádzajú ich pohyblivé laná v carrackRig.ts
+  const ropes = cutModelRopes(hull);
+  // veko len z obšívky trupu (sieť s 19032 vrcholmi): kotvy, ráhnové plošiny a laná trčia z boku a veko by bolo širšie ako trup
+  void ropes;
+  addLid(hull, 48, { maxX: b0.def.beam + 0.4, maxY: 6.2, z0: M.p('bow')[2], z1: M.p('stern')[2] }, (o) => (o as THREE.Mesh).geometry.getAttribute('position').count !== 19032);
   // plachty a ráhna z modelu sa nepoužívajú – vlastné oplachtenie (carrackRig.ts); drevo ráhien z modelu
   let yardMat: THREE.Material | null = null;
   modelPart(M, 'm_yards')?.traverse((o) => { if ((o as THREE.Mesh).isMesh && !yardMat) yardMat = (o as THREE.Mesh).material as THREE.Material; });
-  const rig = buildCarrackRig(scene, yardMat ?? boatMat());
+  const rig = buildCarrackRig(scene, yardMat ?? boatMat(), () => manualMesh(hempGeo(), boatMat()));
   scene.add(hull);
   const anchor = anchorRope(scene, M.p('bow'), M.p('stern'));
   let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0), lastT = G.simT;

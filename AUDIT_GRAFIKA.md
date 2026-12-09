@@ -147,3 +147,5 @@ Každý krok je jedna zmena, samostatná verzia a vydanie. Ak sa niečo pokazí,
 ---
 
 **Santa María (0.1.70):** plachty a ráhna z modelu nahradené vlastnými (`carrackRig.ts`, simulovaná látka, plátno s krížom len spredu, vydutie podľa vetra, opretie o sťažeň, trepotanie); veko trupu obmedzené na trup – zmizli sivé plochy (voda kreslená na veku z lanovia). HUD: panel 5 posúvnikov s ikonkami plachiet a pohľad zhora (`ui/carrackUi.ts`, 2D plátno, bez vplyvu na GPU).
+
+**Santa María (0.1.72):** z lanovia modelu (sieť ~4 500 vrcholov) sa pri načítaní vyhodia súvislé kúsky, ktoré vedú k ramenám pôvodných ráhien, za kormu alebo pred provu (`cutModelRopes` v `boat.ts`); vanty, štagy a výbleňky ostávajú. Pohyblivé lanovie (`carrackRig.ts`, `ROPES`): 23 tenkých valcov (brasy, ťahy, šoty) s konopnou farbou, kreslia sa len do 700 m od kamery (ako látka plachiet). Veko trupu len z obšívky (sieť 19 032 vrcholov) a šírka rezu = najmenšia zo susedných rezov – nevytŕča pri zúženej prove.

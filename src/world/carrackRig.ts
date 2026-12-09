@@ -41,6 +41,15 @@ const MASTS = [
   { z: 9.91, y0: 4, y1: 17, r: 0.2 },
 ];
 const YOFF = 0.42;
+/** pohyblivé lanovie po ráhnach (súradnice lode, x pre pravobok – ľavobok zrkadlovo): kam vedú brasy, ťahy a šoty; gavia má šoty k ramenám hlavného ráhna */
+const ROPES: { brace: number[]; lift?: number[]; sheet?: number[] }[] = [
+  { brace: [1.5, 5.6, -11.0], sheet: [1.9, 4.4, -9.2] },
+  { brace: [0.4, 11.4, 0.6], lift: [0, 16.2, -8.7], sheet: [3.1, 4.2, -3.2] },
+  { brace: [3.0, 5.4, 8.8], lift: [0, 14.3, 0.94], sheet: [3.3, 4.1, 5.6] },
+  { brace: [0.3, 15.6, 9.91], lift: [0, 22.2, 0.86] },
+];
+const LAT_SHEET = [0, 5.5, 11.2];
+const N_ROPES = 2 * (3 + 3 + 3 + 3) + 1, ROPE_R = 0.022;
 
 /** stav na kreslenie: vytiahnutie 0..1, uhol ráhna (ráhnové: od priečnej polohy, + = pravé rameno dozadu; mezana: od osi lode, + = na pravobok) */
 export interface RigView { up: number[]; ang: number[] }
@@ -198,7 +207,7 @@ export const RIG_DBG: { cloth: Cloth[] } = { cloth: [] };
  * vytvorí plachty a ráhna; yardMat = materiál dreva z modelu. Vráti funkciu na každý snímok:
  * (poloha a otočenie lode, stav plachiet, zdanlivý vietor v súradniciach lode [m/s], viditeľnosť, dt)
  */
-export function buildCarrackRig(scene: THREE.Object3D, yardMat: THREE.Material) {
+export function buildCarrackRig(scene: THREE.Object3D, yardMat: THREE.Material, ropeMesh: () => THREE.Mesh) {
   const sails = SQ.map((s) => new Cloth(sailMaterial(s.kind, s.drop, s.head * 2)));
   const lat = new Cloth(sailMaterial(5, LAT.H[0] - LAT.C[0], LAT.C[1] - LAT.A[1]));
   const yg = yardGeometry();
@@ -207,6 +216,10 @@ export function buildCarrackRig(scene: THREE.Object3D, yardMat: THREE.Material) 
   const all = [...sails, lat];
   RIG_DBG.cloth = all;
   scene.add(...all.map((s) => s.mesh), ...yards);
+  // pohyblivé lanovie: brasy (ramená ráhien → paluba / stožiar), ťahy (ramená → vrch stožiara), šoty (rohy plachiet → paluba)
+  const lines = Array.from({ length: N_ROPES }, ropeMesh);
+  for (const l of lines) l.layers.enable(SHADOW_LAYER);
+  scene.add(...lines);
   let t = 0, acc = 0;
   const g = [0, -9.81, 0];
 
@@ -242,9 +255,31 @@ export function buildCarrackRig(scene: THREE.Object3D, yardMat: THREE.Material) 
   const tmp = [0, 0, 0];
   let near = false;
 
+  const arm = [0, 0, 0], clew = (c: Cloth, q: number) => [c.p[q * 3], c.p[q * 3 + 1], c.p[q * 3 + 2]];
+  let nl = 0;
+  const line = (bp: V3, BR: M3, a: number[], b: number[]) => { const m = lines[nl++]; m.visible = true; yardAt(m, bp, BR, a, b, ROPE_R); };
+  const drawRopes = (bp: V3, BR: M3, st: RigView) => {
+    nl = 0;
+    SQ.forEach((s, i) => {
+      const f = frame(s, st.ang[i]), R2 = ROPES[i];
+      for (const sd of [-1, 1]) {
+        for (let k = 0; k < 3; k++) arm[k] = f.c[k] + f.X[k] * s.yard * 0.96 * sd;
+        line(bp, BR, arm, [R2.brace[0] * sd, R2.brace[1], R2.brace[2]]);
+        if (R2.lift) line(bp, BR, arm, R2.lift);
+        // šota: gavia do ramien hlavného ráhna, ostatné na palubu
+        let to: number[];
+        if (R2.sheet) to = [R2.sheet[0] * sd, R2.sheet[1], R2.sheet[2]];
+        else { const m = frame(SQ[2], st.ang[2]); to = [0, 1, 2].map((k) => m.c[k] + m.X[k] * SQ[2].yard * 0.9 * sd); }
+        line(bp, BR, clew(sails[i], sd < 0 ? 0 : NU), to);
+      }
+    });
+    line(bp, BR, clew(lat, NU >> 1), LAT_SHEET);
+    for (let k = nl; k < lines.length; k++) lines[k].visible = false;
+  };
+
   return (bp: V3, BR: M3, st: RigView, wind: number[], vis: boolean, dt: number) => {
     for (const m of [...all.map((s) => s.mesh), ...yards]) m.visible = vis;
-    if (!vis) return;
+    if (!vis) { for (const l of lines) l.visible = false; return; }
     // ráhna
     SQ.forEach((s, i) => {
       const f = frame(s, st.ang[i]);
@@ -278,6 +313,9 @@ export function buildCarrackRig(scene: THREE.Object3D, yardMat: THREE.Material) 
       }
     }
     for (const c of all) { c.draw(); setMatrix(c.mesh, bp, BR); }
+    // laná len zblízka (z diaľky sú tenšie ako pixel)
+    if (near) drawRopes(bp, BR, st);
+    else for (const l of lines) l.visible = false;
   };
 
   function stepAll(st: RigView, wind: number[]) {

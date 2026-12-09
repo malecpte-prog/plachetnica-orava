@@ -14,7 +14,8 @@ import { beep, chain } from '../ui/audio';
  */
 
 /** poloha člna na palube (súradnice lode: x pravobok, y hore, z dozadu) */
-const DECK = { x: 0, y: 3.55, z: -4.6 };
+/** kde leží čln na palube: na hlavnej palube vedľa hlavného sťažňa (pravobok), prova pri stožiari */
+const DECK = { x: 1.6, y: 3.6, z: 2.7 };
 /** dĺžka vlečného lana a najdlhšie kotevné lano [m] */
 export const TOW_L = 22, CABLE_L = 180;
 /** sila navijaka pri vyťahovaní na kotve [N] a najväčšia rýchlosť [m/s] */

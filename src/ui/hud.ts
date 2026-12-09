@@ -3,7 +3,7 @@ import { B, FOOT, G, KN } from '../game/state';
 import { BEAT, RUN, finIdx, fmtT, reg, sdOf, standings } from '../game/regatta';
 import { layIn, navInfo, navUpdate, type NavInfo } from '../game/nav';
 import { BOARD_S, STOP_S, tour, tourTargetPos } from '../game/tour';
-import { CAR, alarm, flash, job, jobTarget, radio } from '../game/career';
+import { alarm, flash, job, radio } from '../game/career';
 import { WX, clockText } from '../game/weather';
 import { RPM, polarSpeed } from '../game/physics';
 import { TANK, fuelRate, trimOpt } from '../game/fuel';
@@ -27,13 +27,6 @@ function txt(t: string, x: number, y: number, sz: number, col: string, al: Canva
   c2.textAlign = al;
   c2.textBaseline = 'middle';
   c2.fillText(t, x, y);
-}
-/** text v strede hore: písmo sa zmenší, aby sa zmestil medzi okraj a mapu */
-function fitTxt(t: string, y: number, sz: number, col: string, wt = 700) {
-  const maxW = UI.W - 2 * (mmRect().w + 20);
-  c2.font = wt + ' ' + sz + 'px system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
-  const w = c2.measureText(t).width;
-  txt(t, UI.W / 2, y, w > maxW ? Math.max(10, Math.floor((sz * maxW) / w)) : sz, col, 'center', wt);
 }
 function dialBg(x: number, y: number, r: number) {
   c2.beginPath();
@@ -66,8 +59,10 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
   const ni = navInfo();
   const xs = [UI.px0 + gap + r, UI.px0 + gap * 2 + d + r, UI.px0 + gap * 3 + d * 2 + r, UI.px0 + gap * 4 + d * 3 + d * 0.65];
 
+  // Santa María: dobové prístroje (pohyb, vietor, kompas s cieľom), nie jachtárske
+  if (B.type === 'santamaria') carrackInstr(xs, cy, r, y0, ni);
   // rýchlomer
-  {
+  else {
     const x = xs[0];
     dialBg(x, cy, r);
     const kn = Math.abs(B.u) * KN, a0 = Math.PI * 0.75, sp = Math.PI * 1.5, vmax = B.def.dialMax;
@@ -118,7 +113,8 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
   }
   // motorové lode: otáčkomer namiesto ukazovateľa vetra
   const motorMode = B.def.motor === 'aux' && !B.sailsUp;
-  if ((!B.def.sails || motorMode) && B.type !== 'veslica') tacho(xs[1], cy, r, y0);
+  if (B.type === 'santamaria') { /* vyššie */ }
+  else if ((!B.def.sails || motorMode) && B.type !== 'veslica') tacho(xs[1], cy, r, y0);
   // ukazovateľ vetra
   else {
     const x = xs[1];
@@ -178,7 +174,7 @@ export function hud(project: (p: number[]) => [number, number] | null): void {
     if (tag) txt(tag[0], x, y0 - 6, Math.max(9, r * 0.15), tag[1], 'center', 700);
   }
   // kompas s cieľom, layline a vetrom; hĺbkomer nad ním
-  {
+  if (B.type !== 'santamaria') {
     const x = xs[2];
     compass(x, cy, r, ni);
     const dp = B.depth, low = dp < B.def.draft + 1;
@@ -559,22 +555,13 @@ function clock(): void {
 }
 /** kariéra: peniaze a reputácia, zmena peňazí, aktuálna úloha a jej cieľ */
 function careerHud(project: (p: number[]) => [number, number] | null, W: number): void {
-  txt(CAR.money + ' €  ·  ★ ' + CAR.rep, W / 2, reg.on ? 92 : 74, 14, '#ffe48a', 'center', 800);
-  if (flash.t > 0) txt(flash.text, W / 2, reg.on ? 110 : 116, 14, flash.good ? '#7dff9a' : '#ff8a78', 'center', 800);
+  // peniaze, reputácia a text úlohy sú v menu (Pauza, Úlohy); tu len krátke hlásenia a stav, ktorý treba vidieť hneď
+  void project;
+  if (flash.t > 0) txt(flash.text, W / 2, reg.on ? 110 : 96, 14, flash.good ? '#7dff9a' : '#ff8a78', 'center', 800);
   if (alarm.on && Math.floor(G.simT * 3) % 3) txt('PLYTČINA · hĺbka ' + alarm.depth.toFixed(1) + ' m', W / 2, 136, 16, '#ff5a46', 'center', 800);
-  if (radio.t > 0 && !job.cur) txt('📻 Volanie o pomoc · ' + Math.ceil(radio.t) + ' s', W / 2, 96, 15, '#ffb0a0', 'center', 800);
-  const j = job.cur, tg = jobTarget();
-  if (!tg) return;
-  if (!j) {
-    // Santa María: cesta domov (zakotviť v Zátoke pri Vtáčom ostrove)
-    const dd = Math.hypot(tg.x - B.x, tg.z - B.z);
-    fitTxt('Santa María domov · zakotvi v: ' + tg.name + ' ' + (dd > 1000 ? (dd / 1000).toFixed(1) + ' km' : Math.round(dd) + ' m'), 96, 16, '#ffe48a');
-    return;
-  }
-  if (j.kind === 'rescue' && j.phase === 'help') txt((j.sub === 'fuel' ? 'Uväzujú lano… ' : 'Staviate loď… ') + Math.max(0, Math.ceil((j.sub === 'fuel' ? 4 : 6) - (j.hold ?? 0))) + ' s', W / 2, 136, 15, '#7dff9a', 'center', 800);
-  const dd = Math.hypot(tg.x - B.x, tg.z - B.z), dist = dd > 1000 ? (dd / 1000).toFixed(1) + ' km' : Math.round(dd) + ' m';
-  const tl = j.limit ? fmtT(Math.max(0, j.limit - j.t)) + (j.t > j.limit ? ' (neskoro)' : '') : fmtT(j.t);
-  fitTxt(j.title + ' · ' + tl + '  ·  ' + (tg.buoy ? 'k bóji' : 'do: ' + tg.name) + ' ' + dist, 96, 16, j.limit && j.t > j.limit ? '#ffb0a0' : '#fff');
+  if (radio.t > 0 && !job.cur) txt('📻 Volanie o pomoc · ' + Math.ceil(radio.t) + ' s', W / 2, 116, 15, '#ffb0a0', 'center', 800);
+  const j = job.cur;
+  if (j && j.kind === 'rescue' && j.phase === 'help') txt((j.sub === 'fuel' ? 'Uväzujú lano… ' : 'Staviate loď… ') + Math.max(0, Math.ceil((j.sub === 'fuel' ? 4 : 6) - (j.hold ?? 0))) + ' s', W / 2, 136, 15, '#7dff9a', 'center', 800);
 }
 function regattaHud(project: (p: number[]) => [number, number] | null, W: number, H: number): void {
   const me = reg.me!, st = standings(), pos = st.indexOf(me) + 1, n = st.length;
@@ -757,10 +744,122 @@ function compass(x: number, cy: number, r: number, ni: NavInfo | null) {
   }
   txt(st, x, cy + r * 0.36, fs, col, 'center', 800);
 }
+/** Santa María: pohyb lode (kam sa naozaj hýbe voči trupu), vietor (s pásmom, kam sa nedá plávať), kompas (kurz, kurz po vode, cieľ) */
+const NOGO = 67 * D2R; // karaka nevyplával ostrejšie ako ~67° k vetru (+ unášanie)
+const BF = [1, 3, 6, 10, 16, 21, 27, 33, 40, 47, 55, 63]; // horné hranice Beaufortovej stupnice v uzloch
+const BF_N = ['bezvetrie', 'vánok', 'slabý', 'mierny', 'dosť čerstvý', 'čerstvý', 'silný', 'prudký', 'búrlivý', 'víchrica', 'silná víchrica', 'mohutná víchrica', 'orkán'];
+function carrackInstr(xs: number[], cy: number, r: number, y0: number, ni: NavInfo | null) {
+  const fs = Math.max(8, r * 0.15), sog = Math.hypot(B.u, B.v), kn = sog * KN;
+  const mov = Math.atan2(B.v, B.u); // smer pohybu voči prove (+ = na pravobok)
+  const hull = (x: number, k: number) => {
+    c2.fillStyle = 'rgba(217,223,227,.22)';
+    c2.beginPath();
+    c2.moveTo(x, cy - r * 0.5 * k);
+    c2.quadraticCurveTo(x + r * 0.24 * k, cy - r * 0.1 * k, x + r * 0.16 * k, cy + r * 0.42 * k);
+    c2.lineTo(x - r * 0.16 * k, cy + r * 0.42 * k);
+    c2.quadraticCurveTo(x - r * 0.24 * k, cy - r * 0.1 * k, x, cy - r * 0.5 * k);
+    c2.fill();
+  };
+  const ticks = (x: number, n: number) => {
+    c2.strokeStyle = 'rgba(255,255,255,.45)';
+    c2.lineWidth = 1;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      c2.beginPath();
+      c2.moveTo(x + Math.cos(a) * r * 0.93, cy + Math.sin(a) * r * 0.93);
+      c2.lineTo(x + Math.cos(a) * r * 0.86, cy + Math.sin(a) * r * 0.86);
+      c2.stroke();
+    }
+  };
+  const arrow = (x: number, a: number, l0: number, l1: number, col: string, w: number) => {
+    const e = a - Math.PI / 2, x0 = x + Math.cos(e) * r * l0, y1 = cy + Math.sin(e) * r * l0, ex = x + Math.cos(e) * r * l1, ey = cy + Math.sin(e) * r * l1;
+    c2.strokeStyle = col;
+    c2.lineWidth = w;
+    c2.beginPath(); c2.moveTo(x0, y1); c2.lineTo(ex, ey); c2.stroke();
+    c2.fillStyle = col;
+    const h = r * 0.15, dir = l1 > l0 ? 1 : -1;
+    c2.beginPath();
+    c2.moveTo(ex + Math.cos(e) * h * 0.4 * dir, ey + Math.sin(e) * h * 0.4 * dir);
+    c2.lineTo(ex + Math.cos(e + 2.6 * dir) * h, ey + Math.sin(e + 2.6 * dir) * h);
+    c2.lineTo(ex + Math.cos(e - 2.6 * dir) * h, ey + Math.sin(e - 2.6 * dir) * h);
+    c2.fill();
+  };
+  // 1) pohyb lode: šípka = kam sa loď naozaj posúva voči trupu (unášanie, cúvanie)
+  {
+    const x = xs[0];
+    dialBg(x, cy, r);
+    ticks(x, 12);
+    hull(x, 1);
+    if (sog > 0.08) arrow(x, mov, 0.05, 0.3 + 0.55 * clamp(kn / 7, 0, 1), B.u < -0.05 ? '#ff8a78' : '#4fd2ff', Math.max(3, r * 0.08));
+    txt(kn.toFixed(1) + ' kn', x, cy + r * 0.62, Math.max(10, r * 0.22), '#fff', 'center', 800);
+    const ld = Math.round(Math.abs(mov) / D2R);
+    const [t, col] = sog < 0.08 ? ['stojí', '#9aa6ad'] : B.u < -0.05 ? ['CÚVA', '#ff8a78'] : ld < 2 ? ['rovno', '#7dff9a'] : ['unáša ' + ld + '° ' + (mov > 0 ? '▶' : '◀'), ld > 20 ? '#ffd23f' : '#cfd6da'];
+    txt(t, x, y0 + 8, Math.max(9, r * 0.15), col, 'center', 800);
+  }
+  // 2) vietor voči lodi: odkiaľ fúka, pásmo proti vetru, sila podľa Beauforta
+  {
+    const x = xs[1];
+    dialBg(x, cy, r);
+    const twa = wrapA((G.TW.dir * Math.PI) / 180 - B.hdg), atwa = Math.abs(twa);
+    c2.strokeStyle = 'rgba(224,69,58,.55)';
+    c2.lineWidth = r * 0.12;
+    c2.beginPath();
+    c2.arc(x, cy, r * 0.8, twa - NOGO - Math.PI / 2, twa + NOGO - Math.PI / 2);
+    c2.stroke();
+    ticks(x, 16);
+    hull(x, 0.8);
+    arrow(x, twa, 0.98, 0.25, '#4fa3ff', Math.max(3, r * 0.09));
+    const wk = G.TW.spd * KN;
+    let bf = 0;
+    while (bf < BF.length && wk >= BF[bf]) bf++;
+    txt(bf + ' Bf · ' + Math.round(wk) + ' kn', x, cy + r * 0.62, Math.max(9, r * 0.17), '#cfe6f5', 'center', 800);
+    const side = twa >= 0 ? 'z pravoboku' : 'z ľavoboku';
+    const [t, col] = atwa < NOGO ? ['PROTI VETRU', '#ff8a78'] : atwa < 82 * D2R ? ['ostro ' + side, '#ffd23f'] : atwa < 120 * D2R ? [side, '#cfd6da'] : atwa < 158 * D2R ? ['zozadu ' + side, '#7dff9a'] : ['od kormy', '#7dff9a'];
+    txt(t, x, y0 + 8, Math.max(9, r * 0.15), col, 'center', 800);
+    const tag = G.shelter < 0.8 ? ['závetrie', '#9fb4c0'] : G.gust > 0.4 ? ['náraz ▲', '#7dff9a'] : G.gust < -0.4 ? ['útlm ▼', '#ffb0a0'] : [BF_N[bf], '#9fb4c0'];
+    txt(tag[0], x, y0 - 6, Math.max(9, r * 0.14), tag[1], 'center', 700);
+  }
+  // 3) kompas: kurz prove hore, azúrová = kurz, ktorým sa loď naozaj pohybuje, žltá = cieľ, modrá = vietor
+  {
+    const x = xs[2];
+    dialBg(x, cy, r);
+    const hd = B.hdg, scr = (b: number) => wrapA(b - hd), deg = (a: number) => String(Math.round(((a / D2R) % 360 + 360) % 360) % 360).padStart(3, '0') + '°';
+    for (let i = 0; i < 32; i++) {
+      const a = scr((i * 360 / 32) * D2R) - Math.PI / 2, big = i % 4 === 0;
+      c2.strokeStyle = big ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.35)';
+      c2.lineWidth = big ? 1.6 : 1;
+      c2.beginPath();
+      c2.moveTo(x + Math.cos(a) * r * 0.93, cy + Math.sin(a) * r * 0.93);
+      c2.lineTo(x + Math.cos(a) * r * (big ? 0.8 : 0.87), cy + Math.sin(a) * r * (big ? 0.8 : 0.87));
+      c2.stroke();
+    }
+    ['S', 'V', 'J', 'Z'].forEach((n, i) => {
+      const a = scr(i * 90 * D2R) - Math.PI / 2;
+      txt(n, x + Math.cos(a) * r * 0.68, cy + Math.sin(a) * r * 0.68, Math.max(8, r * 0.16), i === 0 ? '#ff8a78' : '#cfd6da', 'center', 800);
+    });
+    bug(x, cy, r * 0.99, scr((G.TW.dir * Math.PI) / 180), Math.max(6, r * 0.16), '#4fa3ff', '#0b2440');
+    const cog = hd + mov;
+    if (sog > 0.15) arrow(x, scr(cog), 0.1, 0.78, '#4fd2ff', Math.max(2, r * 0.05));
+    if (ni) diamond(x, cy, r * 0.86, scr(ni.brg), Math.max(5, r * 0.14), '#ffd23f');
+    c2.fillStyle = '#fff';
+    c2.beginPath();
+    c2.moveTo(x, cy - r * 0.78); c2.lineTo(x - r * 0.08, cy - r * 1.0); c2.lineTo(x + r * 0.08, cy - r * 1.0); c2.closePath();
+    c2.fill();
+    txt(deg(hd), x, cy - r * 0.22, Math.max(10, r * 0.25), '#fff', 'center', 800);
+    if (sog > 0.15) txt('ide ' + deg(cog), x, cy + r * 0.04, fs, '#4fd2ff', 'center', 700);
+    if (ni) {
+      txt('cieľ ' + deg(ni.brg), x, cy + r * 0.27, fs, '#ffd23f', 'center', 800);
+      const eta = sog > 0.15 && ni.vmc > 0.1 ? ni.dist / ni.vmc : 0;
+      txt(fmtD(ni.dist) + (eta > 0 && eta < 36000 ? ' · ' + fmtT(eta) : ''), x, cy + r * 0.5, fs, '#ffd23f', 'center', 700);
+    }
+    const dp = B.depth, low = dp < B.def.draft + 1;
+    txt('hĺbka ' + (dp < 10 ? dp.toFixed(1) : Math.round(dp)) + ' m', x, y0 + 8, Math.max(9, r * 0.15), low ? '#ff8a78' : '#cfe6f5', 'center', low ? 800 : 600);
+  }
+}
 /** cieľ v 3D: krúžok s názvom a vzdialenosťou, layline na vode pri križovaní / plavbe po vetre */
 function navHud(project: (p: number[]) => [number, number] | null, ni: NavInfo) {
   const top = UI.H - UI.panelH, t = ni.t;
-  if ((ni.leg === 'beat' || ni.leg === 'run') && t.kind !== 'line' && layIn('3d')) {
+  if ((ni.leg === 'beat' || ni.leg === 'run') && t.kind !== 'line' && layIn('3d') && B.type !== 'santamaria') {
     const L = Math.min(Math.max(ni.dist * 1.4, 150), 1600);
     ni.hdgs.forEach((h, i) => {
       // layline: z cieľa proti kurzu, ktorým sa k nemu príde

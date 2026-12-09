@@ -47,7 +47,7 @@ import { WX, weatherUpdate } from './game/weather';
 import { BENCH, benchStats, benchText, type BenchResult, type BenchSeg } from './game/bench';
 import { APP_VERSION } from './platform/update';
 import { buildRain } from './world/rain';
-import { CAR, careerLoad, careerTied, careerUpdate, job, radio, towLine } from './game/career';
+import { CAR, careerLoad, careerSave, careerTied, careerUpdate, job, radio, towLine } from './game/career';
 import { nav, setManual } from './game/nav';
 
 // Lineárne HDR svetlo, na obrazovku cez ACES a sRGB.
@@ -168,7 +168,11 @@ async function main() {
   addEventListener('resize', resize);
   onBoatSwitch(layout);
   resize();
-  document.addEventListener('visibilitychange', () => audioVisibility(document.hidden));
+  document.addEventListener('visibilitychange', () => { audioVisibility(document.hidden); if (document.hidden) saveNow(); });
+  // kariéra: uložiť polohu pri zavretí / prepnutí aplikácie (pokračuje sa tam, kde hráč skončil)
+  function saveNow() { if (G.mode === 'career' && (G.state === 'sail' || G.paused)) careerSave(); }
+  addEventListener('pagehide', saveNow);
+  addEventListener('beforeunload', saveNow);
 
   const wpt: WindPt = { dir: 0, spd: 0, gust: 0, shelter: 1 };
   function update(dt: number) {
