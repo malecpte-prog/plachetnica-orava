@@ -76,6 +76,8 @@ export function makeBoat(type: BoatType, x: number, z: number, hdg: number) {
     oarPh: 0, // veslica: fáza záberu vesiel
     npc: false, // loď v núdzi (záchrana v kariére) – nedá sa na ňu prestúpiť
     towed: false, // ťahá ju hráč na lane
+    carried: false, // veslica: leží na palube Santa Márie (game/shipBoat.ts)
+    crewK: 1, // veslica: sila veslovania (pri vlečení vesluje aj posádka)
     sailK: 1, motorK: 1, // vylepšenia (kariéra): sila plachiet a motora
     // Santa María: 5 plachiet (cevadera, trinquete, hlavná, gavia, mezana) – game/carrack.ts
     cr: {

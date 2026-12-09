@@ -4,6 +4,7 @@ import { DEFS, type BoatType } from './boats';
 import { HARBORS, PIERS, harborOf, moorNow, pierFrame } from './harbors';
 import { B, G, dropAnchor, fleet, type Boat } from './state';
 import { floatPhysics } from './physics';
+import { stowBoat, unstow } from './shipBoat';
 import { reg } from './regatta';
 import { tour } from './tour';
 import { isStorm, wxRestore, wxState } from './weather';
@@ -29,7 +30,7 @@ const SHOP = 0; // lodenica = Zátoka pri Vtáčom ostrove
 const SANTA_BASE = 1;
 const KEY = 'orava.career';
 
-interface SavedPos { x: number; z: number; hdg: number; pier?: number; s?: number; side?: number }
+interface SavedPos { x: number; z: number; hdg: number; pier?: number; s?: number; side?: number; carried?: boolean }
 const fresh = () => ({
   money: 200,
   rep: 0,
@@ -79,7 +80,8 @@ function savePositions(): void {
   for (const b of fleet) {
     if (!(owns(b.type) || (b.type === 'orava' && hasLic('kapitan'))) || b.hidden || b.npc) continue;
     const m = b.moor;
-    if (m?.tied) CAR.pos[b.type] = { x: b.x, z: b.z, hdg: b.hdg, pier: m.pier, s: m.s / pierFrame(PIERS[m.pier]).L, side: m.side };
+    if (b.carried) CAR.pos[b.type] = { x: b.x, z: b.z, hdg: b.hdg, carried: true };
+    else if (m?.tied) CAR.pos[b.type] = { x: b.x, z: b.z, hdg: b.hdg, pier: m.pier, s: m.s / pierFrame(PIERS[m.pier]).L, side: m.side };
     else CAR.pos[b.type] = { x: b.x, z: b.z, hdg: b.hdg };
   }
 }
@@ -94,6 +96,8 @@ export function careerEnter(): void {
   for (const b of fleet) {
     const p = CAR.pos[b.type];
     if (!p || b.hidden || b.npc) continue;
+    if (p.carried) { stowBoat(); continue; } // čln na palube Santa Márie
+    if (b.carried) unstow(b);
     b.moor = null; b.anchored = false;
     b.x = p.x; b.z = p.z; b.hdg = p.hdg; b.u = b.v = b.r = 0;
     if (p.pier === undefined || !moorNow(b, p.pier, p.s ?? 0.5, fleet, p.side ?? 1)) dropAnchor(b);
@@ -536,13 +540,8 @@ function santaHome(): void {
   CAR.rep += 10;
   const s = fleet.find((b) => b.type === 'santamaria' && !b.npc);
   if (s) s.secret = false;
-  const v = fleet.find((b) => b.type === 'veslica' && !b.npc);
-  if (v && !owns('veslica')) {
-    CAR.owned.push('veslica');
-    Object.assign(v, { hidden: false, secret: false, sink: 0, u: 0, v: 0, r: 0, moor: null, anchored: false, x: -2370, z: 425, hdg: Math.PI / 2 });
-    if (!moorNow(v, 3, 0.15, fleet, 1)) dropAnchor(v);
-  }
+  if (!owns('veslica')) CAR.owned.push('veslica'); // čln lode (leží na palube alebo pri nej)
   careerSave();
   horn();
-  say('Santa María je doma – a je tvoja!\nMúzeum ti za nález vyplatilo 500 €, reputácia +10.\nPosádka ti darovala aj svoju veslicu – stojí pri plávajúcom móle na Slanickom ostrove.', 10, true);
+  say('Santa María je doma – a je tvoja!\nMúzeum ti za nález vyplatilo 500 €, reputácia +10.\nPatrí ti aj jej čln – veslica Venus (na palube; „Spustiť čln“).', 10, true);
 }

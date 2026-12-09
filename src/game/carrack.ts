@@ -110,6 +110,15 @@ export function carrack(b: Boat, dt: number): void {
   waves(b, f, s, dt);
 }
 
+/** vonkajšia sila na Santa Máriu (vlečné lano, kotevné lano) [N, svet x/z] v bode zLocal (− = vpred) */
+export function carrackPush(b: Boat, fx: number, fz: number, zLocal: number, dt: number): void {
+  const P = physOf(b), f = [Math.sin(b.hdg), -Math.cos(b.hdg)], s = [Math.cos(b.hdg), Math.sin(b.hdg)];
+  const Ff = fx * f[0] + fz * f[1], Fs = fx * s[0] + fz * s[1];
+  b.u += (Ff / P.mass) * dt;
+  b.v += (Fs / LAT) * dt;
+  b.r += ((Fs * (ZC - zLocal)) / IZ) * dt;
+}
+
 /** kotva / mólo / potápanie: posádka plachty stiahne */
 export function carrackFurl(b: Boat, dt: number): void {
   const c = b.cr;
@@ -134,11 +143,14 @@ function carrackHints(b: Boat, dt: number): void {
   hintT -= dt;
   if (hintT > 0 || !b.sailsUp) return;
   const back = b.cr.st.slice(0, 4).filter((x) => x === -1).length;
-  if (b.u < -0.25) {
-    say('Loď cúva – plachty sú opreté o stožiare.\nPri cúvaní pôsobí kormidlo naopak. Pootoč predné ráhna (cevadera, trinquete) na jednu stranu – prova sa odkloní a plachty sa naplnia.', 6);
+  if (b.aground > 0) {
+    say('Santa María uviazla na plytčine.\nSpusti čln (O), naložte malú kotvu pri prove, odvez ju do hlbokej vody a hoď ju – posádka loď stiahne navijakom.', 7);
+    hintT = 40;
+  } else if (b.u < -0.25) {
+    say('Loď cúva – plachty sú opreté o stožiare.\nPri cúvaní pôsobí kormidlo naopak. Pootoč predné ráhna (cevadera, trinquete) na jednu stranu – prova sa odkloní a plachty sa naplnia.\nV tesnom priestore spusti čln (O): odtiahne loď alebo odvezie kotvu.', 6);
     hintT = 40;
   } else if (Math.abs(b.AW.a) < 0.6 && Math.abs(b.u) < 0.3 && back >= 2) {
-    say('Stojíš proti vetru. Ráhnovou loďou sa ostro proti vetru nedá.\nPrednými plachtami (cevadera, trinquete) natočenými na jednu stranu odtlač provu; mezanu povoľ alebo stiahni.', 6);
+    say('Stojíš proti vetru. Ráhnovou loďou sa ostro proti vetru nedá.\nPrednými plachtami (cevadera, trinquete) natočenými na jednu stranu odtlač provu; mezanu povoľ alebo stiahni.\nAlebo spusti čln (O) – odtiahne loď na lane alebo odvezie kotvu, ku ktorej ju posádka pritiahne.', 6);
     hintT = 40;
   }
 }

@@ -75,7 +75,7 @@ function berthOK(b: Boat, m: Moor, others: Boat[]): boolean {
   }
   const lb = (d.bow + d.stern) / 2;
   for (const o of others) {
-    if (o === b || o.hidden || o.towed) continue;
+    if (o === b || o.hidden || o.towed || o.carried) continue;
     const om = o.moor;
     const ox = om ? om.x : o.x, oz = om ? om.z : o.z, ol = (o.def.bow + o.def.stern) / 2;
     if (Math.hypot(ox - m.x, oz - m.z) < lb + ol * 0.9 + 0.8 && Math.abs(wrapA(o.hdg - m.hdg)) < 0.6) return false;
