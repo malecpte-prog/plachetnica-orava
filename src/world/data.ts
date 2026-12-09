@@ -48,34 +48,117 @@ async function loadDmr(): Promise<void> {
 }
 
 /*
- * Sypané mólá: DMR ich ukazuje ako zaoblený val. Tvar sa upraví na rovnú korunu (výška `crest` nad hladinou,
- * polšírka `cw`) a rovné svahy (sklon 1 : `slope`) – terén sa len dosype (nikdy nezníži), na okraji `half`
- * plynulo prejde do pôvodného. Obklad z panelov kreslí moles.ts (os mola odtiaľto).
+ * Sypané mólá (Prístav č. 2, Prístav č. 1): zemný násyp s rovnou korunou a svahmi obloženými betónovými panelmi.
+ * Tvar je presný (nie z mriežky DMR 5 m – tá by dala zubatú hranu): os sa vyhladí, koruna má výšku `crest`
+ * nad hladinou (alebo `null` = podľa DMR pozdĺž osi), pri koreni plynulo stúpa na výšku brehu (`ramp` m),
+ * polšírka koruny `cw`, svahy 1 : `slope` až do hĺbky `toe` pod hladinou, koniec zaoblený.
+ * Model kreslí moles.ts; terén pod ním sa zníži (aby nepresvital), `groundH` vracia povrch mola (chôdza, breh, maska).
  */
-export const MOLE_SHAPES: { axis: [number, number][]; crest: number; cw: number; slope: number; half: number }[] = [
-  // Prístav č. 2 (Slanická Osada) – od cesty na severovýchod, zaoblený koniec
-  { axis: [[-2571, 1076], [-2553, 1056], [-2545, 1040], [-2537, 1027], [-2529, 1013]], crest: 4.4, cw: 3, slope: 1.25, half: 14 },
+export interface MoleDef { axis: [number, number][]; crest: number | null; cw: number; slope: number; toe: number; ramp: number; pw: number }
+export const MOLE_DEFS: MoleDef[] = [
+  // Prístav č. 2 (Slanická Osada) – od cesty na severovýchod; koruna s cestou ~1,2 m nad hladinou
+  { axis: [[-2573, 1080], [-2556, 1060], [-2546, 1042], [-2538, 1028], [-2531, 1016]], crest: 1.2, cw: 3.6, slope: 2, toe: 3, ramp: 30, pw: 2.6 },
+  // Prístav č. 1 – hrádza zátoky (od brehu klesá ku korune ~1 m nad hladinou)
+  { axis: [[-952, 2774], [-936, 2758], [-924, 2748], [-912, 2737], [-902, 2729]], crest: 1.0, cw: 2.6, slope: 2, toe: 2.5, ramp: 26, pw: 0 },
 ];
-export function moleDist(axis: [number, number][], x: number, z: number): number {
-  let d = 1e9;
-  for (let i = 1; i < axis.length; i++) {
-    const [ax, az] = axis[i - 1], [bx, bz] = axis[i], dx = bx - ax, dz = bz - az;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-    d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t));
+export interface Mole { def: MoleDef; P: [number, number][]; S: number[]; H: number[]; L: number; bb: number[]; i0: number }
+export const MOLES: Mole[] = [];
+
+function initMoles(): void {
+  for (const def of MOLE_DEFS) {
+    // vyhladenie osi (Chaikin) a prevzorkovanie po ~1 m
+    let A = def.axis.map((q) => [q[0], q[1]] as [number, number]);
+    for (let it = 0; it < 3; it++) {
+      const B: [number, number][] = [A[0]];
+      for (let i = 0; i < A.length - 1; i++) {
+        const [ax, az] = A[i], [bx, bz] = A[i + 1];
+        B.push([ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25], [ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75]);
+      }
+      B.push(A[A.length - 1]);
+      A = B;
+    }
+    const P: [number, number][] = [A[0]], S = [0];
+    let acc = 0;
+    for (let i = 1; i < A.length; i++) {
+      const [ax, az] = A[i - 1], [bx, bz] = A[i], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l));
+      for (let k = 1; k <= n; k++) { P.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]); S.push(acc + (l * k) / n); }
+      acc += l;
+    }
+    // výška koruny pozdĺž osi
+    const raw = P.map(([x, z]) => groundH(x, z) - WL), hr = raw[0] - 0.6;
+    let H: number[];
+    if (def.crest === null) {
+      const R = 6;
+      H = raw.map((_, i) => {
+        let m = -9;
+        for (let k = Math.max(0, i - R); k <= Math.min(raw.length - 1, i + R); k++) m = Math.max(m, raw[k]);
+        return m;
+      });
+      H = H.map((_, i) => {
+        let a = 0, n = 0;
+        for (let k = Math.max(0, i - R); k <= Math.min(H.length - 1, i + R); k++) { a += H[k]; n++; }
+        return Math.max(0.5, a / n);
+      });
+    } else {
+      const c = def.crest;
+      H = S.map((s) => { const u = Math.max(0, 1 - s / def.ramp); return c + Math.max(0, hr - c) * u * u * (3 - 2 * u); });
+    }
+    // pri koreni je koruna zakopaná v brehu – mólo sa začína až tam, kde vychádza nad terén
+    let i0 = 0;
+    while (i0 < P.length - 1 && S[i0] < def.ramp * 0.35 && raw[i0] > H[i0] + 0.25) i0++;
+    i0 = Math.max(0, i0 - 2);
+    const xs = P.map((q) => q[0]), zs = P.map((q) => q[1]), R = def.cw + (Math.max(...H) + def.toe) * def.slope + 1;
+    MOLES.push({ def, P, S, H: H.map((h) => WL + h), L: acc, bb: [Math.min(...xs) - R, Math.min(...zs) - R, Math.max(...xs) + R, Math.max(...zs) + R], i0 });
   }
-  return d;
+}
+/** najbližšie miesto na osi: s = staničenie, d = vzdialenosť, i = index bodu (pred začiatkom osi → null) */
+export function moleNear(m: Mole, x: number, z: number): { s: number; d: number; i: number } | null {
+  let best = 1e18, bs = 0, bi = 0;
+  const P = m.P;
+  for (let i = 1; i < P.length; i++) {
+    const [ax, az] = P[i - 1], [bx, bz] = P[i], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+    let t = ((x - ax) * dx + (z - az) * dz) / l2;
+    if (i === 1 && t < 0) { if (t * Math.sqrt(l2) < -0.01) continue; t = 0; }
+    t = Math.max(0, Math.min(1, t));
+    const ex = x - ax - dx * t, ez = z - az - dz * t, q = ex * ex + ez * ez;
+    if (q < best) { best = q; bs = m.S[i - 1] + (m.S[i] - m.S[i - 1]) * t; bi = t < 0.5 ? i - 1 : i; }
+  }
+  return best < 1e17 ? { s: bs, d: Math.sqrt(best), i: bi } : null;
+}
+/** leží bod na móle (aj pod hladinou po pätu svahu)? (breh tam nekreslí trávu a kamene, nerastú tam stromy) */
+export function onMole(x: number, z: number, pad = 1): boolean {
+  for (const m of MOLES) {
+    if (x < m.bb[0] - pad || x > m.bb[2] + pad || z < m.bb[1] - pad || z > m.bb[3] + pad) continue;
+    const q = moleNear(m, x, z);
+    if (q && q.i >= m.i0 && q.d < m.def.cw + (m.H[q.i] - WL + m.def.toe) * m.def.slope + pad) return true;
+  }
+  return false;
+}
+/** výška povrchu mola [m n. m.] alebo null (mimo mola / pod pätou svahu) */
+export function moleSurf(m: Mole, x: number, z: number): number | null {
+  if (x < m.bb[0] || x > m.bb[2] || z < m.bb[1] || z > m.bb[3]) return null;
+  const q = moleNear(m, x, z);
+  if (!q || q.i < m.i0) return null;
+  const H = m.H[q.i], D = m.def, h = q.d <= D.cw ? H : H - (q.d - D.cw) / D.slope;
+  return h < WL - D.toe ? null : h;
 }
 function shapeMoles(): void {
-  for (const M of MOLE_SHAPES) {
-    const xs = M.axis.map((q) => q[0]), zs = M.axis.map((q) => q[1]);
-    for (let j = Math.floor((Math.min(...zs) - M.half - GZ0) / HS); j <= Math.ceil((Math.max(...zs) + M.half - GZ0) / HS); j++)
-      for (let i = Math.floor((Math.min(...xs) - M.half - GX0) / HS); i <= Math.ceil((Math.max(...xs) + M.half - GX0) / HS); i++) {
-        const d = moleDist(M.axis, GX0 + i * HS, GZ0 + j * HS);
-        if (d >= M.half) continue;
-        const k = j * HNX + i, h = hq(HQ[k]), tg = WL + M.crest - Math.max(0, d - M.cw) / M.slope;
-        if (tg <= h) continue;
-        const w = Math.min(1, (M.half - d) / 4);
-        HQ[k] = Math.round((h + (tg - h) * w - HB) * HK);
+  initMoles();
+  for (const m of MOLES) {
+    const D = m.def;
+    for (let j = Math.floor((m.bb[1] - 12 - GZ0) / HS); j <= Math.ceil((m.bb[3] + 12 - GZ0) / HS); j++)
+      for (let i = Math.floor((m.bb[0] - 12 - GX0) / HS); i <= Math.ceil((m.bb[2] + 12 - GX0) / HS); i++) {
+        const x = GX0 + i * HS, z = GZ0 + j * HS, q = moleNear(m, x, z);
+        if (!q) continue;
+        const k = j * HNX + i, h = hq(HQ[k]), H = m.H[q.i];
+        // pri koreni ostáva breh (násyp do neho prechádza), ďalej sa terén zníži pod povrch mola
+        const w = Math.min(1, Math.max(0, (q.s - D.ramp * 0.35) / (D.ramp * 0.5)));
+        const sf = q.d <= D.cw ? H : H - (q.d - D.cw) / D.slope;
+        let lim: number;
+        if (sf >= WL - D.toe) lim = sf - (q.d < D.cw - 0.6 ? 0.25 : 0.6);
+        else lim = WL - D.toe - 0.3 - (q.d - D.cw - (H - WL + D.toe) * D.slope) * 0.3;
+        if (h <= lim) continue;
+        HQ[k] = Math.round((h - (h - lim) * w - HB) * HK);
       }
   }
 }
@@ -178,15 +261,14 @@ function carveBasin(MP: Uint8ClampedArray, img: HTMLImageElement): HTMLImageElem
         if (MK[k] && dp > DP[k]) { DP[k] = MP[k * 4 + 2] = dp; changed = true; }
       }
   }
-  // mólá: bunky masky, ktoré sa dosypaním stali súšou
-  for (const M of MOLE_SHAPES) {
-    const xs = M.axis.map((q) => q[0]), zs = M.axis.map((q) => q[1]);
-    for (let j = Math.floor((Math.min(...zs) - M.half - GZ0) / MS); j <= Math.ceil((Math.max(...zs) + M.half - GZ0) / MS); j++)
-      for (let i = Math.floor((Math.min(...xs) - M.half - GX0) / MS); i <= Math.ceil((Math.max(...xs) + M.half - GX0) / MS); i++) {
-        const k = j * MX + i;
-        if (MK[k] && groundH(GX0 + i * MS, GZ0 + j * MS) > WL + 0.3) { MK[k] = MP[k * 4] = 0; DP[k] = MP[k * 4 + 2] = 0; changed = true; }
+  // mólá: bunky masky podľa povrchu mola a zníženého terénu
+  for (const m of MOLES)
+    for (let j = Math.floor((m.bb[1] - 12 - GZ0) / MS); j <= Math.ceil((m.bb[3] + 12 - GZ0) / MS); j++)
+      for (let i = Math.floor((m.bb[0] - 12 - GX0) / MS); i <= Math.ceil((m.bb[2] + 12 - GX0) / MS); i++) {
+        const k = j * MX + i, g = groundH(GX0 + i * MS, GZ0 + j * MS);
+        if (g > WL + 0.3) { if (MK[k] || DP[k]) { MK[k] = MP[k * 4] = 0; DP[k] = MP[k * 4 + 2] = 0; changed = true; } }
+        else if (g < WL - 0.3 && !MK[k]) { MK[k] = MP[k * 4] = 255; DP[k] = MP[k * 4 + 2] = Math.min(255, Math.round((WL - g) * 5)); changed = true; }
       }
-  }
   if (!changed) return img;
   const c = document.createElement('canvas');
   c.width = img.width; c.height = img.height;
@@ -196,6 +278,14 @@ function carveBasin(MP: Uint8ClampedArray, img: HTMLImageElement): HTMLImageElem
 
 /** výška terénu [m n. m.] */
 export function groundH(x: number, z: number): number {
+  const g = terrainH(x, z);
+  for (let i = 0; i < MOLES.length; i++) {
+    const h = moleSurf(MOLES[i], x, z);
+    if (h !== null && h > g) return h;
+  }
+  return g;
+}
+function terrainH(x: number, z: number): number {
   if (HQ.length) {
     const fx = (x - GX0) / HS, fz = (z - GZ0) / HS;
     if (fx >= 0 && fz >= 0 && fx < HNX - 1 && fz < HNZ - 1) {

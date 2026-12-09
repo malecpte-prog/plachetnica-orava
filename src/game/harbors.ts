@@ -44,8 +44,8 @@ export const PIERS: Pier[] = [
   { a: [-2446, 403.4], b: [-2404, 403.4], w: 3.6, h: 0.6, float: true, harbor: 1, reserved: true },
   { a: [-2425, 381], b: [-2425, 401.8], w: 2.0, h: 0.62, float: false, harbor: 1, rail: true },
   // Prístav č. 2 (Slanická Osada): pontón pri východnom líci sypaného mola (OG Slanica), šikmá lávka z koruny mola
-  { a: [-2527.7, 1039.4], b: [-2522.9, 1028.4], w: 3.0, h: 0.6, float: true, harbor: 3, reserved: true },
-  { a: [-2544.3, 1044.3], b: [-2527.6, 1037.3], w: 1.5, h: 4.5, hb: 0.68, float: false, harbor: 3, rail: true },
+  { a: [-2531.7, 1037.1], b: [-2525.7, 1026.7], w: 3.0, h: 0.6, float: true, harbor: 3, reserved: true },
+  { a: [-2534.6, 1028.5], b: [-2530.0, 1031.2], w: 1.5, h: 1.25, hb: 0.68, float: false, harbor: 3, rail: true },
 ];
 
 /** dopravné lode (smú k vyhradenému mólu) */

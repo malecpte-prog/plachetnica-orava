@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { hash } from '../core/math';
-import { GX0, GZ0, LM, MS, MX, MZ, groundH } from './data';
+import { GX0, GZ0, LM, MS, MX, MZ, groundH, onMole } from './data';
 import { damFree } from './damShape';
 import { solidTrees } from '../game/solids';
 import treesUrl from '../assets/terrain/trees.bin?url';
@@ -73,7 +73,7 @@ export class Trees {
         if (isl ? hash(k, 41) < 0.85 : near9(x, z) <= 4 && hash(k, 41) < 0.6) kind = 1;
       }
       if (!kind && hash(k, 23) < 0.3) kind = 2;
-      if (damFree(x, z)) continue;
+      if (damFree(x, z) || onMole(x, z, 2)) continue;
       trunks[nt++] = x; trunks[nt++] = z; // kmeň = prekážka pre chodca
       const key = Math.floor(x / CHUNK) + '_' + Math.floor(z / CHUNK);
       let g = groups.get(key);
