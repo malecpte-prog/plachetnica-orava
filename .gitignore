@@ -11,3 +11,9 @@ android/local.properties
 android/app/src/main/assets/public/
 android/capacitor-cordova-android-plugins/
 t3/
+
+# interné poznámky (súkromný repozitár plachetnica-poznamky)
+CLAUDE.md
+NAPADY.md
+AUDIT_GRAFIKA.md
+MODELY_NAVRH.md
