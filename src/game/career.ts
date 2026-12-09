@@ -2,9 +2,9 @@ import { clamp } from '../core/math';
 import { depthAt, maskAt } from '../world/data';
 import { DEFS, type BoatType } from './boats';
 import { HARBORS, PIERS, harborOf, moorNow, pierFrame } from './harbors';
-import { B, G, dropAnchor, fleet, type Boat } from './state';
+import { B, FOOT, G, dropAnchor, fleet, type Boat } from './state';
 import { floatPhysics } from './physics';
-import { stowBoat, unstow } from './shipBoat';
+import { SB, stowBoat, unstow } from './shipBoat';
 import { reg } from './regatta';
 import { tour } from './tour';
 import { isStorm, wxRestore, wxState } from './weather';
@@ -30,7 +30,9 @@ const SHOP = 0; // lodenica = Zátoka pri Vtáčom ostrove
 const SANTA_BASE = 1;
 const KEY = 'orava.career';
 
-interface SavedPos { x: number; z: number; hdg: number; pier?: number; s?: number; side?: number; carried?: boolean }
+/** go = loď sa plavila (rýchlosť a plachty), cr = plachty Santa Márie */
+interface SavedPos { x: number; z: number; hdg: number; pier?: number; s?: number; side?: number; carried?: boolean; go?: Partial<Boat>; cr?: { set: boolean[]; up: number[]; tgt: number[]; ang: number[] } }
+const GO = ['u', 'v', 'r', 'sailsUp', 'mainOn', 'headOn', 'mainUp', 'headUp', 'sailUp', 'gear', 'lever', 'headsail'] as const;
 const fresh = () => ({
   money: 200,
   rep: 0,
@@ -43,6 +45,8 @@ const fresh = () => ({
   up: {} as Record<string, string[]>, // vylepšenia podľa typu lode
   rescues: 0,
   wx: undefined as ReturnType<typeof wxState> | undefined, // počasie a čas v kariére
+  act: '' as BoatType | '', // loď, na ktorej bol hráč naposledy (Pokračovať)
+  sb: undefined as typeof SB | undefined, // čln Santa Márie: vlečné lano, malá kotva
 });
 export const CAR = fresh();
 export function hasSave(): boolean {
@@ -76,14 +80,29 @@ export function canUse(b: Boat | BoatType): boolean {
 }
 
 // ---------- poloha vlastných lodí medzi spusteniami ----------
+// (Santa María a jej čln sa ukladajú aj počas dlhej cesty domov, kým ešte nie sú hráčove)
 function savePositions(): void {
+  if (!entered) return; // ešte v menu: lode stoja na štartových miestach, uložené polohy neprepisovať
   for (const b of fleet) {
-    if (!(owns(b.type) || (b.type === 'orava' && hasLic('kapitan'))) || b.hidden || b.npc) continue;
+    const keep = owns(b.type) || (b.type === 'orava' && hasLic('kapitan')) || b.type === 'santamaria' || b.type === 'veslica';
+    if (!keep || b.hidden || b.npc || b.sink > 0) continue;
     const m = b.moor;
-    if (b.carried) CAR.pos[b.type] = { x: b.x, z: b.z, hdg: b.hdg, carried: true };
-    else if (m?.tied) CAR.pos[b.type] = { x: b.x, z: b.z, hdg: b.hdg, pier: m.pier, s: m.s / pierFrame(PIERS[m.pier]).L, side: m.side };
-    else CAR.pos[b.type] = { x: b.x, z: b.z, hdg: b.hdg };
+    let p: SavedPos;
+    if (b.carried) p = { x: b.x, z: b.z, hdg: b.hdg, carried: true };
+    else if (m?.tied) p = { x: b.x, z: b.z, hdg: b.hdg, pier: m.pier, s: m.s / pierFrame(PIERS[m.pier]).L, side: m.side };
+    else {
+      p = { x: b.x, z: b.z, hdg: b.hdg };
+      if (!b.anchored && !b.capsized) {
+        const go: Record<string, unknown> = {};
+        for (const k of GO) go[k] = b[k];
+        p.go = go as Partial<Boat>;
+        if (b.cr) p.cr = { set: [...b.cr.set], up: [...b.cr.up], tgt: [...b.cr.tgt], ang: [...b.cr.ang] };
+      }
+    }
+    CAR.pos[b.type] = p;
   }
+  if (!FOOT.on || B.moor?.tied) CAR.act = B.type;
+  CAR.sb = { ...SB };
 }
 let entered = false;
 /** vstup do kariéry (prvýkrát po spustení): vlastné lode tam, kde ostali; Santa María späť na svojom mieste */
@@ -95,14 +114,29 @@ export function careerEnter(): void {
   for (const b of fleet) if (!b.npc && (b.type === 'santamaria' || b.type === 'veslica') && owns(b.type)) { b.secret = false; b.hidden = false; }
   for (const b of fleet) {
     const p = CAR.pos[b.type];
-    if (!p || b.hidden || b.npc) continue;
+    if (!p || b.npc || (b.hidden && b.type !== 'veslica')) continue;
     if (p.carried) { stowBoat(); continue; } // čln na palube Santa Márie
-    if (b.carried) unstow(b);
+    if (b.carried || b.hidden) { unstow(b); b.hidden = false; }
     b.moor = null; b.anchored = false;
     b.x = p.x; b.z = p.z; b.hdg = p.hdg; b.u = b.v = b.r = 0;
-    if (p.pier === undefined || !moorNow(b, p.pier, p.s ?? 0.5, fleet, p.side ?? 1)) dropAnchor(b);
     b.sailsUp = false; b.sailUp = b.mainUp = b.headUp = 0;
+    if (p.pier !== undefined && moorNow(b, p.pier, p.s ?? 0.5, fleet, p.side ?? 1)) continue;
+    if (!p.go) { dropAnchor(b); continue; }
+    // plavila sa: pokračuje rovnakou rýchlosťou a s rovnakými plachtami
+    Object.assign(b, p.go);
+    if (p.cr && b.cr) for (const k of ['set', 'up', 'tgt', 'ang'] as const) (b.cr[k] as unknown[]).splice(0, p.cr[k].length, ...p.cr[k]);
   }
+  const v = fleet.find((b) => b.type === 'veslica' && !b.npc), sb = CAR.sb;
+  if (sb && v) {
+    SB.tow = sb.tow && !v.carried;
+    SB.kedge = sb.kedge === 'boat' && v.carried ? 'ship' : sb.kedge;
+    SB.kx = sb.kx; SB.kz = sb.kz;
+  }
+}
+/** loď, na ktorej hráč skončil (tlačidlo Pokračovať v menu kariéry) */
+export function lastBoat(): BoatType | null {
+  const t = CAR.act;
+  return t && fleet.some((b) => b.type === t && !b.npc) && canUse(t) ? t : null;
 }
 
 // ---------- úlohy ----------
@@ -415,7 +449,8 @@ export function shop(h: number): ShopItem[] {
 
 /** dá sa otvoriť panel úloh? (kariéra, priviazaná loď v prístave) */
 export function jobsHere(): number {
-  if (G.mode !== 'career' || G.state === 'title' || !B.moor?.tied) return -1;
+  // Santa María úlohy neberie (plavba domov je sama osebe úloha)
+  if (G.mode !== 'career' || G.state === 'title' || !B.moor?.tied || B.type === 'santamaria') return -1;
   return harborOf(B.x, B.z);
 }
 export function careerStatus(): string {
@@ -454,7 +489,7 @@ function radioUpdate(dt: number): void {
     if (radio.t <= 0) { radio.wait = 120; say('Rádio: o pomoc sa už postaral niekto iný.', 2.5); }
     return;
   }
-  if (job.cur || !hasLic('vodca') || B.moor || B.anchored || reg.on || tour.on || B.type === 'veslica' || B.capsized) return;
+  if (job.cur || !hasLic('vodca') || B.moor || B.anchored || reg.on || tour.on || B.type === 'veslica' || B.type === 'santamaria' || B.capsized) return;
   radio.wait -= dt * (isStorm() ? 2 : 1);
   if (radio.wait > 0) return;
   radio.wait = 150 + Math.random() * 150;

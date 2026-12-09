@@ -265,6 +265,7 @@ ${legend([
 <li><b>Motorový čln – trim motora:</b> páka TRIM vedľa plynu (alebo E / Q). Pri rozbehu motor sklop (dolu) – čln ľahšie vyjde do kĺzania. V kĺzaní ho vyklop do zeleného pásma, „trim ✓“ = najmenší odpor a najvyššia rýchlosť. Priveľa hore = čln skáče provou (delfínuje), pri malej rýchlosti vrtuľa nasáva vzduch.</li>
 <li><b>Motorový čln – palivo:</b> nádrž 40 l, spotreba podľa plynu (plný plyn ~35 l/h). Po priviazaní v prístave sa natankuje (v kariére 1,8 €/l). Keď palivo dôjde, „⛽ Pomoc“ privolá kanister s 10 l (v kariére 60 €).</li>
 <li><b>MP Orava – radar:</b> namiesto mapy v rohu (prepínač 📡 / 🗺, dosah + / −). Kurz je hore, lúč sa otáča a ukazuje brehy, lode, bóje, móla a most; kruhy = štvrtiny dosahu, S = sever.</li>
+<li><b>Santa María – dobové prístroje</b> (na karake nie sú jachtárske údaje VMG, layline ani trim): kapitola Santa María → „Prístroje“.</li>
 <li><b>Vietor na mape</b> (pravý dolný roh mapy): modrá šípka ukazuje, kam vietor fúka (mapa je severom hore), číslo = rýchlosť vetra pri lodi v uzloch. Stupnica pod ním: ukazovateľ vpravo k <b>nárazu</b> (oranžová) = práve fúka silnejšie ako zvyčajne, vľavo k <b>útlmu</b> (modrá) = slabšie (aj v závetrí za kopcom). Pred nárazom povoľ šoty alebo viac vysedávaj.</li>
 </ul>`,
   },
@@ -339,12 +340,19 @@ ${legend([
   '<b>Vyťahovanie na kotve</b> (najspoľahlivejšie, aj proti silnému vetru a z plytčiny): priveslu k prove, „Naložiť kotvu“, odvez ju (lano má najviac ' + 180 + ' m) do hlbokej vody tam, kam má loď ísť, a „Hodiť kotvu“. Posádka loď navijakom pritiahne ku kotve (~0,8 uzla) a pri nej kotvu vytiahne na palubu. Postup opakuj.',
   '<b>Čln na palubu</b>: priveslu k boku lode (do ~12 m, pomaly) – posádka čln vytiahne a ty si späť pri kormidle. Ťahanie na kotve medzitým pokračuje.',
 ])}
+<h4>Prístroje</h4>
+${legend([
+  '<b>Pohyb lode</b> (vľavo): loď zhora, prova hore. Azúrová šípka ukazuje, <b>kam sa loď naozaj hýbe</b> – pri plavbe ostro je odklonená na závetrie (unášanie), pri cúvaní je červená a mieri dozadu. Dole rýchlosť v uzloch, hore „unáša 12° ▶“, „rovno“, „CÚVA“ alebo „stojí“.',
+  '<b>Vietor</b> (v strede): modrá šípka ukazuje, <b>odkiaľ fúka</b> voči lodi. Červený oblúk je pásmo, do ktorého sa nedá plávať (~67° na každú stranu od vetra) – keď je v ňom prova (hore), loď stojí proti vetru. Dole sila vetra v stupňoch Beauforta a v uzloch, hore „ostro z pravoboku“, „z ľavoboku“, „zozadu …“, „od kormy“ alebo „PROTI VETRU“; nad tým náraz / útlm / závetrie alebo slovný opis vetra.',
+  '<b>Kompas</b> (vpravo): ružica sa otáča, kurz prove je hore (veľké číslo). Azúrová šípka a „ide 214°“ = kurz, ktorým sa loď <b>skutočne pohybuje</b> (s unášaním). Žltý kosoštvorec a „cieľ 230°“ = azimut k cieľu (úloha, Slanický ostrov alebo vlastný cieľ z mapy), pod ním vzdialenosť a odhad času. Modrá značka na okraji = odkiaľ fúka vietor. Nad kompasom hĺbka vody (červená = plytčina).',
+  'Ak sa azúrová šípka kompasu kryje so žltým kosoštvorcom, loď ide rovno k cieľu – aj keď prova mieri inam.',
+])}
 <h4>Zastavenie a kotva</h4>
 ${legend([
   'Stiahni plachty (alebo daj vietor do prednej strany plachiet – opreté plachty brzdia). Kotvu (K) spustíš pod 2 uzly; posádka potom stiahne všetky plachty.',
   'K mólu sa priráža ako s inou loďou: pomaly (pod 1 kn) bokom k mólu, „Priraziť“ (H).',
 ])}
-<p class="gnote">V kariére treba Santa Máriu doplaviť na <b>Slanický ostrov</b> a zakotviť alebo priraziť (do 400 m od prístavu) – potom je tvoja. Vo voľnej plavbe sa po čase potopí (vo vývojárskom režime nie).</p>`,
+<p class="gnote">V kariére treba Santa Máriu doplaviť na <b>Slanický ostrov</b> a zakotviť alebo priraziť (do 400 m od prístavu) – potom je tvoja. Cesta je dlhá: hra polohu lode, plachty aj čln ukladá a po novom spustení „Pokračovať“ v menu kariéry pokračuje tam, kde si skončil. Na Santa Márii neprichádzajú ponuky úloh ani rádiové volania. Vo voľnej plavbe sa po čase potopí (vo vývojárskom režime nie).</p>`,
   },
   {
     id: 'preteky', name: 'Preteky', html: () => `
@@ -374,11 +382,12 @@ ${legend([
   },
   {
     id: 'kariera', name: 'Kariéra', html: () => `
-<p>Kariéra začína s jednoplachetnicou a 200 €. Postup sa ukladá v zariadení. Počasie a čas plynú samy, sila vetra je podľa počasia.</p>
+<p>Kariéra začína s jednoplachetnicou a 200 €. Postup sa ukladá v zariadení – aj poloha lodí, aj keď sa práve plavíš (každých 15 s a pri zavretí aplikácie). Tlačidlo <b>„▶ Pokračovať“</b> v menu kariéry ťa vráti na loď, kde si skončil (s rýchlosťou a plachtami). Počasie a čas plynú samy, sila vetra je podľa počasia.
+Peniaze, reputáciu a prebiehajúcu úlohu nájdeš v menu („Úlohy“, U) – na obrazovke počas plavby nie sú; úloha sa ukáže len pri prijatí.</p>
 ${careerSvg()}
 <h4>Značky na mape</h4>${mapBadgesSvg()}
 ${legend([
-  '<b>Úlohy</b>: priviaž loď v prístave (H) a stlač „Úlohy“ (U). Ponuka sa líši podľa prístavu a lode. Cieľ úlohy ukazujú prístroje, mapa a žltý krúžok.',
+  '<b>Úlohy</b>: priviaž loď v prístave (H) a stlač „Úlohy“ (U). Ponuka sa líši podľa prístavu a lode. Cieľ úlohy ukazujú prístroje, mapa a žltý krúžok; zadanie, cieľ a zostávajúci čas sú v „Úlohy“ (U) pod „Prebieha“. Santa María úlohy neberie.',
   '<b>Jachtárska škola</b> (Zátoka pri Vtáčom ostrove): 3 lekcie – vietor zboku, proti vetru, po vetre a jemné pristátie (pod 0,8 kn, bez nárazu). Odmena: preukaz vodcu → ďalšie úlohy.',
   '<b>Doprava</b>: dopláv do iného prístavu v časovom limite. <b>Hostia</b>: hodnotí sa náklon, nárazy a pristátie (★). <b>Klubové preteky</b>: štartovné 30 €, ceny 250 / 150 / 80 €.',
   '<b>Záchrana</b>: počas plavby príde rádiové volanie (📻 Prijať, R). Prevrátenú loď zastav pri nej a pomôž ju postaviť; čln bez paliva odtiahni do najbližšieho prístavu.',
