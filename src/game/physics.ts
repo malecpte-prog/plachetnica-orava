@@ -309,7 +309,7 @@ export function fleetCollide(dt: number): void {
   };
   const rad = (b: Boat) => Math.max(b.def.beam, loa(b) / 4) + 0.15;
   for (const o of fleet) {
-    if (o === B || o.hidden || o.towed) continue;
+    if (o === B || o.hidden || o.towed || o.carried) continue;
     if (Math.abs(o.x - B.x) + Math.abs(o.z - B.z) > loa(o) + loa(B) + 4) continue;
     const ra = rad(B), ro = rad(o);
     let hit = false, nx = 0, nz = 0;
@@ -455,7 +455,7 @@ function rowing(b: Boat, dt: number): void {
   b.oarPh += dt * (pw > 0.03 ? 2.2 + 1.8 * pw : 0);
   // ťah v záberoch (silnejší, keď je list vo vode), spätný chod slabší
   const stroke = 0.65 + 0.7 * Math.max(0, Math.cos(b.oarPh));
-  const T = b.thr * 260 * stroke * (b.thr < 0 ? 0.7 : 1);
+  const T = b.thr * 260 * b.crewK * stroke * (b.thr < 0 ? 0.7 : 1);
   const R = 55 * b.u * Math.abs(b.u) + 25 * b.u + W.A * b.u * 20 + b.AW.s * b.AW.s * 0.4 * Math.cos(b.AW.a) * -1;
   b.u += ((T - R) / 320) * dt;
   const rT = (b.rud / 0.5) * (0.45 + 0.15 * Math.abs(b.u));

@@ -42,6 +42,7 @@ import { Trees } from './world/trees';
 import { Ground } from './world/ground';
 import { buildFoamMap } from './world/foamMap';
 import { eggSink, eggUpdate } from './game/egg';
+import { shipBoatFree, shipBoatInit, shipBoatLines, shipBoatUpdate, SB } from './game/shipBoat';
 import { WX, weatherUpdate } from './game/weather';
 import { BENCH, benchStats, benchText, type BenchResult, type BenchSeg } from './game/bench';
 import { APP_VERSION } from './platform/update';
@@ -116,10 +117,15 @@ async function main() {
   const rain = buildRain(scene, MOBILE);
   const clear = new THREE.Color();
   // vlečné lano (záchrana v kariére)
-  const towGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9 * 3), 3));
-  const tow = new THREE.Line(towGeo, new THREE.LineBasicMaterial({ color: new THREE.Color(0.9, 0.75, 0.3) }));
-  tow.frustumCulled = false;
-  scene.add(tow);
+  // + laná člna Santa Márie (vlečné, kotevné)
+  const ropeMat = new THREE.LineBasicMaterial({ color: new THREE.Color(0.9, 0.75, 0.3) });
+  const ropes = [0, 1, 2].map(() => {
+    const l = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9 * 3), 3)), ropeMat);
+    l.frustumCulled = false;
+    scene.add(l);
+    return l;
+  });
+  shipBoatInit();
   buildPiers(scene);
   const shore = new Shore(scene, MOBILE);
   const pierFolk = pierPeople(scene);
@@ -208,9 +214,12 @@ async function main() {
       if (b === B && play) {
         if (!FOOT.on) keyControls(dt);
         physics(B, dt);
-      } else if (!b.hidden && !b.npc) idlePhysics(b, dt);
+      } else if (!b.hidden && !b.npc && !b.carried) {
+        // Santa María na lane / kotve z člna a čln pri nej sa hýbu aj bez hráča
+        if (shipBoatFree(b)) physics(b, dt); else idlePhysics(b, dt);
+      }
     }
-    if (play) { fleetCollide(dt); eggUpdate(dt); }
+    if (play) { shipBoatUpdate(dt); fleetCollide(dt); eggUpdate(dt); }
     // hráč pešo (vystúpil na mólo)
     if (play && FOOT.on) { const w = walkInput(); walkUpdate(dt, w.x, w.y, w.run); }
     // súperi v regate
@@ -302,16 +311,18 @@ async function main() {
     envSh.on = LEVELS[qLvl].refl > 0;
     envSh.update(renderer, scene, cam, WL);
     pipe.reflect = G.reflect && LEVELS[qLvl].refl > 0;
-    const tl = towLine();
-    tow.visible = !!tl;
-    if (tl) {
-      const a = towGeo.attributes.position as THREE.BufferAttribute, [p0, p1] = tl, L = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]);
+    const tl = towLine(), lines = tl ? [tl, ...shipBoatLines()] : shipBoatLines();
+    ropes.forEach((r, k) => {
+      const ln = lines[k];
+      r.visible = !!ln;
+      if (!ln) return;
+      const a = r.geometry.attributes.position as THREE.BufferAttribute, [p0, p1] = ln, L = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]);
       for (let i = 0; i < 9; i++) {
         const t = i / 8;
-        a.setXYZ(i, p0[0] + (p1[0] - p0[0]) * t, WL + 0.6 - Math.sin(t * Math.PI) * Math.min(0.8, L * 0.05), p0[2] + (p1[2] - p0[2]) * t);
+        a.setXYZ(i, p0[0] + (p1[0] - p0[0]) * t, WL + p0[1] + (p1[1] - p0[1]) * t - Math.sin(t * Math.PI) * Math.min(0.8, L * 0.05), p0[2] + (p1[2] - p0[2]) * t);
       }
       a.needsUpdate = true;
-    }
+    });
     rain(cam, frameDt, [W.dir[0] * G.TW.spd, W.dir[1] * G.TW.spd]);
     renderer.setClearColor(clear.setRGB(LIGHT.fog.x, LIGHT.fog.y, LIGHT.fog.z, THREE.LinearSRGBColorSpace), 1);
     sky.update(cam, W.time);
@@ -325,7 +336,7 @@ async function main() {
   }
 
   // ladenie: ?debug v adrese sprístupní stav hry v konzole (window.orava)
-  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, FOOT, walk: walkDbg, rig: RIG_DBG, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH, polarSpeed, people: peopleDbg, choose: chooseBoat, dev: { DEV, teleport, devBoard, devPlaces, side: (t: BoatType, w?: number, h?: number) => sideShot(renderer, t, w, h) }, scene };
+  if (import.meta.env.DEV || location.search.includes('debug')) (window as unknown as { orava: unknown }).orava = { get B() { return B; }, fleet, setActive, G, FOOT, walk: walkDbg, rig: RIG_DBG, sb: SB, ocean: ocean.uniforms, renderer, ground, dbg, trees, reg, tour, car: CAR, job, radio, wx: WX, nav, setManual, snd: soundDebug, eggSink, depthAt, maskAt, groundH, polarSpeed, people: peopleDbg, choose: chooseBoat, dev: { DEV, teleport, devBoard, devPlaces, side: (t: BoatType, w?: number, h?: number) => sideShot(renderer, t, w, h) }, scene };
 
   openSetup(first);
   let last = performance.now(), pA = 0, pN = 0, wasP = false;

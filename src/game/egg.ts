@@ -3,6 +3,7 @@ import { say } from '../ui/messages';
 import { beep, horn, thud } from '../ui/audio';
 import { clamp } from '../core/math';
 import { owns } from './career';
+import { stowBoat, unstow } from './shipBoat';
 import { DEV } from './dev';
 
 /*
@@ -60,6 +61,7 @@ function launchBoat(s: Boat): void {
   const sx = Math.cos(s.hdg), sz = Math.sin(s.hdg); // pravobok
   v.x = s.x + sx * 12; v.z = s.z + sz * 12; v.hdg = s.hdg + 0.6;
   v.u = v.v = v.r = 0;
+  unstow(v);
   v.hidden = false;
   v.anchored = false;
   v.lever = 0.5;
@@ -80,5 +82,6 @@ export function eggRestore(): void {
     dropAnchor(s);
   }
   sinkT = -1; sailT = 0; warned = 0;
-  if (v && B !== v && !(G.mode === 'career' && owns('veslica'))) v.hidden = true;
+  // čln je opäť na palube (ak na ňom hráč nie je a v kariére nie je samostatnou loďou hráča mimo karaky)
+  if (v && B !== v && !(G.mode === 'career' && owns('veslica'))) stowBoat();
 }

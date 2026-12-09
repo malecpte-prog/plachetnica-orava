@@ -330,6 +330,15 @@ ${legend([
   'Loď pritom cúva: <b>pri cúvaní pôsobí kormidlo naopak</b> – na otočenie provy doľava otoč koleso doprava.',
   'Keď vietor príde zboku sprava (asi 70° a viac), prehoď cevaderu a trinquete tiež doľava – všetko ťahá, loď sa rozbehne. Na druhú stranu všetko zrkadlovo.',
 ])}
+<h4>Čln: vlečenie a vyťahovanie na kotve</h4>
+<p>V úzkej zátoke, proti vetru alebo na plytčine sa karaka nedá vymanévrovať plachtami. Námorníci vtedy spustili čln – presne takto
+sa ťahala Santa María z prístavu. Na palube leží veslica (čln lode).</p>
+${legend([
+  '<b>Spustiť čln</b> (tlačidlo, klávesa O; loď pomalšia ako ~2 kn): čln je na vode, si v ňom a lano od provy je uviazané. Vesluj (páka VESLÁ) – na napnutom lane veslujú s tebou aj štyria námorníci. Loď ide za člnom asi 1–1,5 uzla v slabom vetre, proti silnému vetru len pomaly. Kotvu lode posádka zdvihne, keď sa lano napne. Člnom hlavne otočíš provu, kam treba.',
+  '<b>Uviazať / Odviazať lano</b>: lano sa uväzuje pri prove (čln musí byť pri nej), odviazať sa dá kedykoľvek.',
+  '<b>Vyťahovanie na kotve</b> (najspoľahlivejšie, aj proti silnému vetru a z plytčiny): priveslu k prove, „Naložiť kotvu“, odvez ju (lano má najviac ' + 180 + ' m) do hlbokej vody tam, kam má loď ísť, a „Hodiť kotvu“. Posádka loď navijakom pritiahne ku kotve (~0,8 uzla) a pri nej kotvu vytiahne na palubu. Postup opakuj.',
+  '<b>Čln na palubu</b>: priveslu k boku lode (do ~12 m, pomaly) – posádka čln vytiahne a ty si späť pri kormidle. Ťahanie na kotve medzitým pokračuje.',
+])}
 <h4>Zastavenie a kotva</h4>
 ${legend([
   'Stiahni plachty (alebo daj vietor do prednej strany plachiet – opreté plachty brzdia). Kotvu (K) spustíš pod 2 uzly; posádka potom stiahne všetky plachty.',
@@ -377,7 +386,7 @@ ${legend([
   '<b>Kapitánsky preukaz</b> (800 €, reputácia 25): výhliadkové plavby s MP Orava z Prístavu č. 1 (150–400 € podľa ★).',
   'Bonusový prístav (★) platí o 50 % viac, v búrke všetky úlohy +50 %. Nárazy stoja peniaze (oprava).',
   'Prestupuje sa len na vlastné lode (na kotve alebo pri móle, tlačidlo „Prestúpiť“, P).',
-  '<b>Tajomstvo</b>: niekde na priehrade kotví stará karaka… Dopláv ju na Slanický ostrov (skutočným časom, bez zrýchlenia) a zakotvi alebo priraz – bude tvoja aj s veslicou.',
+  '<b>Tajomstvo</b>: niekde na priehrade kotví stará karaka… Dopláv ju na Slanický ostrov (skutočným časom, bez zrýchlenia) a zakotvi alebo priraz – bude tvoja aj s jej člnom (veslicou). Zo zátoky, kde kotví, pomôže čln (kapitola Santa María).',
   'Bez úlohy si môžeš nastaviť <b>vlastný cieľ</b>: veľká mapa (N) → ťukni na vodu alebo prístav.',
 ])}`,
   },
@@ -389,6 +398,7 @@ ${legend([
 <tr><td>Šoty</td><td>pravý okraj (ŠOTY)</td><td>W / S (↑ / ↓ predná plachta)</td></tr>
 <tr><td>Plachty hore / dole</td><td>„Plachty ↑/↓“, „Hlavná“, „Kosatka“</td><td>L</td></tr>
 <tr><td>Santa María: plachta hore / dole · natočenie ráhna (šota mezany)</td><td>tlačidlo s ikonkou · vodorovný posúvník vpravo dole</td><td>1–5 výber, L · Q / E</td></tr>
+<tr><td>Santa María: čln (spustiť / na palubu) · lano · kotva z člna</td><td>„Spustiť čln“ · „Uviazať / Odviazať lano“ · „Naložiť / Hodiť kotvu“</td><td>O · – · –</td></tr>
 <tr><td>Kosatka ⇄ spinaker</td><td>tlačidlo</td><td>medzerník</td></tr>
 <tr><td>Trim ručne / automaticky</td><td>„Trim“</td><td>T</td></tr>
 <tr><td>Vzpriamiť jednoplachetnicu</td><td>„Vzpriamiť“</td><td>V</td></tr>

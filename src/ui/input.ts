@@ -16,6 +16,7 @@ import { acceptRadio, radio, canUse, job, jobsHere, setCareerStarters } from '..
 import { closeGuide, guideOpen } from './guide';
 import { crDown, crMove, crNudge, crUp } from './carrackUi';
 import { toggleCarrackSail } from '../game/carrack';
+import { canLaunch, canRecover, kedgeAct, kedgeBtn, launchBoat, recoverBoat, toggleTow, towBtn } from '../game/shipBoat';
 import { backToMenu, chooseBoat, cycleWind, menuEsc, openJobs, raceToSetup, showResults, skipRace } from './menu';
 
 /** koleso: celý rozsah kormidla zodpovedá 1,5 otáčky kolesa (±270°) */
@@ -83,7 +84,7 @@ export const HELP: Record<string, string> = {
   runabout: 'Bolt 650 – motorový čln\nStojíš pri móle. „Odraziť“ (H) odviaže čln.\nĽavý palec: volant (drží polohu). Pravý okraj: páka plynu – hore vpred, celkom dole spätný chod, N = neutrál (W/S).\nAž pri vyššom plyne sa čln dostane do kĺzania.\nVedľa plynu páka TRIM motora (E/Q): pri rozbehu dolu, v kĺzaní do zeleného pásma. Palivo natankuješ po priviazaní v prístave.',
   dinghy: 'Dinghy – okruhová jednoplachetnica 4,2 m\n„Odraziť“ (H) od mola a vytiahni plachtu (L). Vľavo dole kormidelná páka – ťahaj ju prstom (páka doľava = loď doprava).\nPravý okraj: HLAVNÁ šota a VYSEDÁVANIE – čím vyššie, tým viac sa kormidelník vykloní cez bok.\nUdržuj loď rovno: pri náraze vetra povoľ šotu alebo viac vysedávaj. Prevrátenú loď postavíš tlačidlom „Vzpriamiť“ (V).',
   cabin: 'Pocket Cruiser – kajutová plachetnica 6 m\n„Odraziť“ (H) od mola a vytiahni plachty (L). Má prívesný motor: so stiahnutými plachtami sa spustí do vody a pravý okraj je SMER (V / N / S) a VÝKON. Po vytiahnutí plachiet (L, len v neutráli) sa motor vyklopí z vody.\nĽavý palec: kormidelná páka (páka doľava = loď doprava), motor sa natáča s kormidlom. Pravý okraj pod plachtami: ŠOTY – druhú plachtu dolaďuje posádka.',
-  santamaria: 'Santa María – karaka Krištofa Kolumba (1492)\nZdvihni kotvu (K). Vpravo dole je 5 plachiet: tlačidlo s ikonkou plachtu vytiahne / stiahne (L), posúvník natáča ráhno (mezana: šota). Klávesy 1–5 vyberú plachtu, Q/E posúvajú.\nPohľad zhora ukazuje ráhna: zelená ťahá, žltá trepoce, červená je opretá o stožiar. Proti vetru najviac ~65° – postup obratov je v Návode (Plachtenie).',
+  santamaria: 'Santa María – karaka Krištofa Kolumba (1492)\nZdvihni kotvu (K). Vpravo dole je 5 plachiet: tlačidlo s ikonkou plachtu vytiahne / stiahne (L), posúvník natáča ráhno (mezana: šota). Klávesy 1–5 vyberú plachtu, Q/E posúvajú.\nPohľad zhora ukazuje ráhna: zelená ťahá, žltá trepoce, červená je opretá o stožiar. Proti vetru najviac ~65° – postup obratov je v Návode (Santa María).\nV úzkej zátoke alebo na plytčine: „Spustiť čln“ (O) – čln odtiahne loď na lane alebo odvezie kotvu.',
   veslica: 'Venus – veslica\nPravý okraj: páka VESLÁ – hore vpred, stred stoj, dole späť (W/S). Ľavý palec: kormidlo (veslár zaberie viac jedným veslom).',
   orava: 'MP Orava – výletná loď 26 m, jeden motor\nStojí priviazaná v Prístave č. 1. Tlačidlo „Výhliadková plavba“ (v menu aj na lište) spustí okruh na Slanický ostrov a späť.\n„Odraziť“ (H) odviaže loď. Pravý okraj: páka SMERU (prevodovka VPRED / N / SPÄŤ, E/Q) a páka VÝKONU (W/S). Prerádzaj len pri malom výkone. Ľavý palec: kormidlo.\nLoď je ťažká – rozbieha sa a zastavuje pomaly. Pristávanie: pod 1 uzol bokom k mólu a „Priraziť“ (H).\nV rohu namiesto mapy je radar (📡 / 🗺 prepína, + / − dosah).',
   tp52: 'TP52 – pretekárska plachetnica 15,85 m\nZdvihni kotvu (K) a vytiahni plachty (L). Motor nemá.\nKosatka ⇄ genaker (medzerník) – genaker len s vetrom zboku a zozadu. Je rýchla, ale otáča sa pomalšie.\nPonor 3,3 m – pozor na plytčiny pri brehu.',
@@ -248,7 +249,8 @@ export function refreshButtons() {
   const d = B.def, swap = G.state !== 'title' && !!swapTarget();
   const mo = G.state !== 'title' ? moorState() : '';
   const jh = jobsHere();
-  const key = [ws, d.type, B.fuel <= 1, B.anchored, swap, mo, canStartTour(), tour.on, B.sailsUp, B.mainOn, B.headOn, B.headsail, G.state, reg.on, B.capsized, B.righting, jh, !!job.cur, radio.t > 0, reg.done, reg.over].join();
+  const sbL = canLaunch() ? 'l' : canRecover() ? 'r' : '', sbT = towBtn(), sbK = kedgeBtn();
+  const key = [sbL, sbT, sbK, ws, d.type, B.fuel <= 1, B.anchored, swap, mo, canStartTour(), tour.on, B.sailsUp, B.mainOn, B.headOn, B.headsail, G.state, reg.on, B.capsized, B.righting, jh, !!job.cur, radio.t > 0, reg.done, reg.over].join();
   if (key === lastBtn) return;
   lastBtn = key;
   layout(); // ovládače sa menia podľa režimu (plachty / motor)
@@ -286,6 +288,13 @@ export function refreshButtons() {
   show('radio', play && G.mode === 'career' && radio.t > 0 && !job.cur);
   $('jobs').classList.toggle('hot', jh >= 0);
   $('anchor').textContent = B.anchored ? 'Kotva ↑' : 'Kotva ↓';
+  // čln Santa Márie
+  show('sbBoat', play && !!sbL);
+  $('sbBoat').textContent = sbL === 'l' ? 'Spustiť čln' : 'Čln na palubu';
+  show('sbTow', play && !!sbT);
+  $('sbTow').textContent = sbT === 'on' ? 'Uviazať lano' : 'Odviazať lano';
+  show('sbKedge', play && !!sbK);
+  $('sbKedge').textContent = sbK === 'load' ? 'Naložiť kotvu' : 'Hodiť kotvu';
   $('anchor').classList.toggle('hot', B.anchored);
   $('down').textContent = B.sailsUp ? 'Plachty ↓' : 'Plachty ↑';
 }
@@ -564,6 +573,7 @@ export function initInput(ov: HTMLCanvasElement): void {
       return;
     }
     if (e.code === 'KeyK') toggleAnchor();
+    if (e.code === 'KeyO') { if (canLaunch()) launchBoat(); else if (canRecover()) recoverBoat(); refreshButtons(); }
     if (e.code === 'KeyV') rightBoat();
     if (e.code === 'KeyP') swapBoat();
     if (e.code === 'KeyH') toggleMoor();
@@ -597,6 +607,10 @@ export function initInput(ov: HTMLCanvasElement): void {
   btn('mainSail', () => { startTap(); toggleOne('main'); });
   btn('headSail', () => { startTap(); toggleOne('head'); });
   btn('anchor', () => { startTap(); toggleAnchor(); });
+  const sbBoat = () => { if (canLaunch()) launchBoat(); else recoverBoat(); refreshButtons(); };
+  btn('sbBoat', () => { startTap(); sbBoat(); });
+  btn('sbTow', () => { startTap(); toggleTow(); refreshButtons(); });
+  btn('sbKedge', () => { startTap(); kedgeAct(); refreshButtons(); });
   btn('right', () => { startTap(); rightBoat(); });
   btn('swap', () => { startTap(); swapBoat(); });
   btn('moor', () => { startTap(); toggleMoor(); });
