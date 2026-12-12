@@ -12,7 +12,7 @@ import { boatMaterial, sailMaterial } from './boatMaterials';
 import { YACHT_SPEC, buildBoomGeometry, buildHempRope, buildHullGeometry, buildRopeGeometry, buildRudderGeometry, buildRigGeometry, hullMap, rigMap, type YachtSpec } from './boatModel';
 import { DZ_STERN, D_MAST_Z, buildDinghyBoom, buildDinghyHull, buildDinghyRudder, buildSailor, buildDinghyExt, D_TILLER_END, D_EXT_FREE } from './dinghyModel';
 import { RZ_STERN, buildOutboard, buildRunaboutHull } from './runaboutModel';
-import { buildShipHull, sheerS } from './shipModel';
+import { SZ_BOW, SZ_STERN, buildShipHull, sheerS } from './shipModel';
 import { CZ_BOW, CZ_STERN, MAST, OARLOCK, YARDS, buildCarrackHull, buildLateen, buildOar, buildRowboatHull, buildThwart, buildSquareSail } from './eggModels';
 import { WL } from './data';
 import { dinghySailor, helmAvatar, rowerCrew, runaboutDriver, shipCrew, yachtCrew } from './crew';
@@ -650,7 +650,7 @@ export function buildShip(scene: THREE.Object3D, b0: Boat): BoatView {
   const hull = manualMesh(shipGeo, boatMat());
   hull.layers.enable(SHADOW_LAYER);
   scene.add(hull);
-  const anchor = anchorRope(scene, [0, sheerS(0.04) + 0.3, -12.4], [0, sheerS(1) + 0.3, 12.5]);
+  const anchor = anchorRope(scene, [0, sheerS(0.02) + 0.3, SZ_BOW + 0.6], [0, sheerS(1) + 0.3, SZ_STERN - 0.5]);
   const crew = shipCrew(scene, b0);
   let bp: V3 = [0, 0, 0], BR: M3 = rot3(0, 0, 0);
   return {

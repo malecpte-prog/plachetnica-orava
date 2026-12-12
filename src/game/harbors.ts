@@ -87,7 +87,9 @@ function berthAt(b: Boat, pi: number, side: number, s: number, hdg: number): Moo
   const fw = [Math.sin(hdg), -Math.cos(hdg)], fs = fw[0] * t[0] + fw[1] * t[1] >= 0 ? 1 : -1;
   const lb = (b.def.bow + b.def.stern) / 2, e = p.w / 2;
   const at = (ss: number) => [p.a[0] + t[0] * ss + n[0] * side * e, p.a[1] + t[1] * ss + n[1] * side * e];
-  const bp = at(s + fs * (lb * 0.9 + 1.2)), sp = at(s - fs * (lb * 0.9 + 1.2));
+  // úchyty na móle (pri lodi dlhšej než mólo na jeho koncoch)
+  const cl = (v: number) => clamp(v, 0.3, Math.max(0.3, pierFrame(p).L - 0.3));
+  const bp = at(cl(s + fs * (lb * 0.9 + 1.2))), sp = at(cl(s - fs * (lb * 0.9 + 1.2)));
   return { x, z, hdg, pier: pi, side, s, bowP: [bp[0], p.h, bp[1]], sternP: [sp[0], p.h, sp[1]], tied: false, v0: 0 };
 }
 
@@ -110,12 +112,31 @@ function berthOK(b: Boat, m: Moor, others: Boat[]): boolean {
   return true;
 }
 
+/** stredy lode pozdĺž mola pi: na krátkom móle tak, aby boli bočné dvere pri mieste, kde na mólo dosadá lávka
+ *  z brehu, inak pri strede mola; na dlhom móle je loď v strede (fs = smer provy pozdĺž mola ±1) */
+function doorS(b: Boat, pi: number, fs: number): number[] {
+  const p = PIERS[pi], { t, n, L } = pierFrame(p), at: number[] = [];
+  // na móle aspoň také dlhom ako loď stačí stred (loď celá pri móle)
+  if (L >= b.def.bow + b.def.stern) return [L / 2];
+  for (const r of PIERS) {
+    if (!r.rail || r.harbor !== p.harbor) continue;
+    for (const e of [r.a, r.b]) {
+      const rx = e[0] - p.a[0], rz = e[1] - p.a[1], ss = rx * t[0] + rz * t[1], q = rx * n[0] + rz * n[1];
+      if (ss > -0.5 && ss < L + 0.5 && Math.abs(q) < p.w / 2 + 2) at.push(clamp(ss, 0.6, L - 0.6));
+    }
+  }
+  at.push(L / 2);
+  return at.map((ss) => ss - fs * (b.def.door ?? 0));
+}
+
 /** kde na móle (vzdialenosť stredu lode s pozdĺž mola) sa loď môže postaviť: najprv k okrajom voľných úsekov slotov
  *  (k susednej lodi alebo ku koncu mola), potom ostatné sloty; všetko podľa vzdialenosti od s0 */
 function slotCands(b: Boat, pi: number, side: number, fs: number, s0: number, others: Boat[]): number[] {
   const p = PIERS[pi], { t, L } = pierFrame(p), d = b.def, len = d.bow + d.stern;
+  // loď s bočnými dverami (MP Orava): dvere pri strede mola, loď môže presahovať jeho konce
+  const dc = d.door !== undefined ? doorS(b, pi, fs) : [];
   const n = Math.ceil((len + 0.8) / SLOT), NS = Math.floor(L / SLOT), o0 = (L - NS * SLOT) / 2;
-  if (n >= NS) return [L / 2 + (fs > 0 ? d.stern - len / 2 : len / 2 - d.stern)];
+  if (n >= NS) return [...dc, L / 2 + (fs > 0 ? d.stern - len / 2 : len / 2 - d.stern)];
   const occ: boolean[] = new Array(NS).fill(false);
   for (const o of others) {
     const m = o.moor;
@@ -139,7 +160,7 @@ function slotCands(b: Boat, pi: number, side: number, fs: number, s0: number, ot
     k = e;
   }
   const by = (a: number, c: number) => Math.abs(a - s0) - Math.abs(c - s0);
-  return [...edge.sort(by), ...rest.sort(by)];
+  return [...dc, ...edge.sort(by), ...rest.sort(by)];
 }
 
 /** nájde miesto pri najbližšom móle pre loď b (do ~vzd. m od bočnej hrany); null = žiadne */
@@ -172,8 +193,8 @@ export function moorNow(b: Boat, pi: number, sFrac: number, others: Boat[], pref
   if (!p || p.rail || (p.reserved && !isTransport(b))) return false;
   const { t, L } = pierFrame(p), h1 = hdgOf(t[0], t[1]);
   for (const side of [prefSide, -prefSide])
-    for (const ds of [0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3]) {
-      const m = berthAt(b, pi, side, clamp(sFrac + ds, 0, 1) * L, flip ? wrapA(h1 + Math.PI) : h1);
+    for (const s of [...(b.def.door !== undefined ? doorS(b, pi, flip ? -1 : 1) : []), ...[0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3].map((ds) => clamp(sFrac + ds, 0, 1) * L)]) {
+      const m = berthAt(b, pi, side, s, flip ? wrapA(h1 + Math.PI) : h1);
       if (!berthOK(b, m, others)) continue;
       m.tied = true;
       b.moor = m;

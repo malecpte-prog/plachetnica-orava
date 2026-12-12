@@ -609,7 +609,7 @@ const onTied = (b: Boat) => { for (const f of tiedFns) f(b); };
 export function setOnTied(fn: (b: Boat) => void): void { tiedFns.push(fn); }
 
 /**
- * Výletná loď MP Orava: ťažký výtlačný trup (~45 t), dva diesely, plyn pákou ako pri člne.
+ * Výletná loď MP Orava: ťažký výtlačný trup (85 t), diesel 90 kW, typová rýchlosť 15 km/h (~8 kn), plyn pákou ako pri člne.
  * Kormidlo účinkuje aj pri malej rýchlosti (prúd od lodných skrutiek), vietor ju tlačí do boku – pristávanie chce cit.
  */
 function ship(b: Boat, dt: number): void {
@@ -617,9 +617,9 @@ function ship(b: Boat, dt: number): void {
   // jeden motor: páka výkonu (otáčky) a páka prevodovky (vpred / neutrál / späť); ťah podľa otáčok nad voľnobehom
   const thrT = b.gear * clamp((b.rpm - RPM.orava[0]) / RPM.orava[1], 0, 1);
   b.thr += clamp(thrT - b.thr, -dt * 0.6, dt * 0.6);
-  const M = 52000, u = b.u;
-  const T = b.thr * 9500 * (b.thr < 0 ? 0.7 : 1);
-  const R = 420 * u * Math.abs(u) + 400 * u + W.A * u * 300;
+  const M = 95000, u = b.u; // 85 t + pridaná hmota vody
+  const T = b.thr * 12000 * (b.thr < 0 ? 0.7 : 1);
+  const R = 560 * u * Math.abs(u) + 500 * u + W.A * u * 300;
   b.u += ((T - R) / M) * dt;
   b.rud += clamp(b.rudTarget * 0.6 - b.rud, -0.5 * dt, 0.5 * dt);
   const st = b.rud / 0.6;
@@ -627,8 +627,8 @@ function ship(b: Boat, dt: number): void {
   b.r += (rT - b.r) * Math.min(1, dt * 0.45);
   b.hdg = wrapA(b.hdg + b.r * dt);
   // bočný posun: vietor do boku nadstavby (~70 m²) a šmyk v zákrute
-  const Fw = 0.5 * 1.2 * AWS * AWS * 70 * awd[1];
-  const vT = Fw / 9000 - b.r * u * 0.12;
+  const Fw = 0.5 * 1.2 * AWS * AWS * 75 * awd[1];
+  const vT = Fw / 15000 - b.r * u * 0.12;
   b.v += (vT - b.v) * Math.min(1, dt * 0.35);
   const heq = clamp(b.r * u * 0.02 + Fw / 900000, -0.06, 0.06);
   b.hr += ((heq - b.heel) * 3 - b.hr * 2.5) * dt;

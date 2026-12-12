@@ -17,6 +17,8 @@ export interface BoatDef {
   eye: number[]; // kamera „z paluby“ (lokálne súradnice)
   rode: number; // dĺžka kotevného lana (polomer otáčania na kotve)
   draft: number; // ponor [m] – plytšie loď uviazne
+  /** bočné dvere: o koľko m sú pred stredom lode – loď dlhšia než mólo priráža tak, aby dvere boli pri strede mola */
+  door?: number;
 }
 
 export const DEFS: Record<BoatType, BoatDef> = {
@@ -41,8 +43,8 @@ export const DEFS: Record<BoatType, BoatDef> = {
     bow: 7.9, stern: 7.9, beam: 2.1, sails: true, motor: null, dialMax: 24, camDist: 38, eye: [0.7, 2.6, 6.6], rode: 22, draft: 3.3,
   },
   orava: {
-    type: 'orava', name: 'MP Orava', info: 'výletná loď 26 m, 160 cestujúcich, Prístav č. 1', ready: true,
-    bow: 13, stern: 13, beam: 2.6, sails: false, motor: 'main', dialMax: 12, camDist: 50, eye: [0.35, 4.95, -4.7], rode: 30, draft: 1.0,
+    type: 'orava', name: 'MP Orava', info: 'výletná loď 32 m, 164 cestujúcich, Prístav č. 1', ready: true,
+    bow: 16.05, stern: 16.05, beam: 2.7, sails: false, motor: 'main', dialMax: 12, camDist: 58, eye: [0.35, 4.27, -6.15], rode: 32, draft: 0.9, door: 1.95,
   },
   // skryté lode (nie sú v menu ani na mape)
   santamaria: {

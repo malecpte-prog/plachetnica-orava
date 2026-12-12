@@ -4,7 +4,7 @@ import { B, FOOT, fleet, type Boat } from '../game/state';
 import { tour } from '../game/tour';
 import { HARBORS, PIERS } from '../game/harbors';
 import { Z_BOW, Z_STERN, halfB, sheer } from './boatModel';
-import { halfB as shipHalfB, sheerS, uOf as shipU } from './shipModel';
+import { SHIP, halfB as shipHalfB, sheerS, uOf as shipU } from './shipModel';
 import { WL } from './data';
 import { PLAYER, Person, VIEW, faceR, nearCam, peopleReady, type Avatar } from './people';
 
@@ -164,7 +164,7 @@ export function rowerCrew(scene: THREE.Object3D, avatar: Avatar, hipB: number[],
 /** MP Orava: kapitán stojí za kormidlom v kormidlovni, na výhliadkovej plavbe cestujúci na hornej palube */
 export function shipCrew(scene: THREE.Object3D, b0: Boat): ((b: Boat, bp: V3, BR: M3) => void) | null {
   if (!peopleReady()) return null;
-  const YU = 3.3;
+  const YU = SHIP.YU, [WZ0] = SHIP.wh, [BZ0, BZ1, BDZ] = SHIP.bench, NR = Math.floor((BZ1 - BZ0) / BDZ) + 1;
   const cap = new Person(helmAvatar(b0, 'Pilot_Male_03'), true).pose('idle', 2);
   const capH = cap.hipHeight();
   scene.add(cap.root);
@@ -173,14 +173,14 @@ export function shipCrew(scene: THREE.Object3D, b0: Boat): ((b: Boat, bp: V3, BR
   const n = MOBILE ? 6 : 12;
   const seats: { p: Person; hip: number[]; posed: boolean }[] = [];
   for (let i = 0; i < n; i++) {
-    const row = (i * 5) % 13, s = i % 2 ? 1 : -1, z = -2.6 + row * 0.95, wb = shipHalfB(shipU(z)) - 0.07 - 0.75;
+    const row = (i * 5) % NR, s = i % 2 ? 1 : -1, z = BZ0 + row * BDZ, wb = shipHalfB(shipU(z)) - 0.06 - 0.7;
     const x = s * (0.75 + ((i * 7) % 5) / 5 * Math.max(0.2, wb - 0.6));
     const p = new Person(AV[i % AV.length]).pose('sit', 0.3 + (i % 5) * 0.5);
     scene.add(p.root);
     seats.push({ p, hip: [x, YU + 0.57, z + 0.06], posed: false });
   }
   const standers = [0, 1, 2].map((i) => {
-    const z = -7.1 + i * 0.25, s = i === 1 ? -1 : 1, x = s * (shipHalfB(shipU(z)) - 0.45);
+    const z = SHIP.standZ + i * 0.25, s = i === 1 ? -1 : 1, x = s * (shipHalfB(shipU(z)) - 0.45);
     const p = new Person(AV[(i * 3 + 2) % AV.length]).play(i === 1 ? 'look' : 'photo', i * 1.7, 0.9 + i * 0.1);
     scene.add(p.root);
     return { p, x, z, s, h: 0 };
@@ -193,13 +193,13 @@ export function shipCrew(scene: THREE.Object3D, b0: Boat): ((b: Boat, bp: V3, BR
     for (const s of seats) s.p.root.visible = pass;
     for (const s of standers) s.p.root.visible = pass;
     if (!vis) return;
-    // kapitán: kormidlo (koleso) v kormidlovni, z0 = −6,4
+    // kapitán: kormidlo (koleso) v kormidlovni
     const W = (q: number[]) => V(add(bp, mv3(BR, q)));
     cap.reset();
-    cap.place(add(bp, mv3(BR, [0.35, YU + 0.07 + capH, -5.0])), mulR(BR, faceR([0, 0, -1])));
+    cap.place(add(bp, mv3(BR, [0.35, YU + 0.07 + capH, WZ0 + 1.4])), mulR(BR, faceR([0, 0, -1])));
     const up = V(mv3(BR, [0, 1, 0])), xW = V(mv3(BR, [1, 0, 0]));
-    cap.reach('L arm', W([0.35 + 0.22, YU + 1.1, -5.4]), cap.world('L UpperArm').addScaledVector(up, -0.5).addScaledVector(xW, -0.4));
-    cap.reach('R arm', W([0.35 - 0.22, YU + 1.1, -5.4]), cap.world('R UpperArm').addScaledVector(up, -0.5).addScaledVector(xW, 0.4));
+    cap.reach('L arm', W([0.35 + 0.22, YU + 1.1, WZ0 + 1.0]), cap.world('L UpperArm').addScaledVector(up, -0.5).addScaledVector(xW, -0.4));
+    cap.reach('R arm', W([0.35 - 0.22, YU + 1.1, WZ0 + 1.0]), cap.world('R UpperArm').addScaledVector(up, -0.5).addScaledVector(xW, 0.4));
     if (!pass) return;
     for (const s of seats) {
       if (!nearCam(add(bp, mv3(BR, s.hip)), VIEW.far * 0.6)) { s.p.root.visible = false; continue; }
