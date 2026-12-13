@@ -1,4 +1,4 @@
-// postava MakeHuman (.glb z Blendera/MPFB) → hra: bez normálových máp, textúry WebP max 1024 px
+// postava hráča (.glb z qc_build.py) → hra: bez normálových máp, vlasy s orezaním alfy, textúry WebP max 1024 px
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune, dedup, textureCompress } from '@gltf-transform/functions';
@@ -7,7 +7,7 @@ import fs from 'fs';
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const [inp, out] = process.argv.slice(2);
 const doc = await io.read(inp);
-for (const m of doc.getRoot().listMaterials()) { m.setNormalTexture(null); m.setMetallicRoughnessTexture(null); m.setOcclusionTexture(null); }
+for (const m of doc.getRoot().listMaterials()) { m.setNormalTexture(null); m.setMetallicRoughnessTexture(null); m.setOcclusionTexture(null); if (/Hair/i.test(m.getName())) m.setAlphaMode('MASK').setAlphaCutoff(0.5); }
 await doc.transform(prune(), dedup(), textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], quality: 85 }));
 // logo MakeHuman na tričku (predné malé, zadné veľké) prekryje kúsok látky spod neho; súradnice pre textúru 1024 px
 for (const t of doc.getRoot().listTextures()) {

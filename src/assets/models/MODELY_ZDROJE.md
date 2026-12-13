@@ -68,20 +68,20 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## MakeHuman (postava hráča)
+## Postava hráča: Quaternius Universal Base Characters + oblečenie MakeHuman
 
-Program MakeHuman / doplnok MPFB 2 pre Blender (https://static.makehumancommunity.org), postava aj knižnica (telo, koža, oči, vlasy, oblečenie) **CC0 1.0**.
-- `people/Player_Male.glb` ← muž (koža `middleage_caucasian_male`, vlasy `short02`, oblečenie `male_casualsuit06` – rifle skrátené
-  pod kolenom na kraťasy, topánky `shoes06`), kostra `game_engine` (mená kostí UE Mannequin). Vyrába `tools/models/mh_gen.py`
-  (Blender `bpy` + MPFB), zbalí `tools/models/mh_pack.mjs` (textúry WebP 1024 px, bez normálových máp).
-- `people/anim_ue.glb` ← vybrané klipy z UAL1/UAL2 (Quaternius, verzia Standard) prenesené na kostru MakeHuman
-  `tools/models/mh_anims.mjs` (zarovnanie kľudových smerov kostí T-póza → A-póza, len otáčanie, 30 fps; mená klipov = mená v hre:
-  idle ← Idle_Loop, walk ← Walk_Loop, run ← Jog_Fwd_Loop, sprint ← Sprint_Loop, swimIdle/swim ← Swim_Idle_Loop/Swim_Fwd_Loop,
-  jumpStart/jumpAir/jumpLand ← Jump_*, sit ← Sitting_Idle_Loop, drive ← Driving_Loop, crouch ← Crouch_Idle_Loop, climb ← ClimbUp_1m (UAL2),
-  rail ← Idle_Rail_Loop, wave ← Idle_Rail_Call, look ← Idle_Talking_Loop).
+Telo: Quaternius (https://quaternius.com), licencia **CC0 1.0** – `Superhero_Male_FullBody` (pleť Light) + vlasy `Hair_SimpleParted`
+(Rigged to Head Bone), kostra UE Mannequin. Oblečenie: MakeHuman / MPFB 2 (https://static.makehumancommunity.org), **CC0 1.0** –
+`male_casualsuit06` (tričko, rifle skrátené pod kolenom na kraťasy, logo z trička odstránené) a `shoes06`.
+- `people/Player_Male.glb`: oblečenie vyrobí `tools/models/mh_gen.py` (Blender `bpy` + MPFB), navlečie na telo UBC `tools/models/qc_build.py`
+  (póza končatín do T-pózy UBC, prispôsobenie povrchu tela, váhy kostí z tela, telo pod oblečením vymazané), zbalí `tools/models/mh_pack.mjs`.
+- `people/anim_ue.glb` ← vybrané klipy z UAL1/UAL2 (verzia Standard, `Unreal-Godot/*.glb`) **bez prenosu** – tá istá kostra ako telo;
+  `tools/models/ubc_pack.mjs anims` (len otáčanie kostí; mená klipov = mená v hre: idle ← Idle_Loop, walk ← Walk_Loop, run ← Jog_Fwd_Loop,
+  sprint ← Sprint_Loop, swimIdle/swim ← Swim_Idle_Loop/Swim_Fwd_Loop, jumpStart/jumpAir/jumpLand ← Jump_*, sit ← Sitting_Idle_Loop,
+  drive ← Driving_Loop, crouch ← Crouch_Idle_Loop, climb ← ClimbUp_1m (UAL2), rail ← Idle_Rail_Loop, wave ← Idle_Rail_Call, look ← Idle_Talking_Loop).
 
 ## Quaternius – Universal Animation Library (UAL) a UAL 2
 
 Autor: Quaternius (https://quaternius.com), licencia **CC0 1.0** (verejné vlastníctvo, uvedenie autora nie je povinné, ale uvádzame ho).
-Klipy sa používajú na postave hráča (MakeHuman) – pozri vyššie `anim_ue.glb`.
+Klipy sa používajú priamo na postave hráča (tá istá kostra) – pozri vyššie `anim_ue.glb`.
 Skôr prenesené klipy na kostru Rocketbox (`tools/models/retarget.py`) sa už nepoužívajú a boli odstránené.
