@@ -22,8 +22,11 @@ import { shot } from '../ui/audio';
  * Animácie plávania, skoku a skrčenia sú z Quaternius UAL (CC0), prenesené na kostru Rocketbox.
  */
 // rýchlosti [m/s]; animácia Rocketbox ide pri rýchlosti prehrávania 1 chôdzou 1,05 m/s a behom 3,0 m/s (zmerané na chodidle)
-// WALK_A / RUN_A = rýchlosť, pri ktorej animácia chôdze / behu (Quaternius UAL) ide rýchlosťou 1 (nohy sa nešmýkajú)
-const WALK = 1.3, RUN = 4.4, R = 0.28, WALK_A = 0.97, RUN_A = 5.36;
+// chôdza a beh: fáza krokov podľa prejdenej dráhy (CYC_W / CYC_R), nie podľa času – nohy sa nekĺžu
+const WALK = 1.3, RUN = 4.4, R = 0.28;
+/** dĺžka cyklu (2 kroky) v metroch podľa rýchlosti chodidla na zemi v UAL: Walk_Loop 1,3 m / 1,333 s, Jog_Fwd_Loop 5,48 m / 0,933 s (chodidlo na zemi 5,87 m/s – koreň v RM klipe ide len 5,36);
+ *  ľavá noha vpredu je v oboch klipoch na začiatku (fáza 0) – chôdza a beh idú v spoločnej fáze, nohy sa nekĺžu ani neprekrížia */
+const CYC_W = 1.3, CYC_R = 5.48;
 const SWIM = 0.85, SWIM_FAST = 1.25, WADE = 0.8;
 /** hĺbka, od ktorej sa pláva / do ktorej sa brodí */
 const SWIM_D = 1.25, WADE_D = 1.05;
@@ -317,6 +320,13 @@ export function walkUpdate(dt: number, mx: number, my: number, run: boolean): vo
     // po teréne presne (inak na svahu nohy v zemi / nad zemou), schody (mólo) plynulo
     if (s !== null) FOOT.y = Math.abs(s - FOOT.y) < 0.25 ? s : FOOT.y + (s - FOOT.y) * Math.min(1, dt * 14);
   }
+  // fáza krokov podľa prejdenej dráhy (dĺžka cyklu sa mení s podielom behu)
+  if (mode === 'walk') {
+    const cyc = CYC_W + (CYC_R - CYC_W) * runK(FOOT.spd);
+    let rate = FOOT.spd / cyc;
+    if (FOOT.spd < 0.3 && Math.abs(turnV) > 0.1) rate = Math.max(rate, 0.7); // prešľapovanie na mieste
+    phase = (phase + rate * dt) % 1;
+  }
   // kamera sa pomaly stáča za chrbát postavy (jej skutočný smer = camH + camYaw), len keď ide hráč dopredu –
   // pri chôdzi bokom/dozadu ostáva stáť (inak by sa smer „rovno“ stále otáčal a postava chodila do kruhu)
   if (FOOT.spd > 0.3 && fwdIn > 0.5)
@@ -405,7 +415,8 @@ function climbUpdate() {
 // ---------- póza postavy ----------
 
 const _f = [0, 0, 0], _a = new THREE.Vector3(), _p = new THREE.Vector3();
-let prevRun = 0;
+/** spoločná fáza chôdze a behu 0..1 */
+let phase = 0;
 /** uhlová rýchlosť otáčania postavy [rad/s] (na mieste prešľapuje, v behu sa nakloní) a pokles panvy na svahu */
 let turnV = 0, prevHdg = 0, pelvDrop = 0;
 const _fw = new THREE.Vector3(), _ft = new THREE.Vector3(), _kn = new THREE.Vector3();
@@ -414,21 +425,29 @@ function feetOnGround(hip: number, R3: number[]) {
   const m = me!;
   const fx = R3[2], fz = R3[8];
   const dh: number[] = [];
-  for (const sd of ['L', 'R']) { m.world(sd + ' Foot', _ft); dh.push((surfaceAt(_ft.x, _ft.z) ?? FOOT.y) - FOOT.y); }
-  const want = clamp(Math.min(dh[0], dh[1], 0), -0.35, 0);
-  pelvDrop += (want - pelvDrop) * 0.25;
-  if (Math.abs(pelvDrop) < 0.005 && Math.abs(dh[0]) < 0.01 && Math.abs(dh[1]) < 0.01) return;
+  for (const sd of ['L', 'R']) { m.world(sd + ' Foot', _ft); dh.push(clamp((surfaceAt(_ft.x, _ft.z) ?? FOOT.y) - FOOT.y, -0.25, 0.25)); }
+  // panva klesne len o toľko, aby nižšia noha dosiahla zem (max. 15 cm)
+  const want = clamp(Math.min(dh[0], dh[1], 0), -0.15, 0);
+  pelvDrop += (want - pelvDrop) * 0.2;
+  if (Math.abs(pelvDrop) < 0.005 && Math.abs(dh[0]) < 0.02 && Math.abs(dh[1]) < 0.02) return;
   m.place([FOOT.x, FOOT.y + hip + pelvDrop, FOOT.z], R3);
   ['L', 'R'].forEach((sd, i) => {
-    const lift = dh[i] - pelvDrop;
-    if (Math.abs(lift) < 0.01) return;
     m.world(sd + ' Foot', _ft);
+    // len noha na zemi (v animácii nízko); noha vo vzduchu ostáva, ako ju animácia nesie
+    const h = _ft.y - (FOOT.y + pelvDrop);
+    const st = clamp((0.2 - h) / 0.1, 0, 1);
+    const lift = (dh[i] - pelvDrop) * st;
+    if (Math.abs(lift) < 0.01) return;
     _ft.y += lift;
-    _kn.set(_ft.x + fx * 0.8, _ft.y + 0.6, _ft.z + fz * 0.8);
+    // koleno ostáva tam, kam ho ohýba animácia (mierne vpred)
+    m.world(sd + ' Calf', _kn);
+    _kn.x += fx * 0.4; _kn.z += fz * 0.4;
     m.reach((sd + ' leg') as 'L leg' | 'R leg', _ft, _kn);
   });
 }
 const W9 = () => [0, 0, 0, 0, 0, 0, 0, 0, 0];
+/** podiel behu podľa rýchlosti (0 = chôdza, 1 = beh) */
+function runK(v: number) { const k = clamp((v - WALK) / (RUN - WALK), 0, 1); return k * k * (3 - 2 * k); }
 /** postava: poloha, smer a prelínanie animácií (volá main.ts pred kreslením) */
 export function walkPose(): void {
   if (!me || !FOOT.on) return;
@@ -436,20 +455,15 @@ export function walkPose(): void {
   const R3 = faceR(_f), w = W9(), ts = [1, 1, 1, 1, 1, 1, 1, 1, 1];
   if (mode === 'walk') {
     const v = FOOT.spd;
-    const wWalk = v < WALK ? clamp(v / WALK, 0, 1) : clamp(1 - (v - WALK) / (RUN - WALK), 0, 1);
-    const wRun = v > WALK ? clamp((v - WALK) / (RUN - WALK), 0, 1) : 0;
-    const wIdle = clamp(1 - v / (WALK * 0.6), 0, 1);
-    // prechod chôdza ⇄ beh: druhá animácia začne v tej istej fáze kroku
-    if (wRun > 0 && prevRun === 0) me.syncLoco(I_WALK, I_RUN);
-    if (wRun < 1 && prevRun === 1) me.syncLoco(I_RUN, I_WALK);
-    prevRun = wRun;
-    w[I_IDLE] = wIdle; w[I_WALK] = wWalk * (1 - wIdle * 0.5); w[I_RUN] = wRun;
-    // chôdza v pomere k rýchlosti (nohy sa nekĺžu), beh podobne
-    ts[I_WALK] = clamp(v / WALK_A, 0.5, 1.35); ts[I_RUN] = clamp(v / RUN_A, 0.7, 1.25);
+    const wRun = runK(v), wWalk = 1 - wRun;
+    const wIdle = clamp(1 - v / (WALK * 0.5), 0, 1);
+    w[I_IDLE] = wIdle; w[I_WALK] = wWalk * (1 - wIdle); w[I_RUN] = wRun;
     // otáčanie na mieste: prešľapovanie (chôdza so slabou váhou)
     const tw = clamp(Math.abs(turnV) / 4, 0, 0.7) * wIdle;
-    if (tw > 0.02) { w[I_WALK] = Math.max(w[I_WALK], tw); ts[I_WALK] = 0.9; w[I_IDLE] *= 1 - tw * 0.6; }
+    if (tw > 0.02) { w[I_WALK] = Math.max(w[I_WALK], tw); w[I_IDLE] *= 1 - tw * 0.6; }
     me.setLoco(w, ts);
+    // chôdza aj beh v tej istej fáze, rýchlosť krokov = rýchlosť postavy
+    me.locoAt(I_WALK, phase); me.locoAt(I_RUN, phase);
     const hip = me.hipHeight();
     me.place([FOOT.x, FOOT.y + hip + pelvDrop, FOOT.z], R3);
     feetOnGround(hip, R3);
@@ -524,7 +538,7 @@ export const walkDbg = {
     mode = swim ? 'swim' : 'walk'; sink = 0;
     G.camYaw = 0;
   },
-  surfaceAt, boardTarget, climbTarget, pierJumpDir, jumpFromPier, climbOut, jumpFromBoat, step: walkUpdate,
+  surfaceAt, boardTarget, climbTarget, pierJumpDir, jumpFromPier, climbOut, jumpFromBoat, step: walkUpdate, pose: walkPose,
   get mode() { return mode; },
   get me() { return me; },
 };
