@@ -6,7 +6,8 @@ import { SHADOW_LAYER, shadowU } from '../render/shadow';
 import { LIGHT_GLSL } from './boatMaterials';
 
 /*
- * Ľudia: postavy z knižnice Microsoft Rocketbox (licencia MIT, zdroj v MODELY_ZDROJE.md),
+ * Hráč: postava z MakeHuman/MPFB (CC0, rig game_engine = mená kostí ako UE Mannequin; tools/models/mh_*.{py,mjs}),
+ * animácie Quaternius UAL1/UAL2 (CC0) prenesené na jeho kostru v jednom súbore anim_ue.glb (mená klipov = Clip). Ostatní ľudia: postavy z knižnice Microsoft Rocketbox (licencia MIT, zdroj v MODELY_ZDROJE.md),
  * prevedené na .glb (tools/models/rocketbox.py). Kostra je spoločná pre všetky postavy, takže
  * pózy a animácie (anims.glb) sedia na každú. Pózu v lodi dolaďuje kód: náklon trupu a ruky/nohy
  * cez jednoduchú IK (dve kosti), aby ruka naozaj držala páku kormidla alebo šotu.
@@ -16,18 +17,25 @@ const URLS = import.meta.glob('../assets/models/people/*.glb', { eager: true, im
 const url = (n: string) => Object.entries(URLS).find(([k]) => k.endsWith('/' + n + '.glb'))?.[1];
 
 export type Avatar =
-  | 'Sports_Male_04' | 'Male_Adult_01' | 'Male_Adult_06' | 'Male_Adult_09' | 'Male_Adult_14' | 'Male_Adult_16'
-  | 'Female_Adult_01' | 'Female_Adult_02' | 'Female_Adult_13' | 'Female_Adult_17' | 'Female_Party_02' | 'Pilot_Male_03';
+  | 'Male_Adult_01' | 'Male_Adult_06' | 'Male_Adult_09' | 'Male_Adult_14' | 'Male_Adult_16'
+  | 'Female_Adult_01' | 'Female_Adult_02' | 'Female_Adult_13' | 'Female_Adult_17' | 'Female_Party_02' | 'Pilot_Male_03' | 'Player_Male';
 /** postava hráča: chodí pešo, pláva a kormidluje každú loď flotily, na ktorej je */
-export const PLAYER: Avatar = 'Sports_Male_04';
-export type Clip = 'sit' | 'idle' | 'look' | 'photo' | 'wave' | 'walk' | 'run' | 'swimIdle' | 'swim' | 'jumpStart' | 'jumpAir' | 'crouchOut' | 'climb';
-// swim*, jump*, climb = Quaternius UAL (CC0) prenesené na kostru Rocketbox (tools/models/retarget.py), len mužská verzia
+export const PLAYER: Avatar = 'Player_Male';
+export type Clip = 'sit' | 'idle' | 'look' | 'photo' | 'wave' | 'walk' | 'run' | 'swimIdle' | 'swim' | 'jumpStart' | 'jumpAir' | 'crouchOut' | 'climb' | 'sprint' | 'jumpLand';
+// Rocketbox: hráč (kostra UE) berie klipy z anim_ue.glb; swim/jump/climb/crouchOut majú len hráč
 const CLIP_FILE: Record<Clip, string> = {
   sit: 'sit_chair_idle_neutral_01', idle: 'idle_neutral_01', look: 'idle_look_around_01', photo: 'take_picture', wave: 'wave_01', walk: 'walk_neutral_01', run: 'run_neutral_01',
-  swimIdle: 'swim_idle', swim: 'swim', jumpStart: 'jump_start', jumpAir: 'jump_air', crouchOut: 'crouch_out', climb: 'climb',
+  swimIdle: 'swim_idle', swim: 'swim', jumpStart: 'jump_start', jumpAir: 'jump_air', crouchOut: 'crouch_out', climb: 'climb', sprint: '', jumpLand: '',
 };
 /** poradie animácií hráča (Person.locomotion / setLoco) */
-export const LOCO: Clip[] = ['idle', 'walk', 'run', 'swimIdle', 'swim', 'jumpStart', 'jumpAir', 'crouchOut', 'climb'];
+export const LOCO: Clip[] = ['idle', 'walk', 'run', 'swimIdle', 'swim', 'jumpStart', 'jumpAir', 'crouchOut', 'climb', 'sprint', 'jumpLand'];
+/** kostra UE (MakeHuman game_engine): mená kostí Rocketbox, ktoré používa kód → mená UE */
+const UE_BONE: Record<string, string> = {
+  Pelvis: 'pelvis', Spine: 'spine_01', Spine1: 'spine_02', Spine2: 'spine_03', Neck: 'neck_01', Head: 'head',
+  Clavicle: 'clavicle', UpperArm: 'upperarm', Forearm: 'lowerarm', Hand: 'hand', Thigh: 'thigh', Calf: 'calf', Foot: 'foot', Toe0: 'ball',
+};
+const ueName = (n: string) => { const m = /^([LR]) (\w+)$/.exec(n); return m ? UE_BONE[m[2]] + '_' + m[1].toLowerCase() : UE_BONE[n] ?? n; };
+const isUE = (a: string) => a === 'Player_Male';
 
 const VS = /* glsl */ `
 #include <common>
@@ -46,7 +54,7 @@ void main(){
 }`;
 
 const FS = /* glsl */ `
-uniform sampler2D map; uniform float uAlphaT;
+uniform sampler2D map; uniform float uAlphaT; uniform vec3 uTint;
 varying vec2 vUv; varying vec3 vW; varying vec3 vN;
 ${LIGHT_GLSL}
 void main(){
@@ -57,7 +65,7 @@ void main(){
   vec3 v = normalize(cameraPosition - vW);
   if (dot(n, v) < 0.0) n = -n;
   float sh = shadowAt(vW + n * 0.03, 0.0015);
-  vec3 col = shade(t.rgb, 0.72, 0.0, n, v, sh);
+  vec3 col = shade(t.rgb * uTint, 0.72, 0.0, n, v, sh);
   col = applyFog(col, vW);
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -69,11 +77,15 @@ let ready = false;
 
 function toOurMaterial(m: THREE.MeshStandardMaterial): THREE.ShaderMaterial {
   const cut = m.alphaTest > 0 || m.transparent;
+  if (m.map) m.map.anisotropy = 4;
   return new THREE.ShaderMaterial({
     vertexShader: VS,
     fragmentShader: FS,
     side: cut ? THREE.DoubleSide : THREE.FrontSide,
-    uniforms: { ...shared, ...shadowU, map: { value: m.map }, uAlphaT: { value: cut ? 0.5 : -1 } },
+    uniforms: {
+      ...shared, ...shadowU, map: { value: m.map }, uAlphaT: { value: cut ? 0.5 : -1 },
+      uTint: { value: new THREE.Color(1, 1, 1) },
+    },
   });
 }
 
@@ -85,6 +97,13 @@ export async function loadPeople(): Promise<void> {
   try {
     const [ag, avs] = await Promise.all([Promise.all(anims.map((n) => ld.loadAsync(url(n)!))), Promise.all(names.map((n) => ld.loadAsync(url(n)!)))]);
     ag.forEach((g, i) => {
+      if (anims[i] === 'anim_ue') {
+        for (const c of g.animations) CLIPS.set('ue_' + c.name, c);
+        // vstávanie z kľaku po vyliezaní = koniec klipu vyliezania
+        const cl = CLIPS.get('ue_climb');
+        if (cl) { const n = Math.round(cl.duration * 30); CLIPS.set('ue_crouchOut', THREE.AnimationUtils.subclip(cl, 'crouchOut', Math.round(n * UE_KNEE), n, 30)); }
+        return;
+      }
       // každá animácia je z vlastnej kostry; berieme len otáčanie kostí (posun panvy riadi hra)
       const c = g.animations[0];
       c.tracks = c.tracks.filter((t) => t.name.endsWith('.quaternion'));
@@ -102,7 +121,8 @@ export async function loadPeople(): Promise<void> {
       // smer pohľadu: od päty k špičke v základnej póze
       g.scene.updateMatrixWorld(true);
       const p = (n: string) => g.scene.getObjectByName(n)!.getWorldPosition(new THREE.Vector3());
-      const f = p('Bip01_L_Toe0').sub(p('Bip01_L_Foot'));
+      const ue = isUE(names[i]);
+      const f = p(ue ? 'ball_l' : 'Bip01_L_Toe0').sub(p(ue ? 'foot_l' : 'Bip01_L_Foot'));
       SRC.set(names[i], { scene: g.scene, turn: Math.atan2(f.x, f.z) });
     });
     ready = true;
@@ -131,16 +151,19 @@ export class Person {
   private mixer: THREE.AnimationMixer | null = null;
   private inner: THREE.Object3D;
   readonly female: boolean;
+  /** kostra UE (hráč MakeHuman) */
+  readonly ue: boolean;
 
   constructor(readonly avatar: Avatar, shadow = false) {
     const s = SRC.get(avatar)!;
     this.female = avatar.startsWith('Female');
+    this.ue = isUE(avatar);
     this.inner = skClone(s.scene);
     this.inner.rotation.y = -s.turn;
     this.root.matrixAutoUpdate = false;
     this.root.add(this.inner);
     this.inner.traverse((o) => {
-      if (o.name.startsWith('Bip01')) this.bones.set(o.name, o);
+      if ((o as THREE.Bone).isBone || o.name.startsWith('Bip01')) this.bones.set(o.name, o);
       if ((o as THREE.Mesh).isMesh) {
         o.frustumCulled = false;
         if (shadow) o.layers.enable(SHADOW_LAYER);
@@ -159,9 +182,14 @@ export class Person {
     return -Math.min(this.world('L Toe0').y, this.world('R Toe0').y, this.world('L Foot').y - 0.08, this.world('R Foot').y - 0.08);
   }
 
-  bone(n: string): THREE.Object3D { return this.bones.get('Bip01_' + n.replace(/ /g, '_'))!; }
+  bone(n: string): THREE.Object3D { return this.bones.get(this.ue ? ueName(n) : 'Bip01_' + n.replace(/ /g, '_'))!; }
 
-  private clip(c: Clip) { return CLIPS.get((this.female ? 'f_' : 'm_') + CLIP_FILE[c]) ?? CLIPS.get('m_' + CLIP_FILE[c])!; }
+  private clip(c: Clip) {
+    if (this.ue) return CLIPS.get('ue_' + c)!;
+    return CLIPS.get((this.female ? 'f_' : 'm_') + CLIP_FILE[c]) ?? CLIPS.get('m_' + CLIP_FILE[c])!;
+  }
+  /** má postava tento klip? */
+  has(c: Clip) { return !!this.clip(c); }
 
   /** pevná póza z animácie v čase t [s]; zapamätá sa ako základ pre ďalšie úpravy */
   pose(c: Clip, t = 0.5): this {
@@ -192,7 +220,9 @@ export class Person {
   locomotion(): this {
     this.mixer = new THREE.AnimationMixer(this.inner);
     this.loco = LOCO.map((c) => {
-      const a = this.mixer!.clipAction(this.clip(c));
+      const cl = this.clip(c);
+      if (!cl) return null as unknown as THREE.AnimationAction;
+      const a = this.mixer!.clipAction(cl);
       a.play();
       return a;
     });
@@ -202,7 +232,7 @@ export class Person {
   }
   /** váhy a rýchlosti prehrávania v poradí LOCO (chýbajúce = 0 / 1) */
   setLoco(w: number[], ts: number[]) {
-    this.loco.forEach((a, i) => { a.setEffectiveWeight(w[i] ?? 0); a.timeScale = ts[i] ?? 1; });
+    this.loco.forEach((a, i) => { if (a) { a.setEffectiveWeight(w[i] ?? 0); a.timeScale = ts[i] ?? 1; } });
   }
   /** pevný čas animácie i (podiel 0..1 jej dĺžky) – jednorazové pohyby riadi hra */
   locoAt(i: number, f: number) { const a = this.loco[i]; if (a) { a.time = clamp01(f) * a.getClip().duration; a.timeScale = 0; } }
@@ -226,7 +256,8 @@ export class Person {
     _q.setFromAxisAngle(axis, ang);
     worldRotate(b, _q);
     _q.invert();
-    for (const k of kids) worldRotate(this.bone(k), _q);
+    // deti, ktoré sa s kosťou otočili, vrátiť späť (v kostre UE sú stehná na panve, nie na chrbtici)
+    for (const k of kids) { const kb = this.bone(k); let o = kb.parent; while (o && o !== b) o = o.parent; if (o) worldRotate(kb, _q); }
     b.updateWorldMatrix(false, true);
   }
 
@@ -241,6 +272,8 @@ export class Person {
 }
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+/** kostra UE: v ktorom podiele klipu vyliezania je postava na kolene na hrane */
+export const UE_KNEE = 0.42;
 
 function worldRotate(b: THREE.Object3D, q: THREE.Quaternion) {
   b.getWorldQuaternion(_q2);
