@@ -109,6 +109,8 @@ jobs:
   linux:
     name: Linux AppImage, deb a rpm
     needs: version
+    # Linux je dočasne vypnutý (požiadavka 13. 12. 2026); zapnúť = zmazať tento riadok a vrátiť linux do needs v release
+    if: false
     # staršie Ubuntu = AppImage beží aj na starších distribúciách (glibc 2.35)
     runs-on: ubuntu-22.04
     steps:
@@ -146,7 +148,7 @@ jobs:
   release:
     name: GitHub Release
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    needs: [version, android, windows, linux]
+    needs: [version, android, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
