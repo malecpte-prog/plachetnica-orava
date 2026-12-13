@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lookR, wrapA, type M3, type V3 } from '../core/math';
 import { WL, depthAt, groundH } from '../world/data';
-import { PLAYER, Person, UE_KNEE, faceR, peopleReady } from '../world/people';
+import { PLAYER, Person, faceR, peopleReady } from '../world/people';
 import { PIERS, pierFrame, type Pier } from './harbors';
 import { solidAt } from './solids';
 import { B, FOOT, G, fleet, setActive, type Boat } from './state';
@@ -22,8 +22,7 @@ import { shot } from '../ui/audio';
  * Animácie plávania, skoku a skrčenia sú z Quaternius UAL (CC0), prenesené na kostru Rocketbox.
  */
 // rýchlosti [m/s]; animácia Rocketbox ide pri rýchlosti prehrávania 1 chôdzou 1,05 m/s a behom 3,0 m/s (zmerané na chodidle)
-// WALK_A / RUN_A = rýchlosť, pri ktorej animácia chôdze / behu (Quaternius UAL) ide rýchlosťou 1 (nohy sa nešmýkajú)
-const WALK = 1.3, RUN = 4.4, R = 0.28, WALK_A = 0.97, RUN_A = 5.36;
+const WALK = 1.35, RUN = 3.6, R = 0.28, WALK_A = 1.05, RUN_A = 3.0;
 const SWIM = 0.85, SWIM_FAST = 1.25, WADE = 0.8;
 /** hĺbka, od ktorej sa pláva / do ktorej sa brodí */
 const SWIM_D = 1.25, WADE_D = 1.05;
@@ -282,13 +281,8 @@ export function walkUpdate(dt: number, mx: number, my: number, run: boolean): vo
     const fx = Math.sin(ya), fz = -Math.cos(ya), rx = Math.cos(ya), rz = Math.sin(ya);
     const dx = fx * my + rx * mx, dz = fz * my + rz * mx;
     const h = Math.atan2(dx, -dz);
-    // otáčanie: na mieste a pomaly rýchlejšie, v behu pomalší oblúk; pri otočke dozadu v behu najprv pribrzdí
-    const dA = wrapA(h - FOOT.hdg), rate = swim ? 3 : FOOT.spd < 0.5 ? 6 : clamp(9 - FOOT.spd, 4.5, 8);
-    if (!swim && Math.abs(dA) > 2 && FOOT.spd > WALK) want = Math.min(want, WALK);
-    FOOT.hdg += clamp(dA, -dt * rate, dt * rate);
+    FOOT.hdg += clamp(wrapA(h - FOOT.hdg), -dt * (swim ? 3 : 9), dt * (swim ? 3 : 9));
   }
-  turnV += (wrapA(FOOT.hdg - prevHdg) / Math.max(dt, 1e-3) - turnV) * Math.min(1, dt * 10);
-  prevHdg = FOOT.hdg;
   // rozbeh / zastavenie
   const acc = swim ? (want > FOOT.spd ? 1.2 : 1.5) : want > FOOT.spd ? 4 : 7;
   FOOT.spd += clamp(want - FOOT.spd, -acc * dt, acc * dt);
@@ -406,28 +400,6 @@ function climbUpdate() {
 
 const _f = [0, 0, 0], _a = new THREE.Vector3(), _p = new THREE.Vector3();
 let prevRun = 0;
-/** uhlová rýchlosť otáčania postavy [rad/s] (na mieste prešľapuje, v behu sa nakloní) a pokles panvy na svahu */
-let turnV = 0, prevHdg = 0, pelvDrop = 0;
-const _fw = new THREE.Vector3(), _ft = new THREE.Vector3(), _kn = new THREE.Vector3();
-/** chodidlá na svahu: nižšia noha dosadne, panva klesne, vyššia sa pokrčí (IK na dvoch kostiach) */
-function feetOnGround(hip: number, R3: number[]) {
-  const m = me!;
-  const fx = R3[2], fz = R3[8];
-  const dh: number[] = [];
-  for (const sd of ['L', 'R']) { m.world(sd + ' Foot', _ft); dh.push((surfaceAt(_ft.x, _ft.z) ?? FOOT.y) - FOOT.y); }
-  const want = clamp(Math.min(dh[0], dh[1], 0), -0.35, 0);
-  pelvDrop += (want - pelvDrop) * 0.25;
-  if (Math.abs(pelvDrop) < 0.005 && Math.abs(dh[0]) < 0.01 && Math.abs(dh[1]) < 0.01) return;
-  m.place([FOOT.x, FOOT.y + hip + pelvDrop, FOOT.z], R3);
-  ['L', 'R'].forEach((sd, i) => {
-    const lift = dh[i] - pelvDrop;
-    if (Math.abs(lift) < 0.01) return;
-    m.world(sd + ' Foot', _ft);
-    _ft.y += lift;
-    _kn.set(_ft.x + fx * 0.8, _ft.y + 0.6, _ft.z + fz * 0.8);
-    m.reach((sd + ' leg') as 'L leg' | 'R leg', _ft, _kn);
-  });
-}
 const W9 = () => [0, 0, 0, 0, 0, 0, 0, 0, 0];
 /** postava: poloha, smer a prelínanie animácií (volá main.ts pred kreslením) */
 export function walkPose(): void {
@@ -446,16 +418,8 @@ export function walkPose(): void {
     w[I_IDLE] = wIdle; w[I_WALK] = wWalk * (1 - wIdle * 0.5); w[I_RUN] = wRun;
     // chôdza v pomere k rýchlosti (nohy sa nekĺžu), beh podobne
     ts[I_WALK] = clamp(v / WALK_A, 0.5, 1.35); ts[I_RUN] = clamp(v / RUN_A, 0.7, 1.25);
-    // otáčanie na mieste: prešľapovanie (chôdza so slabou váhou)
-    const tw = clamp(Math.abs(turnV) / 4, 0, 0.7) * wIdle;
-    if (tw > 0.02) { w[I_WALK] = Math.max(w[I_WALK], tw); ts[I_WALK] = 0.9; w[I_IDLE] *= 1 - tw * 0.6; }
     me.setLoco(w, ts);
-    const hip = me.hipHeight();
-    me.place([FOOT.x, FOOT.y + hip + pelvDrop, FOOT.z], R3);
-    // náklon do zákruty v behu
-    const lean = clamp(-turnV * v * 0.025, -0.18, 0.18);
-    if (Math.abs(lean) > 0.005) { _fw.set(_f[0], 0, _f[2]); me.turn('Spine', _fw, lean); }
-    feetOnGround(hip, R3);
+    me.place([FOOT.x, FOOT.y + me.hipHeight(), FOOT.z], R3);
     return;
   }
   const surf = WL + waveH(FOOT.x, FOOT.z);
@@ -479,7 +443,7 @@ export function walkPose(): void {
   if (T < CL_PULL + CL_KNEE) {
     const pull = T < CL_PULL, u = pull ? T / CL_PULL : (T - CL_PULL) / CL_KNEE, e = u * u * (3 - 2 * u);
     if (pull) { w[I_TREAD] = 1; ts[I_TREAD] = 0; me.setLoco(w, ts); me.locoAt(I_TREAD, 0.25); }
-    else { w[I_CLIMB] = 1; ts[I_CLIMB] = 0; me.setLoco(w, ts); me.locoAt(I_CLIMB, me.ue ? UE_KNEE : 0.42); }
+    else { w[I_CLIMB] = 1; ts[I_CLIMB] = 0; me.setLoco(w, ts); me.locoAt(I_CLIMB, 0.42); }
     // panva: z vody (hrudník pri hrane) → kľačanie na hrane
     const y0 = surf - 0.72, y1 = C.h - 0.55, y2 = C.h + 0.42;
     const off0 = 0.42, off1 = -0.3;
@@ -499,7 +463,7 @@ export function walkPose(): void {
   const u = clamp((T - CL_PULL - CL_KNEE) / CL_UP, 0, 1);
   w[I_UP] = 1; ts[I_UP] = 0;
   me.setLoco(w, ts);
-  me.locoAt(I_UP, u * (me.ue ? 0.75 : 0.62));
+  me.locoAt(I_UP, u * 0.62);
   FOOT.x = C.x - C.nx * (0.3 + u * 0.25); FOOT.z = C.z - C.nz * (0.3 + u * 0.25); FOOT.y = C.h;
   me.place([FOOT.x, FOOT.y + me.hipHeight(), FOOT.z], R3);
 }
@@ -522,7 +486,6 @@ export function walkCam(dist0: number): { p: V3; R: M3; tgt: V3 } {
 /** ladenie: postaviť chodca na miesto (window.orava.walk) */
 export const walkDbg = {
   place(x: number, z: number, hdg: number, swim = false) {
-    if (!FOOT.on) showMe();
     FOOT.x = x; FOOT.z = z; FOOT.y = surfaceAt(x, z) ?? WL - 1.2; FOOT.hdg = camH = hdg; FOOT.spd = 0;
     mode = swim ? 'swim' : 'walk'; sink = 0;
     G.camYaw = 0;

@@ -437,14 +437,13 @@ ${legend([
   },
   {
     id: 'autori', name: 'O hre', html: () => `
-<p>Ty sám (za kormidlom, pešo aj vo vode) si postava z balíka <b>Universal Base Characters</b> od <b>Quaternius</b> (CC0) – tričko, kraťasy a topánky
-domaľovala hra; všetky tvoje pohyby (státie, chôdza, beh, sedenie, plávanie, skok do vody a vyliezanie) sú z balíkov
-<b>Universal Animation Library</b> a <b>Universal Animation Library 2</b> (Quaternius, CC0), ktoré majú tú istú kostru. Kormidelníci súperov v regate,
-cestujúci MP Orava a ľudia na mólach sú postavy z knižnice <b>Microsoft Rocketbox</b> (licencia MIT, © 2020 Microsoft). Ruky na kormidle, šote
+<p>Ľudia v hre (ty sám – za kormidlom, pešo aj vo vode –, kormidelníci súperov v regate, cestujúci MP Orava, ľudia na mólach) sú postavy z knižnice
+<b>Microsoft Rocketbox</b> (licencia MIT, © 2020 Microsoft), pózy a pohyby z jej animácií. Ruky na kormidle, šote
 a volante a nohy pod popruhom dolaďuje hra podľa toho, čo loď práve robí – kormidelník jednoplachetnice sa pri
-vysedávaní skutočne vykláňa a ruka drží predĺženie páky. Lode pri móle a na kotve sú prázdne – na palube je len ten, kto sa na nich plaví.
-Pešo chodíš po mólach, brehu a Slanickom ostrove; na mieste sa otáčaš prešľapovaním, v behu sa nakloníš do zákruty a na svahu dosadne každá noha na zem.
-Budovy, kmene stromov, voda a príliš strmý svah (nad 45°) ťa zastavia.</p>
+vysedávaní skutočne vykláňa a ruka drží predĺženie páky. Lode pri móle a na kotve sú prázdne – na palube je len ten, kto sa na nich plaví. Keď vystúpiš na mólo, chodíš ako postava z tej istej knižnice
+(animácie státia, chôdze a behu Rocketbox, MIT) – po mólach, brehu a Slanickom ostrove; budovy, kmene stromov, voda a príliš strmý svah ťa zastavia. Plávanie, skok do vody a vyliezanie sú animácie
+z balíkov <b>Universal Animation Library</b> a <b>Universal Animation Library 2</b> od <b>Quaternius</b> (CC0) prenesené na kostru Rocketbox;
+vstávanie z drepu po vyliezaní je animácia Rocketbox (MIT).</p>
 <p>Stromy zblízka sú snímky skutočných 3D stromov z knižnice <b>Poly Haven</b> (CC0) – jedle, borovice a listnáče (aj staré stromy s nízkou korunou na Slanickom ostrove; z ich listov sú aj kríky na brehu)
 „odfotené“ z ôsmich strán; hra podľa uhla pohľadu ukáže tú správnu a nasvieti ju podľa slnka. Rovnaké stromy sú
 blízko aj ďaleko, v diaľke sa les len plynulo riedi. Lesná pôda, tráva zblízka a štrk, okruhliaky a bahno na brehu sú textúry z Poly Haven (CC0).</p>
