@@ -25,7 +25,8 @@ for (const [k, v] of Object.entries(DETAIL)) {
 
 let N = 64; // buniek na stranu uzla (mobil 32)
 const ROOT = 2560; // veľkosť koreňového uzla [m]
-const MAXL = 3; // 2560 → 1280 → 640 → 320 m (krok 40 → 5 m)
+let MAXL = 3; // 2560 → 1280 → 640 → 320 m (krok 40 → 5 m); mobil ešte 160 m, aby aj pri mriežke 32 bol krok 5 m
+// (rovnaká mriežka ako výšky HQ, z ktorých berie groundH postava, kamene, tráva – inak sa vznášali / boli v zemi)
 const TILE = 640; // podrobná ortofoto dlaždica [m]
 
 const VS = /* glsl */ `
@@ -379,6 +380,7 @@ export class Ground {
 
   constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer, mobile: boolean) {
     N = mobile ? 32 : 64;
+    MAXL = mobile ? 4 : 3;
     this.maxTiles = mobile ? 24 : 64;
     if (mobile) { this.split = 1.25; this.detailDist = 600; }
     this.loader.setOptions({ imageOrientation: 'from-image' });
@@ -545,7 +547,8 @@ export class Ground {
       const cx = Math.max(nd.x, Math.min(nd.x + nd.size, cam[0])), cz = Math.max(nd.z, Math.min(nd.z + nd.size, cam[2]));
       const cy = Math.max(nd.hMin, Math.min(nd.hMax, cam[1]));
       const d = Math.hypot(cx - cam[0], cy - cam[1], cz - cam[2]);
-      if (nd.level < MAXL && d < nd.size * this.split) {
+      // posledná úroveň (len mobil) iba blízko kamery
+      if (nd.level < MAXL && d < nd.size * (nd.level < 3 ? this.split : 0.5)) {
         if (!nd.kids) {
           const h = nd.size / 2, l = nd.level + 1;
           nd.kids = [this.node(l, nd.x, nd.z), this.node(l, nd.x + h, nd.z), this.node(l, nd.x, nd.z + h), this.node(l, nd.x + h, nd.z + h)]

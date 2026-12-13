@@ -26,6 +26,8 @@ const WALK = 1.35, RUN = 3.6, R = 0.28, WALK_A = 1.05, RUN_A = 3.0;
 const SWIM = 0.85, SWIM_FAST = 1.25, WADE = 0.8;
 /** hĺbka, od ktorej sa pláva / do ktorej sa brodí */
 const SWIM_D = 1.25, WADE_D = 1.05;
+/** dopredu sa pozerá o LOOK m; najstrmší schodný svah (1 = 45°) */
+const LOOK = 0.4, MAX_GRADE = 1.0;
 // indexy v LOCO (people.ts)
 const I_IDLE = 0, I_WALK = 1, I_RUN = 2, I_TREAD = 3, I_SWIM = 4, I_JUMP = 5, I_AIR = 6, I_UP = 7, I_CLIMB = 8;
 let me: Person | null = null;
@@ -264,6 +266,11 @@ export function walkUpdate(dt: number, mx: number, my: number, run: boolean): vo
     if (swim) want = run || mag > 0.92 ? SWIM_FAST : SWIM * clamp((mag - 0.12) / 0.6, 0.3, 1);
     else want = run || mag > 0.92 ? RUN : WALK * clamp((mag - 0.12) / 0.6, 0.35, 1);
   }
+  // do kopca pomalšie, z prudkého kopca opatrnejšie
+  if (!swim && want > 0) {
+    const g = gradeAt([Math.sin(FOOT.hdg), -Math.cos(FOOT.hdg)]);
+    want *= clamp(1 - 0.55 * Math.max(0, g) - 0.3 * Math.max(0, -g - 0.35), 0.45, 1);
+  }
   // brodenie: vo vode nad kolená sa ide pomaly
   if (!swim && FOOT.y < WL - 0.3) want = Math.min(want, WADE);
   // smer pohybu vo svete: kamera pozerá v smere camH + camYaw
@@ -301,7 +308,8 @@ export function walkUpdate(dt: number, mx: number, my: number, run: boolean): vo
     if (depth(FOOT.x, FOOT.z) < WADE_D - 0.1) { mode = 'walk'; FOOT.y = surfaceAt(FOOT.x, FOOT.z) ?? WL - 1; }
   } else {
     const s = surfaceAt(FOOT.x, FOOT.z);
-    if (s !== null) FOOT.y += (s - FOOT.y) * Math.min(1, dt * 14);
+    // po teréne presne (inak na svahu nohy v zemi / nad zemou), schody (mólo) plynulo
+    if (s !== null) FOOT.y = Math.abs(s - FOOT.y) < 0.25 ? s : FOOT.y + (s - FOOT.y) * Math.min(1, dt * 14);
   }
   // kamera sa pomaly stáča za chrbát postavy (jej skutočný smer = camH + camYaw), len keď ide hráč dopredu –
   // pri chôdzi bokom/dozadu ostáva stáť (inak by sa smer „rovno“ stále otáčal a postava chodila do kruhu)
@@ -319,17 +327,28 @@ function tryMove(dx: number, dz: number): boolean {
   const x = FOOT.x + dx, z = FOOT.z + dz, L = Math.hypot(dx, dz);
   const s = surfaceAt(x, z);
   if (s === null) return false; // hlboká voda
-  const ahead = surfaceAt(x + (dx / L) * 0.25, z + (dz / L) * 0.25);
+  const ahead = surfaceAt(x + (dx / L) * LOOK, z + (dz / L) * LOOK);
   if (ahead === null) return false;
-  // strmý svah hore (z mola na breh sa dá vystúpiť o schod); z mola dolu do vody sa neschádza
-  const rise = (s - FOOT.y) / L;
-  if (rise > 1.1 && !(pierDeck(FOOT.x, FOOT.z, 0.3) !== null && s - FOOT.y < 0.7)) return false;
+  // výšky sa porovnávajú s povrchom pod nohami, nie s vyhladenou výškou postavy (tá na svahu zaostávala a malý
+  // krok za snímku vyzeral ako stena – postava sa zasekla alebo išla pomaly)
+  const here = surfaceAt(FOOT.x, FOOT.z) ?? FOOT.y;
+  const onPier = pierDeck(FOOT.x, FOOT.z, 0.3) !== null;
+  const stepOk = onPier && ahead - here < 0.7; // z mola na breh sa dá vystúpiť o schod
+  if (s - here > 0.35 && !stepOk) return false; // schod / hrana
+  if ((ahead - here) / (L + LOOK) > MAX_GRADE && !stepOk) return false; // príliš strmý svah hore
   // do plytkej vody: z mola sa neschádza (skáče sa), z brehu áno – len nie z vysokého zrázu
-  if (s < WL && rise < -1.5 && (pierDeck(FOOT.x, FOOT.z, 0.3) !== null || FOOT.y - s > 0.9)) return false;
+  const drop = here - s;
+  if (s < WL && drop > 0.15 && (onPier || drop > 0.9)) return false;
   if (solidAt(x, z, R) || (s < WL && inBoat(x, z, 0.3))) return false;
   FOOT.x = x;
   FOOT.z = z;
   return true;
+}
+
+/** sklon povrchu v smere f (kladný = do kopca) */
+function gradeAt(f: number[]): number {
+  const a = surfaceAt(FOOT.x, FOOT.z), b = surfaceAt(FOOT.x + f[0] * 0.8, FOOT.z + f[1] * 0.8);
+  return a === null || b === null ? 0 : (b - a) / 0.8;
 }
 
 function swimMove(dx: number, dz: number): boolean {
@@ -471,7 +490,7 @@ export const walkDbg = {
     mode = swim ? 'swim' : 'walk'; sink = 0;
     G.camYaw = 0;
   },
-  surfaceAt, boardTarget, climbTarget, pierJumpDir, jumpFromPier, climbOut, jumpFromBoat,
+  surfaceAt, boardTarget, climbTarget, pierJumpDir, jumpFromPier, climbOut, jumpFromBoat, step: walkUpdate,
   get mode() { return mode; },
   get me() { return me; },
 };
