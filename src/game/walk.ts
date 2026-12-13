@@ -452,9 +452,6 @@ export function walkPose(): void {
     me.setLoco(w, ts);
     const hip = me.hipHeight();
     me.place([FOOT.x, FOOT.y + hip + pelvDrop, FOOT.z], R3);
-    // náklon do zákruty v behu
-    const lean = clamp(-turnV * v * 0.025, -0.18, 0.18);
-    if (Math.abs(lean) > 0.005) { _fw.set(_f[0], 0, _f[2]); me.turn('Spine', _fw, lean); }
     feetOnGround(hip, R3);
     return;
   }

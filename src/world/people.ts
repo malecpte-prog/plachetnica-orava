@@ -6,8 +6,8 @@ import { SHADOW_LAYER, shadowU } from '../render/shadow';
 import { LIGHT_GLSL } from './boatMaterials';
 
 /*
- * Hráč: postava z MakeHuman/MPFB (CC0, rig game_engine = mená kostí ako UE Mannequin; tools/models/mh_*.{py,mjs}),
- * animácie Quaternius UAL1/UAL2 (CC0) prenesené na jeho kostru v jednom súbore anim_ue.glb (mená klipov = Clip). Ostatní ľudia: postavy z knižnice Microsoft Rocketbox (licencia MIT, zdroj v MODELY_ZDROJE.md),
+ * Hráč: telo Quaternius Universal Base Characters + oblečenie MakeHuman + animácie UAL1/UAL2 (všetko CC0, kostra ako UE Mannequin; tools/models/qc_build.py),
+ * jeden súbor animácií anim_ue.glb (mená klipov = Clip). Ostatní ľudia: postavy z knižnice Microsoft Rocketbox (licencia MIT, zdroj v MODELY_ZDROJE.md),
  * prevedené na .glb (tools/models/rocketbox.py). Kostra je spoločná pre všetky postavy, takže
  * pózy a animácie (anims.glb) sedia na každú. Pózu v lodi dolaďuje kód: náklon trupu a ruky/nohy
  * cez jednoduchú IK (dve kosti), aby ruka naozaj držala páku kormidla alebo šotu.
@@ -29,9 +29,9 @@ const CLIP_FILE: Record<Clip, string> = {
 };
 /** poradie animácií hráča (Person.locomotion / setLoco) */
 export const LOCO: Clip[] = ['idle', 'walk', 'run', 'swimIdle', 'swim', 'jumpStart', 'jumpAir', 'crouchOut', 'climb', 'sprint', 'jumpLand'];
-/** kostra UE (MakeHuman game_engine): mená kostí Rocketbox, ktoré používa kód → mená UE */
+/** kostra UE (Quaternius): mená kostí Rocketbox, ktoré používa kód → mená UE */
 const UE_BONE: Record<string, string> = {
-  Pelvis: 'pelvis', Spine: 'spine_01', Spine1: 'spine_02', Spine2: 'spine_03', Neck: 'neck_01', Head: 'head',
+  Pelvis: 'pelvis', Spine: 'spine_01', Spine1: 'spine_02', Spine2: 'spine_03', Neck: 'neck_01', Head: 'Head',
   Clavicle: 'clavicle', UpperArm: 'upperarm', Forearm: 'lowerarm', Hand: 'hand', Thigh: 'thigh', Calf: 'calf', Foot: 'foot', Toe0: 'ball',
 };
 const ueName = (n: string) => { const m = /^([LR]) (\w+)$/.exec(n); return m ? UE_BONE[m[2]] + '_' + m[1].toLowerCase() : UE_BONE[n] ?? n; };
@@ -84,7 +84,8 @@ function toOurMaterial(m: THREE.MeshStandardMaterial): THREE.ShaderMaterial {
     side: cut ? THREE.DoubleSide : THREE.FrontSide,
     uniforms: {
       ...shared, ...shadowU, map: { value: m.map }, uAlphaT: { value: cut ? 0.5 : -1 },
-      uTint: { value: new THREE.Color(1, 1, 1) },
+      // vlasy Quaternius sú v textúre sivé – farbí ich materiál (tmavohnedé)
+      uTint: { value: m.name.startsWith('MI_Hair') ? new THREE.Color(0.2, 0.12, 0.07) : new THREE.Color(1, 1, 1) },
     },
   });
 }
@@ -151,7 +152,7 @@ export class Person {
   private mixer: THREE.AnimationMixer | null = null;
   private inner: THREE.Object3D;
   readonly female: boolean;
-  /** kostra UE (hráč MakeHuman) */
+  /** kostra UE (hráč Quaternius) */
   readonly ue: boolean;
 
   constructor(readonly avatar: Avatar, shadow = false) {
